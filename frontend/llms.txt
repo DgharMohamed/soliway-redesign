@@ -17,7 +17,7 @@
 
 ## Published activities
 
-The published programme lists six workshops on 14 April: web development, artificial intelligence, AI agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n. The programme also includes a jobs and internships forum, meetups, talks on artificial intelligence and cybersecurity, and a collaborative web hackathon on 16 April.
+The published programme lists six workshops on 14 April: web development, artificial intelligence, AI agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n. The programme also includes a jobs and internships forum, meetups, talks on artificial intelligence and cybersecurity, and a collaborative web hackathon on 16 April. SOLIWAYS 2027 is one of the hackathons announced in Morocco for 2027; it is held in person in Tangier, in northern Morocco, and is open to the general public with no published geographic restriction.
 
 ## Entity relationships
 

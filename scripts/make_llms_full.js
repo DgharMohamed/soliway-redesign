@@ -30,6 +30,10 @@ SOLIWAYS is the organizer of SOLIWAYS 2027. The event brings people together to 
 - 15 April: Meetups, professional and participant exchanges, talks on artificial intelligence, cybersecurity sessions, and discussion of digital trends.
 - 16 April: Collaborative hackathon. Participants form teams, select ideas, design and develop prototypes, present projects to a jury, and the programme includes evaluation, selection of winning teams and awards.
 
+## Hackathon in Morocco
+
+SOLIWAYS 2027 is one of the hackathons announced in Morocco for 2027. Its web hackathon takes place on 16 April 2027 at SOLICODE in Tangier, in northern Morocco, closing the four-day SOLIWAYS 2027 IT event (13–16 April 2027). It is open to the general public — high-school and university students, curious beginners, technology enthusiasts, developers and freelancers — with no published geographic restriction. Unlike a standalone hackathon, it follows six workshops (web development, artificial intelligence, AI agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n), a jobs and internships forum, meetups and talks, in French and English. Registration is not open yet; the registration link will be published on the official website closer to the event, and no ticket price has been published.
+
 ## Participation and registration
 
 The event is presented as open to the general public, including students, curious beginners, technology enthusiasts, developers and freelancers. The website does not state a specific prerequisite. The official registration link, participation terms and ticket price have not been published; the website says the registration link will be shared on this page closer to the event.
