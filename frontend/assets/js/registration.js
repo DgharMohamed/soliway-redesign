@@ -456,12 +456,15 @@
     hide($('registration-form-wrap'));
     hideAllPanels();
     show($('closed-panel'));
+    // Nobody can have a confirmation email before opening day.
+    hide($('resend-section'));
     document.body.classList.remove('reg-open');
   }
 
   function showForm() {
     hide($('closed-panel'));
     show($('registration-form-wrap'));
+    show($('resend-section'));
     document.body.classList.add('reg-open');
   }
 
