@@ -1,28 +1,39 @@
 # robots.txt — https://www.soli-ways.online
 # Public marketing site for SOLIWAYS 2027.
 # Internal design-system files are not part of the public site.
+# Staff pages (/checkin, /admin) are login-gated and disallowed below.
 
 # --- Search engines -------------------------------------------------------
 User-agent: Googlebot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: Bingbot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 # --- AI search / answer engines (retrieval and citation) ------------------
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: Claude-SearchBot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 # --- AI training crawlers -------------------------------------------------
 # Policy: allowed. This is public promotional content with no private data.
@@ -30,27 +41,39 @@ Disallow: /ui-kit/
 User-agent: GPTBot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: Google-Extended
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: Applebot-Extended
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 User-agent: CCBot
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 # --- Fallback -------------------------------------------------------------
 User-agent: *
 Allow: /
 Disallow: /ui-kit/
+Disallow: /checkin
+Disallow: /admin
 
 # AI-readable summary: https://www.soli-ways.online/llms.txt
 Sitemap: https://www.soli-ways.online/sitemap.xml

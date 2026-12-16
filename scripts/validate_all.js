@@ -302,6 +302,8 @@ check(locs.includes('https://www.soli-ways.online/intervenants'), 'sitemap.xml: 
 check(locs.includes('https://www.soli-ways.online/editions-precedentes'), 'sitemap.xml: missing /editions-precedentes');
 check(locs.includes('https://www.soli-ways.online/en/faq'), 'sitemap.xml: missing /en/faq');
 check(locs.includes('https://www.soli-ways.online/en/registration'), 'sitemap.xml: missing /en/registration');
+check(!locs.includes('https://www.soli-ways.online/agenda'), 'sitemap.xml: noindex agenda must not be listed');
+check(!locs.includes('https://www.soli-ways.online/checkin') && !locs.includes('https://www.soli-ways.online/admin'), 'sitemap.xml: staff pages must not be listed');
 check(locs.includes('https://www.soli-ways.online/en/contact'), 'sitemap.xml: missing /en/contact');
 check(locs.includes('https://www.soli-ways.online/en/workshops'), 'sitemap.xml: missing /en/workshops');
 check(locs.includes('https://www.soli-ways.online/en/speakers'), 'sitemap.xml: missing /en/speakers');

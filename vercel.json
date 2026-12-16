@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "outputDirectory": "frontend",
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 3 * * *" }
+  ],
+  "functions": {
+    "api/**/*.js": { "maxDuration": 60 }
+  },
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
@@ -14,6 +20,12 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/checkin",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" }
       ]
     },
     {

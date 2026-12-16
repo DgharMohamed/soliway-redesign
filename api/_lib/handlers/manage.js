@@ -1,0 +1,245 @@
+// Manage-link endpoints: GET/POST /api/manage/:token and
+// POST /api/manage/:token/cancel.
+//
+// The manage token is a bearer secret emailed to the attendee; only its
+// SHA-256 hash is stored, so resolution hashes the presented token and
+// looks the hash up. Unknown and expired tokens answer identically
+// (401 invalid_token) so the endpoint reveals nothing about which
+// tokens exist. Attendees may edit or cancel until the freeze instant
+// (2027-04-11T23:59:00Z, spec D7); after that only staff change
+// registrations at the door. Days already checked in cannot be removed
+// and a registration with any check-in cannot self-cancel.
+import { json } from '../http.js';
+import { hashManageToken } from '../tokens.js';
+import { validateManageUpdate, EVENT_DAYS } from '../validate.js';
+import { processOutbox } from '../email.js';
+
+// Edits/cancels are allowed while now <= FREEZE_AT; 1ms later is frozen.
+export const FREEZE_AT = Date.parse('2027-04-11T23:59:00Z');
+
+// --- rate limiting (best-effort, in-memory per function instance) ---
+// 30 POSTs/hour per token hash: manage links are bearer secrets, so this
+// bounds blasting against a known token. GETs are unlimited (the page
+// polls its own state). Same sliding-window pattern as register.js.
+const WINDOW_MS = 60 * 60 * 1000;
+const POST_LIMIT = 30;
+const postHits = new Map();
+
+export function resetManageRateLimits() {
+  postHits.clear();
+}
+
+function allowPost(tokenHash, nowMs) {
+  const recent = (postHits.get(tokenHash) ?? []).filter((t) => nowMs - t < WINDOW_MS);
+  if (recent.length >= POST_LIMIT) {
+    postHits.set(tokenHash, recent);
+    return false;
+  }
+  recent.push(nowMs);
+  postHits.set(tokenHash, recent);
+  return true;
+}
+
+// --- email enqueue (never fails the update; mirrors register.js) ---
+async function safeEnqueue(deps, email) {
+  try {
+    await deps.db.enqueueEmail(email);
+  } catch (err) {
+    console.error('email enqueue failed:', err);
+  }
+}
+
+async function fireOutbox(deps) {
+  if (!deps.db) return;
+  try {
+    await processOutbox(deps.db, deps);
+  } catch (err) {
+    console.error('outbox processing failed:', err);
+  }
+}
+
+function nowOf(deps) {
+  return deps.now ? deps.now() : new Date();
+}
+
+// Resolves a presented token to its registration, or null. Malformed,
+// unknown, and expired tokens are indistinguishable to the caller.
+async function resolveRegistration(deps, token, nowMs) {
+  if (typeof token !== 'string' || token === '') return null;
+  const tokenHash = hashManageToken(token);
+  const registration = await deps.db.findRegistrationByManageTokenHash(tokenHash);
+  if (!registration) return null;
+  // Fail closed: the expiry is the manage token's only time bound, so a
+  // missing or unparseable expiry means the token is expired, never
+  // immortal.
+  const expiresAt =
+    typeof registration.manage_token_expires_at === 'string'
+      ? Date.parse(registration.manage_token_expires_at)
+      : NaN;
+  if (Number.isNaN(expiresAt) || nowMs > expiresAt) return null;
+  return { registration, tokenHash };
+}
+
+function pickedFrom(choices) {
+  const picked = { am: null, pm: null };
+  for (const choice of choices) picked[choice.slot] = choice.workshop_id;
+  return picked;
+}
+
+// The GET/POST success shape: the attendee's own summary, nothing else.
+async function summary(deps, registration, nowMs) {
+  const attendee = await deps.db.findAttendeeById(registration.attendee_id);
+  if (!attendee) return null;
+  const [days, choices] = await Promise.all([
+    deps.db.listRegistrationDays(registration.id),
+    deps.db.listWorkshopChoices(registration.id),
+  ]);
+  return {
+    reference: registration.reference,
+    status: registration.status,
+    days,
+    workshops: pickedFrom(choices),
+    attendee: {
+      first_name: attendee.first_name,
+      last_name: attendee.last_name,
+      email: attendee.email,
+      phone: attendee.phone,
+      city: attendee.city,
+      profile: attendee.profile,
+      organization: attendee.organization,
+      locale: attendee.locale,
+    },
+    editable: registration.status === 'active' && nowMs <= FREEZE_AT,
+  };
+}
+
+export async function manageGetHandler(req, deps, params) {
+  if (!deps.db) return json({ error: 'server_config' }, 500);
+  const nowMs = nowOf(deps).getTime();
+  const resolved = await resolveRegistration(deps, params?.token, nowMs);
+  if (!resolved) return json({ error: 'invalid_token' }, 401);
+  const body = await summary(deps, resolved.registration, nowMs);
+  if (!body) return json({ error: 'internal' }, 500);
+  return json(body, 200);
+}
+
+// Shared POST gate: db, token, cancelled, freeze, rate limit — in that
+// order, so a cancelled or frozen registration always reports its real
+// state (403) instead of a rate-limit 429, and rate limiting only ever
+// counts authenticated, actionable tokens.
+async function postGate(req, deps, params) {
+  if (!deps.db) return { response: json({ error: 'server_config' }, 500) };
+  const nowMs = nowOf(deps).getTime();
+  const resolved = await resolveRegistration(deps, params?.token, nowMs);
+  if (!resolved) return { response: json({ error: 'invalid_token' }, 401) };
+  if (resolved.registration.status === 'cancelled') {
+    return { response: json({ error: 'cancelled' }, 403) };
+  }
+  if (nowMs > FREEZE_AT) return { response: json({ error: 'frozen' }, 403) };
+  if (!allowPost(resolved.tokenHash, nowMs)) {
+    return { response: json({ error: 'rate_limited' }, 429) };
+  }
+  return { ...resolved, nowMs };
+}
+
+export async function manageUpdateHandler(req, deps, params) {
+  const gate = await postGate(req, deps, params);
+  if (gate.response) return gate.response;
+  const { registration, nowMs } = gate;
+  const db = deps.db;
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: 'invalid_json' }, 400);
+  }
+
+  const attendee = await db.findAttendeeById(registration.attendee_id);
+  if (!attendee) return json({ error: 'internal' }, 500);
+  const [currentDays, currentChoices, workshops] = await Promise.all([
+    db.listRegistrationDays(registration.id),
+    db.listWorkshopChoices(registration.id),
+    db.listWorkshops(),
+  ]);
+  const result = validateManageUpdate(body, workshops, {
+    days: currentDays,
+    workshops: pickedFrom(currentChoices),
+    email: attendee.email,
+    first_name: attendee.first_name,
+    last_name: attendee.last_name,
+  });
+  if (!result.ok) {
+    return json({ error: 'validation_failed', errors: result.errors }, 422);
+  }
+  const value = result.value;
+
+  // A day with a check-in is locked: the attendee was physically there.
+  const removedDays = currentDays.filter((day) => !value.days.includes(day));
+  for (const day of removedDays) {
+    if (await db.findCheckin(registration.id, day)) {
+      return json({ error: 'day_checked_in' }, 422);
+    }
+  }
+
+  // Apply, rolling back to the captured state if a write fails midway so
+  // the registration is never left half-updated.
+  try {
+    if (Object.keys(value.attendeePatch).length > 0) {
+      await db.updateAttendee(attendee.id, value.attendeePatch);
+    }
+    await db.setRegistrationDays(registration.id, value.days);
+    await db.setWorkshopChoices(registration.id, value.choices);
+  } catch (err) {
+    console.error('manage update write failed, rolling back:', err);
+    try {
+      await db.updateAttendee(attendee.id, {
+        phone: attendee.phone,
+        city: attendee.city,
+        profile: attendee.profile,
+        organization: attendee.organization,
+      });
+      await db.setRegistrationDays(registration.id, currentDays);
+      await db.setWorkshopChoices(registration.id, currentChoices);
+    } catch {
+      // Best effort only; the original error is the one that matters.
+    }
+    return json({ error: 'internal' }, 500);
+  }
+
+  // Fresh confirmation with the updated days/choices (the sender issues
+  // the QR + manage link at send time). Enqueue failure never fails the
+  // update: the change is already committed and visible via GET.
+  await safeEnqueue(deps, {
+    kind: 'confirmation',
+    to_email: attendee.email,
+    registration_id: registration.id,
+    payload: { locale: attendee.locale ?? 'fr' },
+  });
+  await fireOutbox(deps);
+
+  const updated = await db.findRegistrationById(registration.id);
+  const responseBody = await summary(deps, updated ?? registration, nowMs);
+  if (!responseBody) return json({ error: 'internal' }, 500);
+  return json(responseBody, 200);
+}
+
+export async function manageCancelHandler(req, deps, params) {
+  const gate = await postGate(req, deps, params);
+  if (gate.response) return gate.response;
+  const { registration } = gate;
+
+  // Any check-in makes cancellation staff-only (the attendee already
+  // entered; door staff reconcile in person).
+  for (const day of EVENT_DAYS) {
+    if (await deps.db.findCheckin(registration.id, day)) {
+      return json({ error: 'checked_in' }, 403);
+    }
+  }
+
+  await deps.db.updateRegistration(registration.id, { status: 'cancelled' });
+  // No cancellation email: pending confirmation rows for a cancelled
+  // registration are skipped by the sender, and the QR dies with the
+  // status (check-in rejects cancelled registrations).
+  return json({ status: 'cancelled' }, 200);
+}

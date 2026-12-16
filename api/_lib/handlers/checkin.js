@@ -1,0 +1,328 @@
+// Staff door endpoints (all behind role `checkin`; admin satisfies it):
+//   POST /api/checkin/scan     QR payload "<reference>.<qr_token>"
+//   POST /api/checkin/manual   check in by registration_id (camera fallback)
+//   POST /api/checkin/reentry  record a same-day re-entry
+//   GET  /api/checkin/search   find attendees by name/email/reference
+//   POST /api/checkin/walkin   staff-mode registration at the door
+//
+// Scan/manual/walk-in check-in outcomes are HTTP 200 door states
+// (welcome / already_in / wrong_day / cancelled / invalid) so the door UI
+// renders them uniformly; only auth, config, and malformed-request
+// problems use 4xx/5xx. Responses carry the attendee's name only — no
+// email or phone at the door (search includes email solely to tell
+// same-named people apart).
+//
+// "Today" is the UTC date of deps.now() (Morocco is GMT year-round). The
+// ?day= override exists for admin door drills before the event; a checkin
+// session presenting it is forbidden, never silently honored.
+import { json } from '../http.js';
+import { requireRole } from '../auth.js';
+import { verifyQrToken } from '../tokens.js';
+import { EVENT_DAYS, WORKSHOP_DAY, validateRegistration } from '../validate.js';
+import { createRegistrationFlow, enqueueConfirmationAndFire } from './register.js';
+
+function nowOf(deps) {
+  return deps.now ? deps.now() : new Date();
+}
+
+// Maps a requireRole / resolveDay throw ({ status, error }) to a JSON
+// response; rethrows anything else so real bugs stay 500s.
+function mapAuthError(err) {
+  if (err && typeof err.status === 'number' && typeof err.error === 'string') {
+    return json({ error: err.error }, err.status);
+  }
+  throw err;
+}
+
+async function requireStaff(req, deps) {
+  return requireRole(req, 'checkin', deps);
+}
+
+async function readJsonBody(req) {
+  try {
+    return { body: await req.json() };
+  } catch {
+    return { response: json({ error: 'invalid_json' }, 400) };
+  }
+}
+
+// Resolves the door day: ?day= override (admin only, must be an event
+// day) or today's UTC date. Throws { status, error } like requireRole.
+function resolveDay(req, staff, deps) {
+  const override = new URL(req.url).searchParams.get('day');
+  if (override !== null) {
+    if (staff.role !== 'admin') throw { status: 403, error: 'forbidden' };
+    if (!EVENT_DAYS.includes(override)) throw { status: 400, error: 'invalid_day' };
+    return override;
+  }
+  return nowOf(deps).toISOString().slice(0, 10);
+}
+
+function attendeeName(attendee) {
+  return [attendee?.first_name, attendee?.last_name].filter(Boolean).join(' ');
+}
+
+async function todayWorkshops(deps, registration, day) {
+  if (day !== WORKSHOP_DAY) return null;
+  const [choices, workshops] = await Promise.all([
+    deps.db.listWorkshopChoices(registration.id),
+    deps.db.listWorkshops(),
+  ]);
+  const byId = new Map(workshops.map((w) => [String(w.id), w]));
+  const pick = (slot) => {
+    const choice = choices.find((c) => c.slot === slot);
+    const workshop = choice ? byId.get(String(choice.workshop_id)) : null;
+    return workshop
+      ? { id: workshop.id, title_fr: workshop.title_fr, title_en: workshop.title_en }
+      : null;
+  };
+  return { am: pick('am'), pm: pick('pm') };
+}
+
+function alreadyIn(name, row, isTest, registrationId) {
+  return {
+    result: 'already_in',
+    registration_id: registrationId,
+    attendee: { name },
+    is_test: isTest,
+    first_entry_at: row.checked_in_at,
+    reentries: row.reentries,
+  };
+}
+
+// The one check-in core shared by scan, manual, and walk-in. Status is
+// judged before day logic: a cancelled registration keeps its day rows,
+// and the door answer must be "cancelled", never "wrong_day". Every
+// outcome carries is_test so door staff can spot a test registration
+// that survived the pre-opening purge instead of admitting it blind.
+async function performCheckin(deps, registration, day, staff) {
+  const attendee = await deps.db.findAttendeeById(registration.attendee_id);
+  const name = attendeeName(attendee);
+  const isTest = registration.is_test === true;
+  // registration_id rides on every outcome: the door UI needs it to
+  // record a re-entry after an already_in scan (staff are
+  // authenticated, so it leaks nothing).
+  if (registration.status === 'cancelled') {
+    return { result: 'cancelled', registration_id: registration.id, attendee: { name }, is_test: isTest };
+  }
+  const days = await deps.db.listRegistrationDays(registration.id);
+  if (!days.includes(day)) {
+    return { result: 'wrong_day', registration_id: registration.id, attendee: { name }, is_test: isTest, days };
+  }
+  const existing = await deps.db.findCheckin(registration.id, day);
+  if (existing) return alreadyIn(name, existing, isTest, registration.id);
+  // Workshop titles only decorate the welcome screen: resolve them
+  // before the insert and degrade to null on failure, so a lookup
+  // error can never turn a recorded entry into a 500 at the door.
+  let workshops = null;
+  try {
+    workshops = await todayWorkshops(deps, registration, day);
+  } catch {
+    workshops = null;
+  }
+  try {
+    const row = await deps.db.insertCheckin({
+      registration_id: registration.id,
+      day,
+      checked_in_at: nowOf(deps).toISOString(),
+      staff_id: staff.id,
+    });
+    return {
+      result: 'welcome',
+      registration_id: registration.id,
+      attendee: { name },
+      is_test: isTest,
+      days,
+      today_workshops: workshops,
+      first_entry_at: row.checked_in_at,
+    };
+  } catch (err) {
+    // Two door phones scanned the same QR at once: the unique index
+    // picked a winner. The loser re-reads and answers already_in
+    // instead of failing the attendee with a 500.
+    if (err?.code === 'unique_violation') {
+      const row = await deps.db.findCheckin(registration.id, day);
+      if (row) return alreadyIn(name, row, isTest, registration.id);
+    }
+    throw err;
+  }
+}
+
+export async function checkinScanHandler(req, deps) {
+  try {
+    const staff = await requireStaff(req, deps);
+    if (!deps.qrSecret) return json({ error: 'server_config' }, 500);
+    const { body, response } = await readJsonBody(req);
+    if (response) return response;
+    const day = resolveDay(req, staff, deps);
+
+    // Split on the FIRST dot: the reference never contains one, and a
+    // token with extra dots simply fails verification below.
+    const t = typeof body?.t === 'string' ? body.t : '';
+    const dot = t.indexOf('.');
+    if (dot <= 0 || dot === t.length - 1) return json({ result: 'invalid' });
+    const reference = t.slice(0, dot);
+    const token = t.slice(dot + 1);
+    if (!verifyQrToken(reference, token, deps.qrSecret)) {
+      return json({ result: 'invalid' });
+    }
+    const registration = await deps.db.findRegistrationByReference(reference);
+    // Unknown reference answers exactly like a bad token: no oracle for
+    // probing which references exist.
+    if (!registration) return json({ result: 'invalid' });
+    return json(await performCheckin(deps, registration, day, staff));
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}
+
+export async function checkinManualHandler(req, deps) {
+  try {
+    const staff = await requireStaff(req, deps);
+    const { body, response } = await readJsonBody(req);
+    if (response) return response;
+    const day = resolveDay(req, staff, deps);
+    const registration =
+      typeof body?.registration_id === 'string'
+        ? await deps.db.findRegistrationById(body.registration_id)
+        : null;
+    if (!registration) return json({ error: 'not_found' }, 404);
+    return json(await performCheckin(deps, registration, day, staff));
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}
+
+export async function checkinReentryHandler(req, deps) {
+  try {
+    const staff = await requireStaff(req, deps);
+    const { body, response } = await readJsonBody(req);
+    if (response) return response;
+    const day = resolveDay(req, staff, deps);
+    const registration =
+      typeof body?.registration_id === 'string'
+        ? await deps.db.findRegistrationById(body.registration_id)
+        : null;
+    if (!registration) return json({ error: 'not_found' }, 404);
+    const existing = await deps.db.findCheckin(registration.id, day);
+    if (!existing) return json({ error: 'not_checked_in' }, 409);
+    // A registration cancelled after entry must not re-enter: the scan
+    // outcome would be "cancelled", and re-entry follows it.
+    if (registration.status === 'cancelled') return json({ error: 'cancelled' }, 409);
+    try {
+      const row = await deps.db.recordReentry(registration.id, day);
+      return json({ result: 'reentry_recorded', reentries: row.reentries });
+    } catch (err) {
+      if (err?.code === 'not_found') return json({ error: 'not_checked_in' }, 409);
+      throw err;
+    }
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}
+
+const SEARCH_LIMIT = 10;
+
+export async function checkinSearchHandler(req, deps) {
+  try {
+    const staff = await requireStaff(req, deps);
+    const day = resolveDay(req, staff, deps);
+    const q = new URL(req.url).searchParams.get('q') ?? '';
+    if (q.trim().length < 2) return json({ results: [] });
+
+    const attendees = await deps.db.searchAttendees(q);
+    const results = [];
+    for (const attendee of attendees) {
+      const registrations = await deps.db.findRegistrationsByAttendeeId(attendee.id);
+      for (const registration of registrations) {
+        const [days, checkin] = await Promise.all([
+          deps.db.listRegistrationDays(registration.id),
+          deps.db.findCheckin(registration.id, day),
+        ]);
+        results.push({
+          registration_id: registration.id,
+          reference: registration.reference,
+          name: attendeeName(attendee),
+          email: attendee.email,
+          status: registration.status,
+          is_test: registration.is_test === true,
+          days,
+          checked_in_today: checkin !== null,
+        });
+        if (results.length >= SEARCH_LIMIT) return json({ results });
+      }
+    }
+    return json({ results });
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}
+
+export async function checkinWalkinHandler(req, deps) {
+  try {
+    const staff = await requireStaff(req, deps);
+    if (!deps.qrSecret) return json({ error: 'server_config' }, 500);
+    const { body, response } = await readJsonBody(req);
+    if (response) return response;
+    const day = resolveDay(req, staff, deps);
+
+    // Staff-authenticated: the public gate, freeze, rate limits, and
+    // honeypot do not apply. Validation otherwise mirrors the public
+    // form exactly (consent:true is the staff UI's verbal-consent
+    // checkbox, captured at the door).
+    const input =
+      body && typeof body === 'object' && !Array.isArray(body)
+        ? { ...body, website: '' }
+        : body;
+    const workshops = await deps.db.listWorkshops();
+    const result = validateRegistration(input, workshops);
+    if (!result.ok) {
+      return json({ error: 'validation_failed', errors: result.errors }, 422);
+    }
+    const value = result.value;
+
+    // Walk-ins before opening day are rehearsal data: flag them
+    // is_test so purge-test removes them and they never pollute the
+    // real registration list or survive into event statistics.
+    const flow = await createRegistrationFlow(deps, value, {
+      isTest: deps.registrationOpen !== true,
+      now: nowOf(deps),
+    });
+    if (flow.kind === 'failed') return json({ error: 'internal' }, 500);
+    if (flow.kind === 'duplicate') {
+      // Already registered: never create a second registration — admit
+      // them against the existing booking instead.
+      const checkin = await performCheckin(deps, flow.registration, day, staff);
+      return json(
+        {
+          result: 'already_registered',
+          reference: flow.registration.reference,
+          is_test: flow.registration.is_test === true,
+          checkin,
+        },
+        200,
+      );
+    }
+
+    await enqueueConfirmationAndFire(deps, {
+      registration: flow.registration,
+      attendee: flow.attendee,
+      locale: value.locale,
+    });
+    const checkin = value.days.includes(day)
+      ? await performCheckin(deps, flow.registration, day, staff)
+      : null;
+    return json(
+      {
+        result: 'registered',
+        reference: flow.registration.reference,
+        is_test: flow.registration.is_test === true,
+        qr_token: flow.qrToken,
+        checkin,
+      },
+      201,
+    );
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}

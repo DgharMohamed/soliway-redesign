@@ -76,7 +76,31 @@
     .site-footer{border-top:1px solid var(--line);margin-top:56px;padding:32px 0 0;color:#8195af;font-size:14px;line-height:1.8}
     .site-footer nav{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px}
     .site-footer nav a{color:#c7d2e2;text-decoration:none}
-    @media(max-width:760px){.wrap{width:min(100% - 36px,600px)}.day{padding:24px 20px}}
+    body.reg-open .pre-opening-copy{display:none}
+    .field{margin:0 0 16px}
+    .field label{display:block;font-weight:600;margin:0 0 6px;color:var(--white)}
+    .field input,.field select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0d182a;color:var(--white);font:inherit}
+    .field input:focus,.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
+    .field [aria-invalid="true"]{border-color:#e06c6c}
+    .field-error{color:#ff9c9c;font-size:14px;margin:6px 0 0}
+    .hint{color:var(--muted);font-size:14px;line-height:1.6}
+    fieldset{border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin:0 0 20px;background:rgba(10,20,36,.7)}
+    legend{font-weight:700;color:var(--white);padding:0 8px}
+    fieldset[disabled]{opacity:.55}
+    .choice{display:block;margin:8px 0;font-size:15px;color:#d2d9e5}
+    .choice .count{color:var(--muted);font-size:13px}
+    .error-summary{border:1px solid #e06c6c;background:rgba(224,108,108,.12);border-radius:12px;padding:14px 18px;margin:0 0 20px;color:#ffd7d7;line-height:1.6}
+    .form-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+    #submit-btn,#resend-btn{background:var(--teal);color:#06222a;border:0;border-radius:999px;padding:14px 28px;font-weight:800;cursor:pointer;font:inherit}
+    #submit-btn[disabled]{opacity:.6;cursor:wait}
+    #cancel-btn{background:transparent;border:1px solid #e06c6c;color:#ff9c9c;border-radius:999px;padding:13px 24px;cursor:pointer;font:inherit}
+    .test-banner{border:1px dashed #e0b46c;color:#ffd98a;border-radius:12px;padding:12px 16px}
+    .panel{border:1px solid var(--line);border-radius:21px;background:rgba(10,20,36,.7);padding:32px;margin:0 0 24px}
+    .panel h2{margin-top:0}
+    .panel .ref{font-size:24px;letter-spacing:.02em}
+    #qr-box svg{background:#fff;border-radius:12px;max-width:100%;height:auto}
+    .hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+    @media(max-width:760px){.wrap{width:min(100% - 36px,600px)}.day{padding:24px 20px}.panel{padding:24px 20px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
   </style>
   <script type="application/ld+json">
@@ -214,11 +238,139 @@
         <li><strong>Venue</strong>SOLICODE, Tangier, Morocco</li>
         <li><strong>Organizer</strong>SOLIWAYS</li>
       </ul>
-      <section class="note" aria-labelledby="get-notified">
+      <section id="registration" aria-labelledby="registration-title">
+        <h2 id="registration-title">Registration form</h2>
+        <p id="test-mode-banner" class="test-banner" hidden>TEST MODE — registrations created here are team test registrations, not public ones.</p>
+        <noscript><p class="body-text">The registration form needs JavaScript. Enable JavaScript to register, or write to us at <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p></noscript>
+        <div id="registration-form-wrap" hidden>
+          <p id="form-intro" class="body-text">Choose the days you will attend. On Day 2 (14 April) you can name a preferred morning workshop and a preferred afternoon workshop: these are preferences that help us prepare the rooms, and they never block your registration. You will receive a confirmation email with your entry QR code.</p>
+          <div id="form-error-summary" class="error-summary" role="alert" tabindex="-1" hidden></div>
+          <form id="registration-form" novalidate>
+            <div id="manage-identity" hidden>
+              <p class="body-text">Registration for <strong id="manage-identity-name"></strong> (<span id="manage-identity-email"></span>) — reference <strong id="manage-reference"></strong>. Name and email address cannot be changed here; for any correction, write to <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p>
+            </div>
+            <fieldset id="identity-fields">
+              <legend>Your details</legend>
+              <div class="field">
+                <label for="f-first_name">First name</label>
+                <input id="f-first_name" name="first_name" type="text" autocomplete="given-name" maxlength="100" required aria-describedby="err-first_name">
+                <p class="field-error" id="err-first_name" hidden></p>
+              </div>
+              <div class="field">
+                <label for="f-last_name">Last name</label>
+                <input id="f-last_name" name="last_name" type="text" autocomplete="family-name" maxlength="100" required aria-describedby="err-last_name">
+                <p class="field-error" id="err-last_name" hidden></p>
+              </div>
+              <div class="field">
+                <label for="f-email">Email address</label>
+                <input id="f-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="hint-email err-email">
+                <p class="hint" id="hint-email">Your confirmation and QR code will be sent to this address.</p>
+                <p class="field-error" id="err-email" hidden></p>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label for="f-phone">Phone / WhatsApp</label>
+              <input id="f-phone" name="phone" type="tel" autocomplete="tel" required aria-describedby="err-phone">
+              <p class="field-error" id="err-phone" hidden></p>
+            </div>
+            <div class="field">
+              <label for="f-city">City</label>
+              <input id="f-city" name="city" type="text" autocomplete="address-level2" maxlength="100" required aria-describedby="err-city">
+              <p class="field-error" id="err-city" hidden></p>
+            </div>
+            <div class="field">
+              <label for="f-profile">Profile</label>
+              <select id="f-profile" name="profile" required aria-describedby="err-profile">
+                <option value="">Choose your profile</option>
+                <option value="student">Student</option>
+                <option value="developer">Developer</option>
+                <option value="designer">Designer</option>
+                <option value="startup">Startup / entrepreneur</option>
+                <option value="other">Other</option>
+              </select>
+              <p class="field-error" id="err-profile" hidden></p>
+            </div>
+            <div class="field">
+              <label for="f-organization">Organization (optional)</label>
+              <input id="f-organization" name="organization" type="text" autocomplete="organization" maxlength="200" aria-describedby="err-organization">
+              <p class="field-error" id="err-organization" hidden></p>
+            </div>
+            <fieldset>
+              <legend>Days</legend>
+              <label class="choice"><input id="day-2027-04-13" type="checkbox" name="days[]" value="2027-04-13" data-label="Day 1 — Tuesday 13 April: opening and networking"> Day 1 — Tuesday 13 April: opening and networking</label>
+              <label class="choice"><input id="day-2027-04-14" type="checkbox" name="days[]" value="2027-04-14" data-label="Day 2 — Wednesday 14 April: workshops and jobs &amp; internships forum"> Day 2 — Wednesday 14 April: workshops and jobs &amp; internships forum</label>
+              <label class="choice"><input id="day-2027-04-15" type="checkbox" name="days[]" value="2027-04-15" data-label="Day 3 — Thursday 15 April: meetups, speakers and talks"> Day 3 — Thursday 15 April: meetups, speakers and talks</label>
+              <label class="choice"><input id="day-2027-04-16" type="checkbox" name="days[]" value="2027-04-16" data-label="Day 4 — Friday 16 April: web hackathon"> Day 4 — Friday 16 April: web hackathon</label>
+              <p class="field-error" id="err-days" hidden></p>
+            </fieldset>
+            <fieldset id="workshops-fieldset" disabled>
+              <legend>Day 2 workshops — Wednesday 14 April</legend>
+              <p class="hint">Name at most one morning workshop and one afternoon workshop. These are preferences: they help us size the rooms and never block your registration. The number shown is how many registered attendees have already chosen that workshop.</p>
+              <h3>Morning</h3>
+              <div id="workshop-am-options"><p class="hint">Loading workshops…</p></div>
+              <h3>Afternoon</h3>
+              <div id="workshop-pm-options"><p class="hint">Loading workshops…</p></div>
+              <p class="field-error" id="err-workshops" hidden></p>
+            </fieldset>
+            <div class="field" id="consent-row">
+              <label class="choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> I agree that my data may be used to organize SOLIWAYS 2027: managing my registration, emailing my confirmation and QR code, and checking me in at the door.</label>
+              <p class="field-error" id="err-consent" hidden></p>
+            </div>
+            <div class="hp" aria-hidden="true">
+              <label>Website<input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></label>
+            </div>
+            <input type="hidden" name="locale" value="en">
+            <p id="frozen-note" class="hint" hidden>Online changes closed on 11 April 2027 at 23:59. For any change, come to the welcome desk on the day: the team can help you in person.</p>
+            <div class="form-actions">
+              <button id="submit-btn" type="submit">Register</button>
+              <button id="cancel-btn" type="button" hidden>Cancel my registration</button>
+            </div>
+          </form>
+        </div>
+        <section id="confirmation-panel" class="panel" hidden aria-labelledby="confirmation-title">
+          <h2 id="confirmation-title">Registration confirmed</h2>
+          <p>Your reference: <strong class="ref" id="conf-reference"></strong></p>
+          <div id="qr-box"></div>
+          <p id="conf-qr-note">Save this QR code (screenshot or photo): it will be scanned at the door. It is also emailed to you.</p>
+          <p id="conf-email-note"></p>
+          <h3>Your programme</h3>
+          <ul id="conf-summary"></ul>
+        </section>
+        <section id="neutral-panel" class="panel" hidden aria-labelledby="neutral-title">
+          <h2 id="neutral-title">Check your inbox</h2>
+          <p>If this email address is already registered, a link to manage the registration has just been sent to it. Open it to view or change your registration. Remember to check your spam folder.</p>
+        </section>
+        <section id="cancelled-panel" class="panel" hidden aria-labelledby="cancelled-title">
+          <h2 id="cancelled-title">Registration cancelled</h2>
+          <p>This registration is cancelled and its QR code no longer grants entry. You can register again: <a href="/en/registration">registration form</a>, while registration is open, or write to us at <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p>
+        </section>
+        <section id="invalid-link-panel" class="panel" hidden aria-labelledby="invalid-link-title">
+          <h2 id="invalid-link-title">Invalid or expired link</h2>
+          <p>This manage link is no longer valid. Use the form below to receive a fresh confirmation email with an up-to-date link, or write to us at <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p>
+        </section>
+        <section aria-labelledby="resend-title">
+          <h2 id="resend-title">Lost your confirmation email?</h2>
+          <p class="body-text">Enter the email address you registered with and your reference (for example SLW-2027-XXXXXX): we will resend the confirmation email with your QR code.</p>
+          <form id="resend-form" novalidate>
+            <div class="field">
+              <label for="resend-email">Email address</label>
+              <input id="resend-email" name="resend_email" type="email" autocomplete="email">
+            </div>
+            <div class="field">
+              <label for="resend-reference">Registration reference</label>
+              <input id="resend-reference" name="resend_reference" type="text" autocomplete="off">
+            </div>
+            <div class="form-actions"><button id="resend-btn" type="submit">Resend the confirmation email</button></div>
+            <p id="resend-message" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+      </section>
+      <section id="closed-panel" class="note pre-opening-copy" aria-labelledby="get-notified">
         <h2 id="get-notified">Get notified when registration opens</h2>
         <p>The registration link will be published on this page on 20 March 2027, the day registration opens. In the meantime, write to us to be notified: click the link below and your email will open with the subject already filled in.</p>
         <p><a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens">Get notified when registration opens</a></p>
       </section>
+      <div class="pre-opening-copy">
       <h2>What happens on 20 March 2027</h2>
       <p class="body-text">Registration for SOLIWAYS 2027 opens on 20 March 2027. Here is how it will work:</p>
       <ol class="steps">
@@ -233,6 +385,7 @@
         <li>The registration deadline: it has not been announced yet.</li>
         <li>What registration includes: this has not been published yet.</li>
       </ul>
+      </div>
       <p>While you wait, discover the <a href="/en/programme">four-day programme</a> and the <a href="/en/faq">frequently asked questions</a>. For any question, write to <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p>
     </main>
     <footer class="site-footer">
@@ -254,5 +407,59 @@
       <p>Last updated: 16 December 2026.</p>
     </footer>
   </div>
+  <script>
+    window.SW_STRINGS = {
+      submitLabel: 'Register',
+      saveLabel: 'Save changes',
+      submitting: 'Sending…',
+      noPreference: 'No preference',
+      registeredCount: '{count} registered',
+      workshopsUnavailable: 'The workshop list could not be loaded. You can finish your registration without choosing a workshop, then set your preferences later through the manage link in your confirmation email.',
+      morningWorkshop: 'Morning workshop',
+      afternoonWorkshop: 'Afternoon workshop',
+      qrAlt: 'SOLIWAYS 2027 entry QR code',
+      emailNote: 'A confirmation email with your QR code has just been sent to your address. If you do not see it within a few minutes, check your spam folder or use the resend form below.',
+      savedEmailNote: 'Your changes are saved. A fresh confirmation email with your QR code has just been sent to your address.',
+      fixErrors: 'Please fix the following:',
+      genericError: 'Something went wrong. Try again in a moment; if the problem persists, write to us at soli-ways@soli-ways.online.',
+      networkError: 'The connection failed. Check your connection and try again: your answers are kept.',
+      rateLimited: 'Too many attempts in a short time. Wait a few minutes and try again.',
+      frozenError: 'Online changes closed on 11 April 2027 at 23:59. Come to the welcome desk on the day for any change.',
+      dayCheckedIn: 'You were already checked in for a day you are trying to remove: it can no longer be changed online. The welcome team can help you in person.',
+      cancelCheckedIn: 'You were already checked in: online cancellation is no longer possible. The welcome team can help you in person.',
+      confirmCancel: 'Permanently cancel this registration? Your QR code will no longer grant entry.',
+      testPinPrompt: 'Test mode PIN:',
+      testPinRejected: 'Test mode PIN rejected: check the PIN and try again.',
+      resendMissing: 'Enter your email address and your registration reference.',
+      resendDone: 'If the address and reference match a registration, a fresh confirmation email has just been sent. Remember to check your spam folder.',
+      errors: {
+        first_name_required: 'First name is required.',
+        first_name_too_long: 'First name is too long (100 characters maximum).',
+        last_name_required: 'Last name is required.',
+        last_name_too_long: 'Last name is too long (100 characters maximum).',
+        email_required: 'Email address is required.',
+        email_invalid: 'This email address does not look valid.',
+        phone_required: 'Phone / WhatsApp number is required.',
+        phone_invalid: 'This number does not look valid: 8 to 15 digits, country code accepted (for example +212…).',
+        city_required: 'City is required.',
+        city_too_long: 'City is too long (100 characters maximum).',
+        profile_required: 'Choose your profile.',
+        profile_invalid: 'Choose a profile from the list.',
+        organization_invalid: 'The organization entered is not valid.',
+        organization_too_long: 'Organization is too long (200 characters maximum).',
+        days_required: 'Choose at least one day.',
+        day_invalid: 'One of the chosen days is not valid.',
+        consent_required: 'Please tick the consent box to continue.',
+        workshop_slot_limit: 'Choose at most one workshop per half-day.',
+        workshop_not_found: 'One of the chosen workshops no longer exists: reload the page and try again.',
+        workshop_slot_mismatch: 'A workshop does not match its half-day: reload the page and try again.',
+        workshop_without_day2: 'Workshops happen on Day 2: also tick Wednesday 14 April, or clear your workshop choices.',
+        workshops_invalid: 'Your workshop choices are not valid: reload the page and try again.',
+        immutable: 'This field cannot be changed online.'
+      }
+    };
+  </script>
+  <script src="/assets/js/vendor/qrcode.js"></script>
+  <script src="/assets/js/registration.js"></script>
 </body>
 </html>

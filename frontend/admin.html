@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1323">
+  <title>Administration — SOLIWAYS 2027 (staff)</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/img/logo-s.png">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <style>
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,system-ui,sans-serif}
+    a{color:var(--teal)}
+    .wrap{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:16px 0 56px}
+    .site-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:10px;color:var(--white);text-decoration:none;font-weight:800}
+    .brand img{height:32px;width:auto}
+    .staff-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+    .staff-chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:#c7d2e2}
+    h1{font-size:clamp(28px,5vw,38px);letter-spacing:-.03em;margin:24px 0 8px}
+    h2{font-size:22px;letter-spacing:-.02em;margin:32px 0 12px}
+    .lead{color:#a5b2c5;line-height:1.7;margin:0 0 24px}
+    .field{margin:0 0 16px}
+    .field label{display:block;font-weight:600;margin:0 0 6px}
+    .field input,.field select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0d182a;color:var(--white);font:inherit}
+    .field input:focus,.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
+    .hint{color:var(--muted);font-size:14px;line-height:1.6}
+    .btn{background:var(--teal);color:#06222a;border:0;border-radius:999px;padding:12px 24px;font-weight:800;cursor:pointer;font:inherit}
+    .btn[disabled]{opacity:.6;cursor:wait}
+    .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--white)}
+    .btn-danger{background:transparent;border:1px solid #e06c6c;color:#ff9c9c;padding:8px 16px;font-size:14px}
+    .btn-big{width:100%;padding:16px;font-size:17px}
+    #login-error{border:1px solid #e06c6c;background:rgba(224,108,108,.12);border-radius:12px;padding:14px 18px;color:#ffd7d7;line-height:1.6}
+    #admin-error{border:1px solid #e06c6c;background:rgba(224,108,108,.12);border-radius:12px;padding:14px 18px;color:#ffd7d7;line-height:1.6}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:20px 0}
+    .card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px}
+    .card .value{font-size:36px;font-weight:800;display:block}
+    .card .label{color:var(--muted)}
+    .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+    .stat-box{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:18px 20px}
+    .stat-box h3{margin:0 0 10px;font-size:16px}
+    .stat-box ul{list-style:none;margin:0;padding:0}
+    .stat-box li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid rgba(32,51,74,.6);color:#c7d2e2;font-size:14px}
+    .stat-box li:last-child{border-bottom:0}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 8px;align-items:center}
+    .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+    .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px}
+    table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+    th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(32,51,74,.7);vertical-align:top}
+    th{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+    .chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin-left:8px}
+    .chip-active{background:rgba(29,122,79,.3);color:#9fe8c0}
+    .chip-cancelled{background:rgba(160,32,32,.3);color:#ffb3b3}
+    .chip-test{background:#e0b46c;color:#3a2a00}
+    .toggle{display:flex;align-items:center;gap:8px;color:#c7d2e2}
+    .result-line{color:#c7d2e2;min-height:1.2em}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="/"><img src="/assets/img/logo-s.png" width="366" height="343" alt="Logo SOLIWAYS"> SOLIWAYS 2027</a>
+      <div class="staff-tools">
+        <span class="staff-chip" id="staff-chip" hidden>Staff</span>
+        <button class="btn btn-ghost" id="logout-btn" type="button" hidden>Se déconnecter</button>
+      </div>
+    </header>
+    <main>
+      <section id="login-view" aria-labelledby="login-title">
+        <h1 id="login-title">Administration</h1>
+        <p class="lead">Espace réservé aux organisateurs (comptes admin). Choisissez votre nom et saisissez votre code PIN.</p>
+        <p id="login-error" role="alert" hidden></p>
+        <div class="field">
+          <label for="staff-picker">Compte admin</label>
+          <select id="staff-picker"></select>
+        </div>
+        <div class="field">
+          <label for="pin-input">Code PIN</label>
+          <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+          <p class="hint">Après 5 codes incorrects, le compte est verrouillé 15 minutes.</p>
+        </div>
+        <button class="btn btn-big" id="login-btn" type="button">Se connecter</button>
+        <noscript><p class="lead">Cette page nécessite JavaScript.</p></noscript>
+      </section>
+
+      <section id="admin-required-view" hidden aria-labelledby="admin-required-title">
+        <h1 id="admin-required-title">Accès admin requis</h1>
+        <p class="lead">Votre compte staff donne accès au contrôle d’entrée, pas à l’administration. Connectez-vous avec un compte admin pour voir les statistiques et les inscrits.</p>
+        <div class="actions">
+          <a class="btn" href="/checkin">Aller au contrôle d’entrée</a>
+          <button class="btn btn-ghost" id="admin-required-logout" type="button">Se déconnecter</button>
+        </div>
+      </section>
+
+      <div id="main-view" hidden>
+        <h1>Administration</h1>
+        <p id="admin-error" role="alert" hidden></p>
+        <div class="actions">
+          <label class="toggle"><input id="include-test" type="checkbox"> Inclure les inscriptions de test</label>
+          <button class="btn btn-ghost" id="stats-refresh" type="button">Actualiser</button>
+        </div>
+
+        <div class="cards">
+          <div class="card"><span class="value" id="stat-active">0</span><span class="label">Inscrits actifs</span></div>
+          <div class="card"><span class="value" id="stat-cancelled">0</span><span class="label">Inscrits annulés</span></div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box"><h3>Inscrits par journée</h3><ul id="stats-by-day"></ul></div>
+          <div class="stat-box"><h3>Ateliers du Jour 2 (préférences)</h3><ul id="stats-workshops"></ul></div>
+          <div class="stat-box"><h3>Entrées par journée</h3><ul id="stats-checkins"></ul></div>
+          <div class="stat-box"><h3>Emails</h3><ul id="stats-emails"></ul></div>
+        </div>
+
+        <h2>Actions</h2>
+        <div class="actions">
+          <button class="btn" id="export-btn" type="button">Exporter les inscrits (CSV)</button>
+          <button class="btn btn-ghost" id="outbox-btn" type="button">Envoyer les emails en attente</button>
+          <button class="btn btn-danger" id="purge-btn" type="button">Purger les inscriptions test</button>
+        </div>
+        <p class="result-line" id="outbox-result" role="status" aria-live="polite"></p>
+        <p class="result-line" id="purge-result" role="status" aria-live="polite"></p>
+        <p class="hint">L’export CSV sert aussi à imprimer les listes de secours par journée (filtrer la colonne des journées dans le tableur).</p>
+
+        <h2>Envois du lancement</h2>
+        <div class="actions">
+          <button class="btn" id="reminders-btn" type="button">Envoyer les rappels (badge + QR)</button>
+        </div>
+        <p class="result-line" id="reminders-result" role="status" aria-live="polite"></p>
+        <p class="hint">À envoyer le 10 avril 2027 : chaque inscrit actif (hors tests) reçoit son badge QR par e-mail. Sans doublon — relancer n’envoie rien aux personnes déjà servies ; un échec définitif est signalé et demande un coup d’œil.</p>
+        <div class="field">
+          <label for="announcement-file">Annonce d’ouverture — fichier CSV des adresses « prévenez-moi »</label>
+          <input id="announcement-file" type="file" accept=".csv,text/csv">
+          <p class="hint">CSV exporté de la boîte Zoho, colonnes email,locale (en-tête facultatif). Le fichier est lu dans le navigateur et n’est jamais conservé par le serveur.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="announcement-btn" type="button">Envoyer l’annonce d’ouverture</button>
+        </div>
+        <p class="result-line" id="announcement-result" role="status" aria-live="polite"></p>
+
+        <h2>Inscrits</h2>
+        <div class="filters">
+          <div class="field">
+            <label for="att-search">Rechercher (nom, e-mail, référence)</label>
+            <input id="att-search" type="search" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="att-day">Journée</label>
+            <select id="att-day">
+              <option value="">Toutes les journées</option>
+              <option value="2027-04-13">Jour 1 — mardi 13 avril</option>
+              <option value="2027-04-14">Jour 2 — mercredi 14 avril</option>
+              <option value="2027-04-15">Jour 3 — jeudi 15 avril</option>
+              <option value="2027-04-16">Jour 4 — vendredi 16 avril</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="att-status">Statut</label>
+            <select id="att-status">
+              <option value="">Tous</option>
+              <option value="active">Actifs</option>
+              <option value="cancelled">Annulés</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Référence</th>
+                <th>Nom</th>
+                <th>E-mail</th>
+                <th>Journées</th>
+                <th>Ateliers (matin / après-midi)</th>
+                <th>Entrées</th>
+                <th>Statut</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="attendees-body"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="attendees-count"></p>
+        <div class="actions"><button class="btn btn-ghost" id="att-more" type="button" hidden>Charger plus</button></div>
+
+        <h2>Journal des entrées</h2>
+        <div class="filters">
+          <div class="field">
+            <label for="checkins-day">Journée</label>
+            <select id="checkins-day">
+              <option value="2027-04-13">Jour 1 — mardi 13 avril</option>
+              <option value="2027-04-14">Jour 2 — mercredi 14 avril</option>
+              <option value="2027-04-15">Jour 3 — jeudi 15 avril</option>
+              <option value="2027-04-16">Jour 4 — vendredi 16 avril</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>&nbsp;</label>
+            <button class="btn btn-ghost" id="checkins-refresh" type="button">Actualiser le journal</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Heure</th>
+                <th>Nom</th>
+                <th>Référence</th>
+                <th>Contrôlé par</th>
+                <th>Réentrées</th>
+              </tr>
+            </thead>
+            <tbody id="checkins-body"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="checkins-count"></p>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js"></script>
+</body>
+</html>

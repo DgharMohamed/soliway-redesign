@@ -1,0 +1,1239 @@
+// SOLIWAYS 2027 staff check-in page logic (French door UI).
+//
+// Pure helpers at the top are unit-tested (tests/pages.test.js); the
+// DOM section only runs in a browser. API contract (delivered):
+//   GET  /api/staff/list        -> {staff:[{id,name,role}]}
+//   POST /api/staff/login       -> 200 {staff} + cookie | 401 | 423 | 429
+//   GET  /api/staff/me          -> {staff} | 401
+//   POST /api/staff/logout      -> 200
+//   POST /api/checkin/scan      -> 200 outcome {result, registration_id, ...}
+//   POST /api/checkin/manual    -> 200 outcome | 404
+//   POST /api/checkin/reentry   -> 200 {result:'reentry_recorded', reentries} | 409
+//   GET  /api/checkin/search    -> {results:[...]}
+//   POST /api/checkin/walkin    -> 201 {result:'registered', reference, checkin}
+//                                  200 {result:'already_registered', reference, checkin}
+//                                  422 {errors:[{field,code}]}
+//   GET  /api/availability      -> {registration_open, workshops:[...]}
+// ?day=YYYY-MM-DD is honored by the API for admin sessions only
+// (rehearsals); this page only sends it for admins.
+(function () {
+  'use strict';
+
+  // --- pure helpers (unit-tested) ---
+
+  var EVENT_DAYS = ['2027-04-13', '2027-04-14', '2027-04-15', '2027-04-16'];
+  var WORKSHOP_DAY = '2027-04-14';
+  var PROFILES = ['student', 'developer', 'designer', 'startup', 'other'];
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var DAY_LABELS = {
+    '2027-04-13': 'Jour 1 — mardi 13 avril',
+    '2027-04-14': 'Jour 2 — mercredi 14 avril',
+    '2027-04-15': 'Jour 3 — jeudi 15 avril',
+    '2027-04-16': 'Jour 4 — vendredi 16 avril',
+  };
+
+  function trimOrEmpty(v) {
+    return typeof v === 'string' ? v.trim() : '';
+  }
+
+  function dayLabel(day) {
+    return DAY_LABELS[day] || day;
+  }
+
+  // The QR encodes the full check-in URL; the API wants the bare
+  // "<reference>.<qr_token>" payload. Accept both (camera reads the
+  // URL, staff may paste either form).
+  function extractScanT(raw) {
+    if (typeof raw !== 'string') return '';
+    var text = raw.trim();
+    if (!text) return '';
+    var marker = 't=';
+    var idx = text.indexOf(marker);
+    if (idx !== -1 && /^https?:\/\//i.test(text)) {
+      var rest = text.slice(idx + marker.length);
+      var end = rest.search(/[&#\s]/);
+      var t = end === -1 ? rest : rest.slice(0, end);
+      try {
+        return decodeURIComponent(t);
+      } catch (e) {
+        return t;
+      }
+    }
+    if (/^[A-Za-z0-9-]+\.[A-Za-z0-9_-]+$/.test(text)) return text;
+    return '';
+  }
+
+  // What a decoded string means depends on where it came from. The
+  // camera sees every QR in frame (posters, other events' codes,
+  // partial misreads): anything that does not extract to a t is
+  // ignored silently — no panel, no beep, no debounce state. A
+  // t-shaped payload still goes to the API, whose debounced
+  // "invalid" is the correct door answer. The paste path is a
+  // deliberate staff action, so unparseable input there renders the
+  // invalid panel.
+  function scanSourceAction(raw, source) {
+    var t = extractScanT(raw);
+    if (t) return { kind: 'scan', t: t };
+    return source === 'camera' ? { kind: 'ignore' } : { kind: 'invalid' };
+  }
+
+  // Door debounce: the same QR held in front of the camera decodes
+  // many times per second. Ignore an identical code for 3s, and any
+  // code while a scan request is in flight.
+  function shouldAcceptScan(state, t, nowMs) {
+    if (!t) return false;
+    if (state.inFlight) return false;
+    if (t === state.lastT && nowMs - state.lastAt < 3000) return false;
+    return true;
+  }
+
+  // Event time is UTC (Morocco is GMT year-round), so UTC HH:MM is
+  // the wall-clock time at the door.
+  function formatTime(iso) {
+    if (typeof iso !== 'string') return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var hh = String(d.getUTCHours()).padStart(2, '0');
+    var mm = String(d.getUTCMinutes()).padStart(2, '0');
+    return hh + ':' + mm;
+  }
+
+  function loginErrorMessage(status, body) {
+    if (status === 401) return 'PIN incorrect. Vérifiez le code et réessayez.';
+    if (status === 423) {
+      var until = formatTime(body && body.locked_until);
+      return until
+        ? 'Compte verrouillé après 5 échecs. Réessayez après ' + until + '.'
+        : 'Compte verrouillé après 5 échecs. Réessayez dans 15 minutes.';
+    }
+    if (status === 429) return 'Trop de tentatives. Attendez quelques minutes puis réessayez.';
+    return 'La connexion a échoué. Vérifiez le réseau puis réessayez.';
+  }
+
+  function daysLine(days) {
+    if (!days || !days.length) return '';
+    return 'Journées : ' + days.map(dayLabel).join(' · ');
+  }
+
+  // Maps a door outcome to its display model. Every outcome renders
+  // through this so scan, manual, and walk-in answers look identical.
+  function resultView(outcome) {
+    var o = outcome && typeof outcome === 'object' ? outcome : { result: 'invalid' };
+    var name = (o.attendee && o.attendee.name) || '';
+    var view = {
+      tone: 'invalid',
+      title: 'Code invalide',
+      name: name,
+      lines: ['Ce code n’est pas reconnu. Vérifiez le QR code ou recherchez le participant par son nom.'],
+      showReentry: false,
+      isTest: o.is_test === true,
+      registrationId: o.registration_id || null,
+    };
+    if (o.result === 'welcome') {
+      view.tone = 'welcome';
+      view.title = 'Bienvenue !';
+      view.lines = [daysLine(o.days)].filter(Boolean);
+      if (o.today_workshops) {
+        view.lines.push(
+          'Atelier du matin : ' + (o.today_workshops.am ? o.today_workshops.am.title_fr : 'sans préférence'),
+        );
+        view.lines.push(
+          'Atelier de l’après-midi : ' + (o.today_workshops.pm ? o.today_workshops.pm.title_fr : 'sans préférence'),
+        );
+      }
+    } else if (o.result === 'already_in') {
+      view.tone = 'already';
+      view.title = 'Déjà entré';
+      view.showReentry = true;
+      view.lines = [
+        'Première entrée à ' + formatTime(o.first_entry_at) + '.',
+        'Réentrées enregistrées : ' + (o.reentries || 0) + '.',
+      ];
+    } else if (o.result === 'wrong_day') {
+      view.tone = 'wrong';
+      view.title = 'Pas inscrit pour aujourd’hui';
+      view.lines = [daysLine(o.days) || 'Aucune journée réservée.'];
+    } else if (o.result === 'cancelled') {
+      view.tone = 'cancelled';
+      view.title = 'Inscription annulée';
+      view.lines = ['Ce QR code ne donne pas accès à l’événement.'];
+    }
+    return view;
+  }
+
+  function sortedDays(days) {
+    var valid = [];
+    (days || []).forEach(function (d) {
+      if (EVENT_DAYS.indexOf(d) !== -1 && valid.indexOf(d) === -1) valid.push(d);
+    });
+    return valid.sort();
+  }
+
+  // Walk-in payload: same contract as the public register payload
+  // minus the honeypot (the walk-in handler forces it empty).
+  // opts.workshopsReady === false omits the workshop keys so a failed
+  // availability load never invents "no preference" server-side.
+  function buildWalkinPayload(values, opts) {
+    var days = sortedDays(values.days);
+    var day2 = days.indexOf(WORKSHOP_DAY) !== -1;
+    var payload = {
+      first_name: trimOrEmpty(values.first_name),
+      last_name: trimOrEmpty(values.last_name),
+      email: trimOrEmpty(values.email).toLowerCase(),
+      phone: trimOrEmpty(values.phone),
+      city: trimOrEmpty(values.city),
+      profile: trimOrEmpty(values.profile),
+      organization: trimOrEmpty(values.organization) || null,
+      days: days,
+      workshop_am: day2 ? trimOrEmpty(values.workshop_am) || null : null,
+      workshop_pm: day2 ? trimOrEmpty(values.workshop_pm) || null : null,
+      consent: values.consent === true,
+      locale: 'fr',
+    };
+    if (opts && opts.workshopsReady === false) {
+      delete payload.workshop_am;
+      delete payload.workshop_pm;
+    }
+    return payload;
+  }
+
+  // Mirrors validateRegistration's codes for the walk-in fields.
+  function validateWalkin(values) {
+    var errors = [];
+    function required(field, max) {
+      var v = trimOrEmpty(values[field]);
+      if (!v) errors.push({ field: field, code: field + '_required' });
+      else if (v.length > max) errors.push({ field: field, code: field + '_too_long' });
+    }
+    required('first_name', 100);
+    required('last_name', 100);
+    var email = trimOrEmpty(values.email);
+    if (!email) errors.push({ field: 'email', code: 'email_required' });
+    else if (email.length > 254 || !EMAIL_RE.test(email)) {
+      errors.push({ field: 'email', code: 'email_invalid' });
+    }
+    var phone = trimOrEmpty(values.phone);
+    if (!phone) errors.push({ field: 'phone', code: 'phone_required' });
+    else if (!/^\d{8,15}$/.test(phone.replace(/[\s+\-().]/g, ''))) {
+      errors.push({ field: 'phone', code: 'phone_invalid' });
+    }
+    required('city', 100);
+    var profile = trimOrEmpty(values.profile);
+    if (!profile) errors.push({ field: 'profile', code: 'profile_required' });
+    else if (PROFILES.indexOf(profile) === -1) {
+      errors.push({ field: 'profile', code: 'profile_invalid' });
+    }
+    if (trimOrEmpty(values.organization).length > 200) {
+      errors.push({ field: 'organization', code: 'organization_too_long' });
+    }
+    if (sortedDays(values.days).length === 0) {
+      errors.push({ field: 'days', code: 'days_required' });
+    }
+    if (values.consent !== true) {
+      errors.push({ field: 'consent', code: 'consent_required' });
+    }
+    return errors;
+  }
+
+  var WALKIN_ERRORS = {
+    first_name_required: 'Le prénom est requis.',
+    first_name_too_long: 'Le prénom est trop long (100 caractères maximum).',
+    last_name_required: 'Le nom est requis.',
+    last_name_too_long: 'Le nom est trop long (100 caractères maximum).',
+    email_required: 'L’adresse e-mail est requise.',
+    email_invalid: 'Cette adresse e-mail ne semble pas valide.',
+    phone_required: 'Le numéro de téléphone / WhatsApp est requis.',
+    phone_invalid: 'Ce numéro ne semble pas valide : 8 à 15 chiffres, indicatif pays accepté (par exemple +212…).',
+    city_required: 'La ville est requise.',
+    city_too_long: 'La ville est trop longue (100 caractères maximum).',
+    profile_required: 'Choisissez le profil.',
+    profile_invalid: 'Choisissez un profil dans la liste.',
+    organization_invalid: 'L’organisation saisie n’est pas valide.',
+    organization_too_long: 'L’organisation est trop longue (200 caractères maximum).',
+    days_required: 'Choisissez au moins une journée.',
+    day_invalid: 'Une des journées choisies n’est pas valide.',
+    consent_required: 'Cochez la case de consentement (accord oral du participant).',
+    workshop_slot_limit: 'Choisissez au plus un atelier par demi-journée.',
+    workshop_not_found: 'Un des ateliers choisis n’existe plus : rechargez la page.',
+    workshop_slot_mismatch: 'Un atelier ne correspond pas à sa demi-journée : rechargez la page.',
+    workshop_without_day2: 'Les ateliers concernent le Jour 2 : cochez aussi le mercredi 14 avril.',
+    workshops_invalid: 'Les choix d’ateliers ne sont pas valides : rechargez la page.',
+  };
+
+  var helpers = {
+    EVENT_DAYS: EVENT_DAYS,
+    WORKSHOP_DAY: WORKSHOP_DAY,
+    DAY_LABELS: DAY_LABELS,
+    dayLabel: dayLabel,
+    extractScanT: extractScanT,
+    scanSourceAction: scanSourceAction,
+    shouldAcceptScan: shouldAcceptScan,
+    formatTime: formatTime,
+    loginErrorMessage: loginErrorMessage,
+    resultView: resultView,
+    buildWalkinPayload: buildWalkinPayload,
+    validateWalkin: validateWalkin,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = helpers;
+  }
+  if (typeof window !== 'undefined') {
+    window.SWCheckin = helpers;
+  }
+  if (typeof document === 'undefined') return;
+
+  // --- DOM section ---
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+  function show(el) {
+    if (el) el.hidden = false;
+  }
+  function hide(el) {
+    if (el) el.hidden = true;
+  }
+
+  var loginView = $('login-view');
+  if (!loginView) return;
+
+  var state = {
+    staff: null,
+    hadSession: false,
+    dayOverride: '',
+    scan: { lastT: '', lastAt: 0, inFlight: false },
+    currentRegistrationId: null,
+    workshopsReady: false,
+    workshopsLoading: false,
+    staffListFailed: false,
+    soundOn: true,
+  };
+  try {
+    state.soundOn = window.localStorage.getItem('sw-checkin-sound') !== 'off';
+  } catch (e) {
+    state.soundOn = true;
+  }
+
+  // --- API plumbing ---
+
+  function ApiError(status, body) {
+    this.status = status;
+    this.body = body || {};
+  }
+
+  function api(path, opts) {
+    var options = opts || {};
+    return fetch(path, {
+      method: options.method || 'GET',
+      headers: options.body ? { 'content-type': 'application/json' } : undefined,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      credentials: 'same-origin',
+    }).then(
+      function (res) {
+        return res
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (body) {
+            if (res.status === 401 && state.hadSession) {
+              sessionExpired();
+            }
+            if (!res.ok) throw new ApiError(res.status, body);
+            return body;
+          });
+      },
+      function () {
+        throw new ApiError(0, { error: 'network' });
+      },
+    );
+  }
+
+  function dayParam() {
+    return state.dayOverride ? '?day=' + encodeURIComponent(state.dayOverride) : '';
+  }
+
+  function sessionExpired() {
+    state.staff = null;
+    state.hadSession = false;
+    stopCamera();
+    showLogin('Session expirée. Reconnectez-vous pour continuer.');
+  }
+
+  // --- sound (best-effort; never blocks the door flow) ---
+
+  var audioCtx = null;
+  function beep(kind) {
+    if (!state.soundOn) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var notes =
+        kind === 'success'
+          ? [
+              [880, 0],
+              [1318, 0.12],
+            ]
+          : kind === 'warn'
+            ? [
+                [659, 0],
+                [659, 0.15],
+              ]
+            : [[196, 0]];
+      notes.forEach(function (pair) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.frequency.value = pair[0];
+        osc.type = 'sine';
+        var start = audioCtx.currentTime + pair[1];
+        gain.gain.setValueAtTime(0.15, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.2);
+      });
+    } catch (e) {
+      /* sound is decoration */
+    }
+  }
+
+  // --- login ---
+
+  function showLogin(message) {
+    hide($('main-view'));
+    hide($('staff-chip'));
+    hide($('logout-btn'));
+    show(loginView);
+    var err = $('login-error');
+    if (message) {
+      err.textContent = message;
+      show(err);
+    } else {
+      err.textContent = '';
+      hide(err);
+    }
+  }
+
+  function loadStaffList() {
+    return api('/api/staff/list')
+      .then(function (body) {
+        var picker = $('staff-picker');
+        picker.innerHTML = '';
+        (body.staff || []).forEach(function (s) {
+          var opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name + (s.role === 'admin' ? ' — admin' : ' — accueil');
+          picker.appendChild(opt);
+        });
+        if (!picker.options.length) {
+          var opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Aucun membre du staff configuré';
+          picker.appendChild(opt);
+        }
+      })
+      .catch(function () {
+        state.staffListFailed = true;
+        // /api/staff/me races this fetch: never bounce an
+        // established session back to the login view because the
+        // picker list failed to load.
+        if (!state.staff) {
+          showLogin('Impossible de charger la liste du staff. Vérifiez le réseau puis rechargez la page.');
+        }
+      });
+  }
+
+  function doLogin() {
+    var staffId = $('staff-picker').value;
+    var pin = $('pin-input').value;
+    var btn = $('login-btn');
+    btn.disabled = true;
+    hide($('login-error'));
+    api('/api/staff/login', { method: 'POST', body: { staff_id: staffId, pin: pin } })
+      .then(function (body) {
+        $('pin-input').value = '';
+        showMain(body.staff);
+      })
+      .catch(function (err) {
+        $('pin-input').value = '';
+        var el = $('login-error');
+        el.textContent =
+          err.status === 0
+            ? 'La connexion a échoué. Vérifiez le réseau puis réessayez.'
+            : loginErrorMessage(err.status, err.body);
+        show(el);
+      })
+      .then(function () {
+        btn.disabled = false;
+      });
+  }
+
+  function showMain(staff) {
+    state.staff = staff;
+    state.hadSession = true;
+    hide(loginView);
+    show($('main-view'));
+    show($('staff-chip'));
+    show($('logout-btn'));
+    $('staff-chip').textContent =
+      staff.name + (staff.role === 'admin' ? ' (admin)' : ' (accueil)');
+    if (staff.role === 'admin') {
+      show($('day-override-wrap'));
+    } else {
+      hide($('day-override-wrap'));
+      state.dayOverride = '';
+    }
+    startCamera();
+    loadWalkinWorkshops();
+  }
+
+  function doLogout() {
+    api('/api/staff/logout', { method: 'POST' }).catch(function () {});
+    state.staff = null;
+    state.hadSession = false;
+    stopCamera();
+    showLogin('');
+  }
+
+  // --- result panel ---
+
+  function renderOutcome(outcome) {
+    var view = resultView(outcome);
+    state.currentRegistrationId = view.registrationId;
+    var panel = $('result-panel');
+    panel.className = 'result tone-' + view.tone;
+    $('result-title').textContent = view.title;
+    $('result-name').textContent = view.name;
+    var list = $('result-lines');
+    list.innerHTML = '';
+    view.lines.forEach(function (line) {
+      var li = document.createElement('li');
+      li.textContent = line;
+      list.appendChild(li);
+    });
+    if (view.isTest) show($('result-test-badge'));
+    else hide($('result-test-badge'));
+    if (view.showReentry && view.registrationId) show($('reentry-btn'));
+    else hide($('reentry-btn'));
+    show(panel);
+    beep(view.tone === 'welcome' ? 'success' : view.tone === 'already' ? 'warn' : 'fail');
+    if (panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest' });
+    return view;
+  }
+
+  function renderNoticePanel(title, line) {
+    var panel = $('result-panel');
+    panel.className = 'result tone-network';
+    $('result-title').textContent = title;
+    $('result-name').textContent = '';
+    var list = $('result-lines');
+    list.innerHTML = '';
+    var li = document.createElement('li');
+    li.textContent = line;
+    list.appendChild(li);
+    hide($('result-test-badge'));
+    hide($('reentry-btn'));
+    show(panel);
+    beep('fail');
+  }
+
+  function renderNetworkError() {
+    renderNoticePanel(
+      'Réseau indisponible',
+      'La demande n’a pas abouti. Vérifiez la connexion puis scannez à nouveau.',
+    );
+  }
+
+  // The row staff acted on changed under them (purged between
+  // search and tap, no entry to re-enter): that is not a network
+  // failure, so say so and point back at the search.
+  function renderStaleError(title, line) {
+    renderNoticePanel(title, line);
+  }
+
+  function isNetworkFailure(err) {
+    return err.status === 0 || err.status >= 500;
+  }
+
+  // --- scanning ---
+
+  function handleScanText(raw, source) {
+    var action = scanSourceAction(raw, source);
+    if (action.kind === 'ignore') return Promise.resolve();
+    if (action.kind === 'invalid') {
+      renderOutcome({ result: 'invalid' });
+      return Promise.resolve();
+    }
+    var t = action.t;
+    if (!shouldAcceptScan(state.scan, t, Date.now())) return Promise.resolve();
+    state.scan.lastT = t;
+    state.scan.lastAt = Date.now();
+    state.scan.inFlight = true;
+    return api('/api/checkin/scan' + dayParam(), { method: 'POST', body: { t: t } })
+      .then(function (outcome) {
+        renderOutcome(outcome);
+        refreshSearchMarkers();
+      })
+      .catch(function (err) {
+        if (err.status === 401) return; // sessionExpired already shown
+        if (isNetworkFailure(err)) renderNetworkError();
+        else {
+          renderStaleError(
+            'Demande refusée',
+            'Le scan n’a pas été accepté. Recherchez le participant par son nom.',
+          );
+        }
+      })
+      .then(function () {
+        state.scan.inFlight = false;
+      });
+  }
+
+  // Camera decodes enter here: foreign QRs are ignored silently,
+  // and nothing scans while the scan section is hidden (walk-in
+  // form open) even if a stray loop tick slips through.
+  function handleCameraDecode(raw) {
+    if ($('scan-section').hidden) return Promise.resolve();
+    return handleScanText(raw, 'camera');
+  }
+
+  var cameraStream = null;
+  var cameraLoop = null;
+  var barcodeDetector = null;
+  var jsQrReady = null;
+  // Bumped on every start/stop so an async getUserMedia (or jsQR
+  // load) that resolves after logout, session expiry, or opening
+  // the walk-in form can tell it is stale and shut itself down.
+  var cameraGeneration = 0;
+  var cameraStarting = false;
+
+  function setCameraStatus(text) {
+    $('camera-status').textContent = text;
+  }
+
+  function loadJsQr() {
+    if (window.jsQR) return Promise.resolve(window.jsQR);
+    if (!jsQrReady) {
+      jsQrReady = new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = '/assets/js/vendor/jsQR.js';
+        script.onload = function () {
+          resolve(window.jsQR);
+        };
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+    return jsQrReady;
+  }
+
+  function cameraUnavailable(message) {
+    setCameraStatus(message);
+    show($('camera-btn'));
+  }
+
+  function startCamera() {
+    if (cameraStream || cameraStarting) return;
+    if ($('scan-section').hidden) return; // walk-in open: stay off
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraUnavailable(
+        'Caméra non disponible sur cet appareil. Utilisez la recherche manuelle ci-dessous.',
+      );
+      return;
+    }
+    cameraStarting = true;
+    var generation = ++cameraGeneration;
+    setCameraStatus('Activation de la caméra…');
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(function (stream) {
+        cameraStarting = false;
+        if (generation !== cameraGeneration || !state.staff || $('scan-section').hidden) {
+          // Stale: logged out, expired, or walk-in opened while the
+          // permission prompt was up. Never start loops.
+          stream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+          return;
+        }
+        cameraStream = stream;
+        var video = $('camera-video');
+        video.srcObject = stream;
+        var play = video.play();
+        if (play && play.catch) play.catch(function () {});
+        hide($('camera-btn'));
+        setCameraStatus('Caméra active : présentez le QR code du participant.');
+        if ('BarcodeDetector' in window) {
+          try {
+            barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          } catch (e) {
+            barcodeDetector = null;
+          }
+        }
+        if (barcodeDetector) {
+          runBarcodeLoop(generation);
+        } else {
+          loadJsQr()
+            .then(function (jsQR) {
+              if (generation !== cameraGeneration || !cameraStream) return;
+              runJsQrLoop(jsQR, generation);
+            })
+            .catch(function () {
+              if (generation !== cameraGeneration) return;
+              cameraUnavailable(
+                'Le décodeur QR n’a pas pu être chargé. Utilisez la recherche manuelle ci-dessous.',
+              );
+            });
+        }
+      })
+      .catch(function () {
+        cameraStarting = false;
+        if (generation !== cameraGeneration) return;
+        cameraUnavailable(
+          'Accès à la caméra refusé ou indisponible. Autorisez la caméra dans le navigateur, ou utilisez la recherche manuelle ci-dessous.',
+        );
+      });
+  }
+
+  function stopCamera() {
+    cameraGeneration += 1;
+    cameraStarting = false;
+    if (cameraLoop) {
+      cancelAnimationFrame(cameraLoop);
+      cameraLoop = null;
+    }
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(function (track) {
+        track.stop();
+      });
+      cameraStream = null;
+    }
+    var video = $('camera-video');
+    if (video) video.srcObject = null;
+  }
+
+  function runBarcodeLoop(generation) {
+    var video = $('camera-video');
+    var lastDetectAt = 0;
+    var detecting = false;
+    var tick = function (now) {
+      if (!cameraStream || generation !== cameraGeneration) return;
+      // ~150 ms between detect() calls, never overlapping: the
+      // door phone runs this loop all day.
+      if (
+        video.readyState >= 2 &&
+        !state.scan.inFlight &&
+        !detecting &&
+        now - lastDetectAt >= 150
+      ) {
+        detecting = true;
+        lastDetectAt = now;
+        barcodeDetector
+          .detect(video)
+          .then(function (codes) {
+            if (codes && codes.length) handleCameraDecode(codes[0].rawValue);
+          })
+          .catch(function () {})
+          .then(function () {
+            detecting = false;
+          });
+      }
+      cameraLoop = requestAnimationFrame(tick);
+    };
+    cameraLoop = requestAnimationFrame(tick);
+  }
+
+  function runJsQrLoop(jsQR, generation) {
+    var video = $('camera-video');
+    var canvas = $('camera-canvas');
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+    var lastFrame = 0;
+    var tick = function (now) {
+      if (!cameraStream || generation !== cameraGeneration) return;
+      if (video.readyState >= 2 && now - lastFrame > 120 && !state.scan.inFlight) {
+        lastFrame = now;
+        try {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          var image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          var code = jsQR(image.data, image.width, image.height);
+          if (code && code.data) handleCameraDecode(code.data);
+        } catch (e) {
+          /* frame not ready yet */
+        }
+      }
+      cameraLoop = requestAnimationFrame(tick);
+    };
+    cameraLoop = requestAnimationFrame(tick);
+  }
+
+  // --- manual search ---
+
+  var searchTimer = null;
+  var lastSearchQuery = '';
+
+  function renderSearchResults(results) {
+    var list = $('search-results');
+    list.innerHTML = '';
+    if (!results.length) {
+      var empty = document.createElement('li');
+      empty.className = 'search-empty';
+      empty.textContent = 'Aucun participant trouvé pour cette recherche.';
+      list.appendChild(empty);
+      return;
+    }
+    results.forEach(function (r) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'search-result';
+      var title = document.createElement('strong');
+      title.textContent = r.name;
+      btn.appendChild(title);
+      var meta = document.createElement('span');
+      meta.className = 'search-meta';
+      meta.textContent =
+        r.email +
+        ' · ' +
+        r.reference +
+        ' · ' +
+        (r.days || []).map(dayLabel).join(', ');
+      btn.appendChild(meta);
+      var chips = document.createElement('span');
+      chips.className = 'chips';
+      if (r.status === 'cancelled') chips.appendChild(chip('Annulé', 'chip-cancelled'));
+      else chips.appendChild(chip('Actif', 'chip-active'));
+      if (r.checked_in_today) chips.appendChild(chip('Déjà entré', 'chip-entered'));
+      if (r.is_test) chips.appendChild(chip('TEST', 'chip-test'));
+      btn.appendChild(chips);
+      btn.addEventListener('click', function () {
+        manualCheckin(r.registration_id, btn);
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  function chip(text, cls) {
+    var el = document.createElement('span');
+    el.className = 'chip ' + cls;
+    el.textContent = text;
+    return el;
+  }
+
+  var searchSeq = 0;
+
+  function runSearch(q) {
+    lastSearchQuery = q;
+    var seq = ++searchSeq;
+    if (q.trim().length < 2) {
+      $('search-results').innerHTML = '';
+      return Promise.resolve();
+    }
+    var sep = state.dayOverride ? '&' : '?';
+    var url =
+      '/api/checkin/search?q=' +
+      encodeURIComponent(q) +
+      (state.dayOverride ? sep + 'day=' + encodeURIComponent(state.dayOverride) : '');
+    return api(url)
+      .then(function (body) {
+        if (seq !== searchSeq) return; // a newer query superseded this one
+        renderSearchResults(body.results || []);
+      })
+      .catch(function (err) {
+        if (seq !== searchSeq) return;
+        if (err.status === 401) return;
+        var list = $('search-results');
+        list.innerHTML = '';
+        var li = document.createElement('li');
+        li.className = 'search-empty';
+        li.textContent = 'Recherche impossible (réseau). Réessayez.';
+        list.appendChild(li);
+      });
+  }
+
+  // After a successful entry, refresh the visible search markers so
+  // "Déjà entré" appears without staff retyping the query.
+  function refreshSearchMarkers() {
+    if (lastSearchQuery && lastSearchQuery.trim().length >= 2) runSearch(lastSearchQuery);
+  }
+
+  function manualCheckin(registrationId, btn) {
+    if (btn) btn.disabled = true;
+    api('/api/checkin/manual' + dayParam(), {
+      method: 'POST',
+      body: { registration_id: registrationId },
+    })
+      .then(function (outcome) {
+        renderOutcome(outcome);
+        refreshSearchMarkers();
+      })
+      .catch(function (err) {
+        if (err.status === 401) return;
+        if (err.status === 404) {
+          renderStaleError(
+            'Participant introuvable',
+            'Cette inscription n’existe plus (peut-être purgée). Recherchez à nouveau.',
+          );
+        } else if (isNetworkFailure(err)) {
+          renderNetworkError();
+        } else {
+          renderStaleError(
+            'Demande refusée',
+            'L’entrée n’a pas été enregistrée. Recherchez à nouveau puis réessayez.',
+          );
+        }
+      })
+      .then(function () {
+        if (btn) btn.disabled = false;
+      });
+  }
+
+  function doReentry() {
+    if (!state.currentRegistrationId) return;
+    var btn = $('reentry-btn');
+    btn.disabled = true;
+    api('/api/checkin/reentry' + dayParam(), {
+      method: 'POST',
+      body: { registration_id: state.currentRegistrationId },
+    })
+      .then(function (body) {
+        var list = $('result-lines');
+        var items = list.querySelectorAll('li');
+        if (items[1]) {
+          items[1].textContent = 'Réentrées enregistrées : ' + body.reentries + '.';
+        }
+        beep('warn');
+      })
+      .catch(function (err) {
+        if (err.status === 401) return;
+        if (err.status === 409 && err.body.error === 'cancelled') {
+          renderOutcome({ result: 'cancelled', registration_id: state.currentRegistrationId });
+          return;
+        }
+        if (err.status === 409 || err.status === 404) {
+          renderStaleError(
+            'Entrée introuvable',
+            'Aucune entrée enregistrée aujourd’hui pour ce participant. Recherchez à nouveau puis touchez son nom.',
+          );
+          return;
+        }
+        if (isNetworkFailure(err)) renderNetworkError();
+        else {
+          renderStaleError(
+            'Demande refusée',
+            'La réentrée n’a pas été enregistrée. Recherchez à nouveau puis réessayez.',
+          );
+        }
+      })
+      .then(function () {
+        btn.disabled = false;
+      });
+  }
+
+  // --- walk-in ---
+
+  function renderWalkinWorkshops(workshops) {
+    ['am', 'pm'].forEach(function (slot) {
+      var box = $('wi-workshop-' + slot + '-options');
+      box.innerHTML = '';
+      var noneLabel = document.createElement('label');
+      noneLabel.className = 'choice';
+      var none = document.createElement('input');
+      none.type = 'radio';
+      none.name = 'wi-workshop_' + slot;
+      none.value = '';
+      none.checked = true;
+      noneLabel.appendChild(none);
+      noneLabel.appendChild(document.createTextNode(' Sans préférence'));
+      box.appendChild(noneLabel);
+      workshops
+        .filter(function (w) {
+          return w.slot === slot;
+        })
+        .forEach(function (w) {
+          var label = document.createElement('label');
+          label.className = 'choice';
+          var input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'wi-workshop_' + slot;
+          input.value = w.id;
+          label.appendChild(input);
+          label.appendChild(document.createTextNode(' ' + w.title_fr + ' '));
+          var count = document.createElement('span');
+          count.className = 'count';
+          count.textContent = '(' + (w.count || 0) + ' inscrits)';
+          label.appendChild(count);
+          box.appendChild(label);
+        });
+    });
+    state.workshopsReady = true;
+    syncWalkinWorkshops();
+  }
+
+  function loadWalkinWorkshops() {
+    if (state.workshopsReady || state.workshopsLoading) return;
+    state.workshopsLoading = true;
+    api('/api/availability')
+      .then(function (body) {
+        state.workshopsLoading = false;
+        renderWalkinWorkshops(body.workshops || []);
+      })
+      .catch(function () {
+        // Not latched: reopening the walk-in form retries the load.
+        state.workshopsLoading = false;
+        ['am', 'pm'].forEach(function (slot) {
+          $('wi-workshop-' + slot + '-options').innerHTML =
+            '<p class="hint">Liste des ateliers indisponible : l’inscription se fera sans préférence d’atelier.</p>';
+        });
+      });
+  }
+
+  function walkinDay2Checked() {
+    var el = $('wi-day-2027-04-14');
+    return !!(el && el.checked);
+  }
+
+  function syncWalkinWorkshops() {
+    var fieldset = $('wi-workshops-fieldset');
+    var enabled = walkinDay2Checked();
+    fieldset.disabled = !enabled;
+    if (!enabled) {
+      fieldset.querySelectorAll('input[type="radio"]').forEach(function (radio) {
+        radio.checked = radio.value === '';
+      });
+    }
+  }
+
+  function walkinValues() {
+    var days = [];
+    document.querySelectorAll('input[name="wi-days[]"]').forEach(function (el) {
+      if (el.checked) days.push(el.value);
+    });
+    function pick(slot) {
+      var checked = document.querySelector('input[name="wi-workshop_' + slot + '"]:checked');
+      return checked ? checked.value : '';
+    }
+    return {
+      first_name: $('wi-first_name').value,
+      last_name: $('wi-last_name').value,
+      email: $('wi-email').value,
+      phone: $('wi-phone').value,
+      city: $('wi-city').value,
+      profile: $('wi-profile').value,
+      organization: $('wi-organization').value,
+      days: days,
+      workshop_am: pick('am'),
+      workshop_pm: pick('pm'),
+      consent: $('wi-consent').checked,
+    };
+  }
+
+  var WALKIN_SLOTS = {
+    first_name: 'wi-err-first_name',
+    last_name: 'wi-err-last_name',
+    email: 'wi-err-email',
+    phone: 'wi-err-phone',
+    city: 'wi-err-city',
+    profile: 'wi-err-profile',
+    organization: 'wi-err-organization',
+    days: 'wi-err-days',
+    consent: 'wi-err-consent',
+    workshop_am: 'wi-err-workshops',
+    workshop_pm: 'wi-err-workshops',
+    workshops: 'wi-err-workshops',
+  };
+
+  function showWalkinErrors(errors) {
+    Object.keys(WALKIN_SLOTS).forEach(function (field) {
+      var slot = $(WALKIN_SLOTS[field]);
+      if (slot) {
+        slot.textContent = '';
+        hide(slot);
+      }
+    });
+    var summary = $('walkin-error-summary');
+    if (!errors.length) {
+      hide(summary);
+      return;
+    }
+    var messages = [];
+    errors.forEach(function (e) {
+      var text = WALKIN_ERRORS[e.code] || 'Valeur invalide.';
+      messages.push(text);
+      var slot = $(WALKIN_SLOTS[e.field]);
+      if (slot) {
+        slot.textContent = text;
+        show(slot);
+      }
+    });
+    summary.textContent = 'Veuillez corriger : ' + messages.join(' ');
+    show(summary);
+    summary.focus();
+  }
+
+  function resetWalkinForm() {
+    $('walkin-form').reset();
+    showWalkinErrors([]);
+    syncWalkinWorkshops();
+  }
+
+  function submitWalkin(event) {
+    event.preventDefault();
+    var values = walkinValues();
+    var errors = validateWalkin(values);
+    if (errors.length) {
+      showWalkinErrors(errors);
+      return;
+    }
+    showWalkinErrors([]);
+    var btn = $('walkin-submit');
+    btn.disabled = true;
+    var payload = buildWalkinPayload(values, { workshopsReady: state.workshopsReady });
+    api('/api/checkin/walkin' + dayParam(), { method: 'POST', body: payload })
+      .then(function (body) {
+        resetWalkinForm();
+        hide($('walkin-section'));
+        show($('scan-section'));
+        startCamera();
+        if (body.checkin) {
+          renderOutcome(body.checkin);
+          var note = document.createElement('li');
+          note.textContent =
+            (body.result === 'already_registered'
+              ? 'Déjà inscrit — référence '
+              : 'Inscription créée — référence ') + body.reference + '.';
+          $('result-lines').appendChild(note);
+        } else {
+          var panel = $('result-panel');
+          panel.className = 'result tone-welcome';
+          $('result-title').textContent = 'Inscription créée';
+          $('result-name').textContent = values.first_name + ' ' + values.last_name;
+          var list = $('result-lines');
+          list.innerHTML = '';
+          var li = document.createElement('li');
+          li.textContent =
+            'Référence ' + body.reference + '. Pas d’entrée aujourd’hui (journée non réservée).';
+          list.appendChild(li);
+          hide($('result-test-badge'));
+          hide($('reentry-btn'));
+          show(panel);
+          beep('success');
+        }
+        refreshSearchMarkers();
+      })
+      .catch(function (err) {
+        if (err.status === 422 && err.body.errors) {
+          showWalkinErrors(err.body.errors);
+        } else if (err.status !== 401) {
+          var summary = $('walkin-error-summary');
+          summary.textContent =
+            err.status === 0
+              ? 'La connexion a échoué. Vérifiez le réseau puis réessayez : les réponses sont conservées.'
+              : 'Une erreur est survenue. Réessayez dans un instant.';
+          show(summary);
+          summary.focus();
+        }
+      })
+      .then(function () {
+        btn.disabled = false;
+      });
+  }
+
+  // --- wiring ---
+
+  $('login-btn').addEventListener('click', doLogin);
+  $('pin-input').addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') doLogin();
+  });
+  $('logout-btn').addEventListener('click', doLogout);
+  $('camera-btn').addEventListener('click', startCamera);
+  $('reentry-btn').addEventListener('click', doReentry);
+  $('code-btn').addEventListener('click', function () {
+    var raw = $('code-input').value;
+    $('code-input').value = '';
+    // A pasted code is a deliberate staff action: bypass the camera
+    // debounce window for this one submission.
+    state.scan.lastAt = 0;
+    handleScanText(raw);
+  });
+  $('search-input').addEventListener('input', function (event) {
+    var q = event.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      runSearch(q);
+    }, 300);
+  });
+  $('day-select').addEventListener('change', function (event) {
+    state.dayOverride = event.target.value;
+    hide($('result-panel'));
+    refreshSearchMarkers();
+  });
+  $('sound-toggle').checked = state.soundOn;
+  $('sound-toggle').addEventListener('change', function (event) {
+    state.soundOn = event.target.checked;
+    try {
+      window.localStorage.setItem('sw-checkin-sound', state.soundOn ? 'on' : 'off');
+    } catch (e) {
+      /* storage unavailable */
+    }
+  });
+  $('walkin-toggle').addEventListener('click', function () {
+    // Stop scanning while staff type: a QR presented now must not
+    // check someone in behind the form.
+    stopCamera();
+    hide($('scan-section'));
+    show($('walkin-section'));
+    loadWalkinWorkshops();
+  });
+  $('walkin-back').addEventListener('click', function () {
+    hide($('walkin-section'));
+    show($('scan-section'));
+    startCamera();
+  });
+  $('walkin-form').addEventListener('submit', submitWalkin);
+  document.querySelectorAll('input[name="wi-days[]"]').forEach(function (el) {
+    el.addEventListener('change', syncWalkinWorkshops);
+  });
+
+  // Test hook (smoke): drive the scan pipeline without a camera.
+  // Exposed only for local rehearsals (?test=1 or a loopback host)
+  // so the production door page carries no extra surface.
+  var testHookEnabled =
+    /[?&]test=1\b/.test(window.location.search) ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1';
+  if (testHookEnabled) {
+    window.__swCheckin = {
+      handleScanText: handleScanText,
+      handleCameraDecode: handleCameraDecode,
+      getState: function () {
+        return {
+          staff: state.staff,
+          dayOverride: state.dayOverride,
+          cameraActive: !!cameraStream,
+          cameraStarting: cameraStarting,
+          scanInFlight: state.scan.inFlight,
+        };
+      },
+    };
+  }
+
+  loadStaffList();
+  api('/api/staff/me')
+    .then(function (body) {
+      showMain(body.staff);
+    })
+    .catch(function () {
+      showLogin(
+        state.staffListFailed
+          ? 'Impossible de charger la liste du staff. Vérifiez le réseau puis rechargez la page.'
+          : '',
+      );
+    });
+})();
