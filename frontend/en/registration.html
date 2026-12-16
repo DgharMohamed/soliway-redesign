@@ -98,7 +98,6 @@
     .panel{border:1px solid var(--line);border-radius:21px;background:rgba(10,20,36,.7);padding:32px;margin:0 0 24px}
     .panel h2{margin-top:0}
     .panel .ref{font-size:24px;letter-spacing:.02em}
-    #qr-box svg{background:#fff;border-radius:12px;max-width:100%;height:auto}
     .hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
     @media(max-width:760px){.wrap{width:min(100% - 36px,600px)}.day{padding:24px 20px}.panel{padding:24px 20px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
@@ -335,8 +334,7 @@
         <section id="confirmation-panel" class="panel" hidden aria-labelledby="confirmation-title">
           <h2 id="confirmation-title">Registration confirmed</h2>
           <p>Your reference: <strong class="ref" id="conf-reference"></strong></p>
-          <div id="qr-box"></div>
-          <p id="conf-qr-note">Save this QR code (screenshot or photo): it will be scanned at the door. It is also emailed to you.</p>
+          <p id="conf-qr-note">Your entry QR code has been emailed to you: present it at the door, on your phone or printed. Please check your spam folder too. If the email does not arrive, use the "Lost your confirmation email?" form below with your reference.</p>
           <p id="conf-email-note"></p>
           <h3>Your programme</h3>
           <ul id="conf-summary"></ul>
@@ -459,7 +457,6 @@
       }
     };
   </script>
-  <script src="/assets/js/vendor/qrcode.js"></script>
   <script src="/assets/js/registration.js"></script>
 </body>
 </html>

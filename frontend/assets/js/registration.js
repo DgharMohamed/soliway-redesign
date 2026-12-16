@@ -424,29 +424,10 @@
   }
 
   function showConfirmation(reference, qrToken, days, workshops, savedMode) {
+    // The entry QR is delivered by email only (organizer decision
+    // 2026-12-16); the page confirms with the reference and program.
     $('conf-reference').textContent = reference;
-    var qrBox = $('qr-box');
-    qrBox.textContent = '';
-    var qrRendered = false;
-    if (qrToken && typeof window.qrcode === 'function') {
-      try {
-        var qr = window.qrcode(0, 'M');
-        qr.addData(checkinUrl(reference, qrToken));
-        qr.make();
-        qrBox.innerHTML = qr.createSvgTag(8, 32, S.qrAlt || 'QR');
-        qrRendered = true;
-      } catch (e) {
-        // A QR failure must never turn a committed registration into
-        // an error: degrade to the reference-only confirmation (the
-        // emailed QR still works).
-        qrBox.textContent = '';
-      }
-    }
-    if (qrRendered) {
-      show($('conf-qr-note'));
-    } else {
-      hide($('conf-qr-note'));
-    }
+    show($('conf-qr-note'));
     $('conf-email-note').textContent = savedMode ? S.savedEmailNote || '' : S.emailNote || '';
     renderSummary(days, workshops);
     showPanel('confirmation-panel');

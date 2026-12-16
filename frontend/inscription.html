@@ -98,7 +98,6 @@
     .panel{border:1px solid var(--line);border-radius:21px;background:rgba(10,20,36,.7);padding:32px;margin:0 0 24px}
     .panel h2{margin-top:0}
     .panel .ref{font-size:24px;letter-spacing:.02em}
-    #qr-box svg{background:#fff;border-radius:12px;max-width:100%;height:auto}
     .hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
     @media(max-width:760px){.wrap{width:min(100% - 36px,600px)}.day{padding:24px 20px}.panel{padding:24px 20px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
@@ -335,8 +334,7 @@
         <section id="confirmation-panel" class="panel" hidden aria-labelledby="confirmation-title">
           <h2 id="confirmation-title">Inscription confirmée</h2>
           <p>Votre référence : <strong class="ref" id="conf-reference"></strong></p>
-          <div id="qr-box"></div>
-          <p id="conf-qr-note">Enregistrez ce QR code (capture d’écran ou photo) : il sera scanné à l’entrée. Il vous est aussi envoyé par e-mail.</p>
+          <p id="conf-qr-note">Votre QR code d’entrée vous a été envoyé par e-mail : présentez-le à l’entrée, sur votre téléphone ou imprimé. Pensez à vérifier vos courriers indésirables. Si l’e-mail n’arrive pas, utilisez le formulaire « Vous avez perdu votre e-mail de confirmation ? » ci-dessous avec votre référence.</p>
           <p id="conf-email-note"></p>
           <h3>Votre programme</h3>
           <ul id="conf-summary"></ul>
@@ -459,7 +457,6 @@
       }
     };
   </script>
-  <script src="/assets/js/vendor/qrcode.js"></script>
   <script src="/assets/js/registration.js"></script>
 </body>
 </html>
