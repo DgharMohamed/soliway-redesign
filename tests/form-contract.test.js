@@ -496,6 +496,42 @@ for (const [label, html] of [
     }
   });
 
+  test(`${label} input surfaces read against the dark panels`, () => {
+    // Owner phone test 2026-12-16: inputs blended into the panels
+    // (#0d182a on rgba(10,20,36,.7), 1px #20334a border). The
+    // surface + border + placeholder + focus ring are pinned so
+    // the contrast fix cannot silently regress.
+    assert.ok(html.includes('--input-bg:#1b2d4a'), `${label} missing input surface var`);
+    assert.ok(html.includes('--input-line:#3a5a86'), `${label} missing input line var`);
+    assert.ok(html.includes('border:1.5px solid var(--input-line)'), `${label} input border not raised`);
+    assert.ok(html.includes('background:var(--input-bg)'), `${label} input surface not raised`);
+    assert.ok(html.includes('::placeholder{color:#8fa6c4'), `${label} placeholder color missing`);
+    assert.ok(html.includes('box-shadow:0 0 0 3px rgba(66,213,207,.25)'), `${label} focus ring missing`);
+    assert.ok(html.includes(':disabled{'), `${label} disabled input state missing`);
+  });
+
+  test(`${label} team size segmented control drives the radios`, () => {
+    for (const n of ['2', '3']) {
+      assert.ok(html.includes(`id="team-size-seg-${n}"`), `${label} missing segmented button ${n}`);
+      assert.ok(html.includes(`id="team-size-${n}"`), `${label} missing radio id team-size-${n}`);
+    }
+    assert.ok(html.includes('class="segmented"'), `${label} missing segmented container`);
+    assert.ok(html.includes('aria-pressed="true"'), `${label} segmented pressed state missing`);
+    const segText = label === 'FR' ? ['2 membres', '3 membres'] : ['2 members', '3 members'];
+    for (const t of segText) assert.ok(html.includes(t), `${label} missing segmented label ${t}`);
+  });
+
+  test(`${label} phone fields use the tel keypad, e-mail fields stay e-mail`, () => {
+    for (const id of ['f-phone', 'm1-phone', 'm2-phone']) {
+      const pattern = new RegExp(`<input id="${id}"[^>]*inputmode="tel"`);
+      assert.ok(pattern.test(html), `${label} #${id} missing inputmode="tel"`);
+    }
+    for (const id of ['f-email', 'm1-email', 'm2-email']) {
+      const pattern = new RegExp(`<input id="${id}"[^>]*type="email"`);
+      assert.ok(pattern.test(html), `${label} #${id} not type="email"`);
+    }
+  });
+
   test(`${label} profile select carries an accessible name`, () => {
     const pattern = /<select[^>]*id="f-profile"[^>]*aria-label="[^"]+"/;
     assert.ok(pattern.test(html), `${label} f-profile select missing aria-label`);

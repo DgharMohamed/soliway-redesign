@@ -29,6 +29,32 @@ test('checkin page is noindex with a staff PIN login', () => {
   assert.ok(checkinHtml.includes('id="logout-btn"'), 'missing logout button');
 });
 
+test('staff pages: input surfaces read against the dark panels', () => {
+  // Same contrast fix as the registration pages (owner phone test
+  // 2026-12-16): raised surface, brighter 1.5px border, readable
+  // placeholder, teal focus ring, dimmed disabled state.
+  for (const [label, html] of [['checkin', checkinHtml], ['admin', adminHtml]]) {
+    assert.ok(html.includes('--input-bg:#1b2d4a'), `${label} missing input surface var`);
+    assert.ok(html.includes('--input-line:#3a5a86'), `${label} missing input line var`);
+    assert.ok(html.includes('border:1.5px solid var(--input-line)'), `${label} input border not raised`);
+    assert.ok(html.includes('background:var(--input-bg)'), `${label} input surface not raised`);
+    assert.ok(html.includes('::placeholder{color:#8fa6c4'), `${label} placeholder color missing`);
+    assert.ok(html.includes('box-shadow:0 0 0 3px rgba(66,213,207,.25)'), `${label} focus ring missing`);
+    assert.ok(html.includes(':disabled{'), `${label} disabled input state missing`);
+  }
+});
+
+test('checkin page: walk-in team size segmented control + tel keypads', () => {
+  for (const n of ['2', '3']) {
+    assert.ok(checkinHtml.includes(`id="wi-team-size-seg-${n}"`), `missing walk-in segmented button ${n}`);
+  }
+  assert.ok(checkinHtml.includes('class="segmented"'), 'missing segmented container');
+  for (const id of ['wi-phone', 'wi-m0-phone', 'wi-m1-phone']) {
+    const pattern = new RegExp(`<input id="${id}"[^>]*inputmode="tel"`);
+    assert.ok(pattern.test(checkinHtml), `#${id} missing inputmode="tel"`);
+  }
+});
+
 test('checkin page: manual search exists OUTSIDE the camera container', () => {
   assert.ok(checkinHtml.includes('id="camera-wrap"'), 'missing camera container');
   assert.ok(checkinHtml.includes('id="search-input"'), 'missing manual search input');

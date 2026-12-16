@@ -386,6 +386,7 @@ try {
   });
   const docMT = domMT.window.document;
   check('manage team block shown', docMT.getElementById('manage-team').hidden === false && docMT.getElementById('manage-team-line').textContent.includes('Code Atlas'));
+  check('manage: register team section (segmented size) stays hidden', docMT.getElementById('sec-team').hidden === true && docMT.getElementById('team-section').hidden === true);
   check('manage team members listed with status chips', docMT.querySelectorAll('#manage-team-members li').length === 2 && docMT.querySelector('#manage-team-members').textContent.includes('Inscrit'));
   check('manage minimum warning at 2 active', docMT.getElementById('manage-team-warning').hidden === false && docMT.getElementById('manage-team-warning').textContent.includes('minimum'));
   check('leader rename field shown + prefilled', docMT.getElementById('team-rename-row').hidden === false && docMT.getElementById('f-team-name-manage').value === 'Code Atlas');
@@ -576,8 +577,15 @@ try {
   const docR = domR.window.document;
   setDay(domR, '2027-04-16', true);
   check('C: roster add slot shown at size 2', docR.getElementById('team-add-member').hidden === false && docR.getElementById('member-2-card').hidden === true);
+  check('C: segmented starts at 2 membres', docR.getElementById('team-size-seg-2').getAttribute('aria-pressed') === 'true' && docR.getElementById('team-size-seg-3').getAttribute('aria-pressed') === 'false');
+  docR.getElementById('team-size-seg-3').click();
+  check('C: segmented 3 reveals member 3 + focuses its first field', docR.querySelector('input[name="team_size"][value="3"]').checked === true && docR.getElementById('member-2-card').hidden === false && docR.getElementById('member-2').hidden === false && docR.activeElement === docR.getElementById('m2-first_name'));
+  check('C: segmented 3 pressed state syncs', docR.getElementById('team-size-seg-3').getAttribute('aria-pressed') === 'true' && docR.getElementById('team-size-seg-2').getAttribute('aria-pressed') === 'false');
+  docR.getElementById('team-size-seg-2').click();
+  check('C: segmented 2 hides member 3, payload size back to 2', docR.querySelector('input[name="team_size"][value="2"]').checked === true && docR.getElementById('member-2-card').hidden === true && docR.getElementById('team-size-seg-2').getAttribute('aria-pressed') === 'true');
   docR.getElementById('team-add-member').click();
   check('C: add member checks size 3 + reveals card', docR.querySelector('input[name="team_size"][value="3"]').checked === true && docR.getElementById('member-2-card').hidden === false && docR.getElementById('member-2').hidden === false);
+  check('C: add slot syncs segmented state', docR.getElementById('team-size-seg-3').getAttribute('aria-pressed') === 'true');
   check('C: add slot hidden at size 3', docR.getElementById('team-add-member').hidden === true);
   fillForm(docR, 'roster@example.ma');
   fillTeam(docR, 'Roster Team', 'r1@example.ma');
@@ -610,6 +618,38 @@ try {
   await sleep(1500);
   check('C: removed member excluded from outcomes', docR2.getElementById('confirmation-panel').hidden === false && docR2.querySelectorAll('#conf-team-list li').length === 2 && !docR2.getElementById('conf-team-list').textContent.includes('Ghost'));
   domR2.window.close();
+
+  // Pill taps focus the first incomplete field of the section
+  // (mobile remark: inputs were not auto-selected). The scrollspy
+  // only repaints the active pill — it must never move focus.
+  const domP = await loadPage('http://127.0.0.1:4176/inscription', (window) => {
+    window.__spyCallbacks = [];
+    window.IntersectionObserver = class {
+      constructor(cb) {
+        window.__spyCallbacks.push(cb);
+      }
+      observe() {}
+      disconnect() {}
+    };
+  });
+  const docP = domP.window.document;
+  setDay(domP, '2027-04-16', true);
+  docP.getElementById('pill-team').click();
+  check('C: Équipe pill focuses the empty team name', docP.activeElement === docP.getElementById('f-team-name'));
+  typeInto(domP, 'f-team-name', 'Focus Team');
+  docP.getElementById('pill-team').click();
+  check('C: Équipe pill then focuses first incomplete member field', docP.activeElement === docP.getElementById('m1-first_name'));
+  docP.getElementById('pill-recap').click();
+  check('C: Récap pill focuses the unchecked consent', docP.activeElement === docP.getElementById('f-consent'));
+  docP.getElementById('pill-coords').click();
+  check('C: Coordonnées pill focuses first incomplete field', docP.activeElement === docP.getElementById('f-first_name'));
+  docP.getElementById('f-email').focus();
+  docP.getElementById('pill-days').click();
+  check('C: Journées pill does not steal focus (cards need none)', docP.activeElement === docP.getElementById('f-email'));
+  const spyCb = domP.window.__spyCallbacks[0];
+  spyCb([{ isIntersecting: true, target: docP.getElementById('sec-team') }]);
+  check('C: scrollspy repaints active pill without moving focus', docP.getElementById('pill-team').classList.contains('is-active') && docP.activeElement === docP.getElementById('f-email'));
+  domP.window.close();
 
   // Review Focus 1: Day 4 unchecked after filling the team blocks
   // with team_without_day4, values intact; re-checking recovers.

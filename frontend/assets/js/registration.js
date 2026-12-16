@@ -763,6 +763,17 @@
     if (member1) member1.hidden = memberCollapsed[1];
     var member2 = $('member-2');
     if (member2) member2.hidden = !isSize3 || memberCollapsed[2];
+    syncSegmentedTeamSize(isSize3);
+  }
+
+  // The segmented 2/3 control mirrors the team_size radios (the
+  // state of record); every size change — segmented tap, add slot,
+  // remove button — re-syncs the pressed state here.
+  function syncSegmentedTeamSize(isSize3) {
+    var seg2 = $('team-size-seg-2');
+    var seg3 = $('team-size-seg-3');
+    if (seg2) seg2.setAttribute('aria-pressed', isSize3 ? 'false' : 'true');
+    if (seg3) seg3.setAttribute('aria-pressed', isSize3 ? 'true' : 'false');
   }
 
   function syncWorkshopFieldset() {
@@ -2093,6 +2104,73 @@
     }
   }
 
+  // Explicit pill / Modifier taps land the cursor on the first
+  // field that still needs attention (mobile remark: inputs were
+  // not auto-selected, so the keyboard never opened). Days and
+  // workshops are card pickers — no focus target. The scrollspy
+  // never calls this: it only repaints the active pill, so focus
+  // is never stolen while typing or scrolling.
+  var FOCUS_ORDER = {
+    coords: ['first_name', 'last_name', 'email', 'phone', 'city', 'profile'],
+    team: [
+      'team.name',
+      'team.members[0].first_name',
+      'team.members[0].last_name',
+      'team.members[0].email',
+      'team.members[0].phone',
+      'team.members[0].city',
+      'team.members[0].profile',
+      'team.members[1].first_name',
+      'team.members[1].last_name',
+      'team.members[1].email',
+      'team.members[1].phone',
+      'team.members[1].city',
+      'team.members[1].profile',
+    ],
+  };
+
+  function focusFirstIncomplete(section) {
+    if (manageToken) return false;
+    if (section === 'recap') {
+      var consent = $('f-consent');
+      var recapTarget = consent && !consent.checked ? consent : $('submit-btn');
+      if (recapTarget) {
+        recapTarget.focus();
+        return true;
+      }
+      return false;
+    }
+    var order = FOCUS_ORDER[section];
+    if (!order) return false;
+    var wrapper = $('sec-' + section);
+    if (wrapper && wrapper.hidden) return false;
+    var bad = {};
+    validateClient(gatherValues()).forEach(function (e) {
+      bad[e.field] = true;
+    });
+    for (var i = 0; i < order.length; i++) {
+      var field = order[i];
+      if (!bad[field]) continue;
+      var parts = memberFieldParts(field);
+      if (parts && memberCollapsed[parts.index + 1]) {
+        memberCollapsed[parts.index + 1] = false;
+        syncTeamSection();
+        applyMemberCollapseLabels();
+      }
+      // The leader profile select is visually hidden behind its
+      // chips — focus the first chip, the visible control.
+      var el =
+        field === 'profile'
+          ? form.querySelector('#profile-chips [data-profile]')
+          : inputForField(field);
+      if (el && !el.disabled) {
+        el.focus();
+        return true;
+      }
+    }
+    return false;
+  }
+
   function jumpToSection(section) {
     if (section === 'coords' && coordsCollapsed) expandCoords(false);
     if (section !== 'coords') autoCollapseCoords();
@@ -2109,6 +2187,7 @@
         /* scrolling is best-effort (jsdom) */
       }
     }
+    focusFirstIncomplete(section);
   }
 
   function initScrollSpy() {
@@ -2214,7 +2293,25 @@
     var editBtn = $('coords-edit-btn');
     if (editBtn)
       editBtn.addEventListener('click', function () {
-        expandCoords(true);
+        expandCoords(false);
+        if (!focusFirstIncomplete('coords')) {
+          var first = $('f-first_name');
+          if (first) first.focus();
+        }
+      });
+    var seg2 = $('team-size-seg-2');
+    if (seg2)
+      seg2.addEventListener('click', function () {
+        setTeamSize(2);
+      });
+    var seg3 = $('team-size-seg-3');
+    if (seg3)
+      seg3.addEventListener('click', function () {
+        memberCollapsed[2] = false;
+        setTeamSize(3);
+        applyMemberCollapseLabels();
+        var first = $('m2-first_name');
+        if (first) first.focus();
       });
     var addBtn = $('team-add-member');
     if (addBtn)

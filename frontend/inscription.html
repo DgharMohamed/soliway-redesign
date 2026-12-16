@@ -40,7 +40,7 @@
 
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"></noscript>
   <style>
-    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c;--navy:#0b1423}
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c;--navy:#0b1423;--input-bg:#1b2d4a;--input-line:#3a5a86}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 3% 56%,#102635 0,transparent 37%),linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,sans-serif}
     a{color:var(--teal)}
@@ -80,8 +80,10 @@
     .field{margin:0 0 16px}
     .field label{display:block;font-weight:600;margin:0 0 6px;color:var(--white)}
     .field-label{display:block;font-weight:600;margin:0 0 6px;color:var(--white)}
-    .field input,.field select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0d182a;color:var(--white);font:inherit}
-    .field input:focus,.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
+    .field input:not([type="checkbox"]):not([type="radio"]),.field select,.field textarea{width:100%;padding:12px 14px;border:1.5px solid var(--input-line);border-radius:10px;background:var(--input-bg);color:var(--white);font:inherit}
+    .field input:not([type="checkbox"]):not([type="radio"])::placeholder,.field textarea::placeholder{color:#8fa6c4;opacity:1}
+    .field input:not([type="checkbox"]):not([type="radio"]):focus,.field select:focus,.field textarea:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px rgba(66,213,207,.25)}
+    .field input:not([type="checkbox"]):not([type="radio"]):disabled,.field select:disabled,.field textarea:disabled{background:#121e31;border-color:#2a3f5c;color:#7d90ab;cursor:not-allowed}
     .field [aria-invalid="true"]{border-color:#e06c6c}
     .field-error{color:#ff9c9c;font-size:14px;margin:6px 0 0}
     .hint{color:var(--muted);font-size:14px;line-height:1.6}
@@ -183,6 +185,11 @@
     #team-section:has(input[name="team_size"][value="3"]:checked) #team-add-member{display:none}
     #team-section:has(input[name="team_size"][value="2"]:checked) #member-2-card{display:none}
     .team-name-row{display:flex;align-items:flex-start;gap:12px}
+    .segmented{display:flex;gap:8px}
+    .segmented-option{flex:1 1 0;min-height:48px;border:1.5px solid var(--input-line);border-radius:12px;background:var(--input-bg);color:#c7d2e2;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px}
+    .segmented-option:hover{border-color:var(--teal);color:var(--white)}
+    .segmented-option:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .segmented-option[aria-pressed="true"]{border-color:var(--teal);background:rgba(66,213,207,.16);color:var(--white)}
     .team-name-row .field{flex:1 1 auto}
     .char-count{color:var(--muted);font-size:13px;white-space:nowrap;padding-top:38px}
     .recap-card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px}
@@ -409,7 +416,7 @@
                 <p class="field-error" id="err-email" hidden></p>
               </div><div class="field">
               <label for="f-phone">Téléphone / WhatsApp</label>
-              <input id="f-phone" name="phone" type="tel" autocomplete="tel" required aria-describedby="err-phone">
+              <input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="err-phone">
               <p class="field-error" id="err-phone" hidden></p>
             </div><div class="field">
               <label for="f-city">Ville</label>
@@ -437,11 +444,11 @@
               <h3>Après-midi</h3>
               <div id="workshop-pm-options" class="ws-grid"><p class="hint">Chargement des ateliers…</p></div>
               <p class="field-error" id="err-workshops" hidden></p>
-            </fieldset></div><div class="reg-section" id="sec-team"><fieldset id="team-section" hidden><legend>Équipe du hackathon — Jour 4 (16 avril)</legend><p class="hint">Le hackathon se joue en équipe de 2 à 3 personnes. Vous êtes le chef d'équipe : inscrivez toute votre équipe ci-dessous. Chaque membre recevra son propre e-mail de confirmation avec son QR code et pourra modifier ses journées et ateliers via son lien de gestion. En inscrivant votre équipe, vous confirmez que chaque membre accepte d'être inscrit.</p><div class="team-name-row"><div class="field">
+            </fieldset></div><div class="reg-section" id="sec-team"><fieldset id="team-section" hidden><legend>Équipe du hackathon — Jour 4 (16 avril)</legend><p class="hint">Le hackathon se joue en équipe de 2 à 3 personnes. Vous êtes le chef d'équipe : inscrivez toute votre équipe ci-dessous. Chaque membre recevra son propre e-mail de confirmation avec son QR code et pourra modifier ses journées et ateliers via son lien de gestion. En inscrivant votre équipe, vous confirmez que chaque membre accepte d'être inscrit.</p><div class="field"><span class="field-label" id="team-size-label">Nombre de membres, vous inclus</span><div class="segmented" role="group" aria-labelledby="team-size-label"><button type="button" class="segmented-option" id="team-size-seg-2" aria-pressed="true">2 membres</button><button type="button" class="segmented-option" id="team-size-seg-3" aria-pressed="false">3 membres</button></div><div class="visually-hidden"><label class="choice"><input type="radio" name="team_size" value="2" id="team-size-2" checked tabindex="-1"> 2 membres</label><label class="choice"><input type="radio" name="team_size" value="3" id="team-size-3" tabindex="-1"> 3 membres</label></div></div><div class="team-name-row"><div class="field">
                 <label for="f-team-name">Nom de l'équipe</label>
                 <input id="f-team-name" name="team_name" type="text" maxlength="60" aria-describedby="err-team_name">
                 <p class="field-error" id="err-team_name" hidden></p>
-              </div><span class="char-count" id="team-name-count" aria-hidden="true">0/60</span></div><div class="visually-hidden"><span class="hint" id="team-size-label">Nombre de membres, vous inclus</span><label class="choice"><input type="radio" name="team_size" value="2" checked tabindex="-1"> 2 membres</label><label class="choice"><input type="radio" name="team_size" value="3" tabindex="-1"> 3 membres</label></div><p class="field-error" id="err-team_size" hidden></p><div class="roster-grid"><div class="roster-card is-leader" id="leader-card"><div class="roster-head"><span class="avatar" id="leader-avatar" aria-hidden="true"></span><span><span class="roster-name" id="leader-name">Vous</span><span class="roster-status" id="leader-email"></span></span><span class="chip status-ok">Chef d'équipe · vous</span></div></div><div class="roster-card" id="member-1-card"><div class="roster-head"><span class="avatar" id="m1-avatar" aria-hidden="true">2</span><span><span class="roster-name" id="m1-card-name">Membre 2</span><span class="roster-status" id="m1-card-status">À compléter</span></span></div><div id="member-1"><div class="field">
+              </div><span class="char-count" id="team-name-count" aria-hidden="true">0/60</span></div><p class="field-error" id="err-team_size" hidden></p><div class="roster-grid"><div class="roster-card is-leader" id="leader-card"><div class="roster-head"><span class="avatar" id="leader-avatar" aria-hidden="true"></span><span><span class="roster-name" id="leader-name">Vous</span><span class="roster-status" id="leader-email"></span></span><span class="chip status-ok">Chef d'équipe · vous</span></div></div><div class="roster-card" id="member-1-card"><div class="roster-head"><span class="avatar" id="m1-avatar" aria-hidden="true">2</span><span><span class="roster-name" id="m1-card-name">Membre 2</span><span class="roster-status" id="m1-card-status">À compléter</span></span></div><div id="member-1"><div class="field">
                   <label for="m1-first_name">Prénom</label>
                   <input id="m1-first_name" name="m1_first_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m1-first_name">
                   <p class="field-error" id="err-m1-first_name" hidden></p>
@@ -458,7 +465,7 @@
                 </div>
                 <div class="field">
                   <label for="m1-phone">Téléphone / WhatsApp</label>
-                  <input id="m1-phone" name="m1_phone" type="tel" autocomplete="off" aria-describedby="err-m1-phone">
+                  <input id="m1-phone" name="m1_phone" type="tel" inputmode="tel" autocomplete="off" aria-describedby="err-m1-phone">
                   <p class="field-error" id="err-m1-phone" hidden></p>
                 </div>
                 <div class="field">
@@ -499,7 +506,7 @@
                 </div>
                 <div class="field">
                   <label for="m2-phone">Téléphone / WhatsApp</label>
-                  <input id="m2-phone" name="m2_phone" type="tel" autocomplete="off" aria-describedby="err-m2-phone">
+                  <input id="m2-phone" name="m2_phone" type="tel" inputmode="tel" autocomplete="off" aria-describedby="err-m2-phone">
                   <p class="field-error" id="err-m2-phone" hidden></p>
                 </div>
                 <div class="field">
@@ -726,6 +733,6 @@
       }
     };
   </script>
-  <script src="/assets/js/registration.js?v=20261216b"></script>
+  <script src="/assets/js/registration.js?v=20261216c"></script>
 </body>
 </html>

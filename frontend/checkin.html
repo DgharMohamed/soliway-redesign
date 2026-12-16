@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="/assets/img/logo-s.png">
   <link rel="stylesheet" href="/assets/css/app.css">
   <style>
-    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c}
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c;--input-bg:#1b2d4a;--input-line:#3a5a86}
     *{box-sizing:border-box}
     [hidden]{display:none!important}
     body{margin:0;min-height:100vh;background:linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,system-ui,sans-serif}
@@ -25,8 +25,11 @@
     .lead{color:#a5b2c5;line-height:1.7;margin:0 0 24px}
     .field{margin:0 0 16px}
     .field label{display:block;font-weight:600;margin:0 0 6px}
-    .field input,.field select{width:100%;padding:14px;border:1px solid var(--line);border-radius:10px;background:#0d182a;color:var(--white);font:inherit;font-size:17px}
-    .field input:focus,.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
+    .field-label{display:block;font-weight:600;margin:0 0 6px;color:var(--white)}
+    .field input:not([type="checkbox"]):not([type="radio"]),.field select,.field textarea{width:100%;padding:14px;border:1.5px solid var(--input-line);border-radius:10px;background:var(--input-bg);color:var(--white);font:inherit;font-size:17px}
+    .field input:not([type="checkbox"]):not([type="radio"])::placeholder,.field textarea::placeholder{color:#8fa6c4;opacity:1}
+    .field input:not([type="checkbox"]):not([type="radio"]):focus,.field select:focus,.field textarea:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px rgba(66,213,207,.25)}
+    .field input:not([type="checkbox"]):not([type="radio"]):disabled,.field select:disabled,.field textarea:disabled{background:#121e31;border-color:#2a3f5c;color:#7d90ab;cursor:not-allowed}
     .field [aria-invalid="true"]{border-color:#e06c6c}
     .field-error{color:#ff9c9c;font-size:14px;margin:6px 0 0}
     .hint{color:var(--muted);font-size:14px;line-height:1.6}
@@ -127,6 +130,11 @@
     .walkin-result-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
     .walkin-result-name{font-weight:700}
     .size-radios{position:absolute;opacity:0;pointer-events:none}
+    .segmented{display:flex;gap:8px}
+    .segmented-option{flex:1 1 0;min-height:48px;border:1.5px solid var(--input-line);border-radius:12px;background:var(--input-bg);color:#c7d2e2;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px}
+    .segmented-option:hover{border-color:var(--teal);color:var(--white)}
+    .segmented-option:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .segmented-option[aria-pressed="true"]{border-color:var(--teal);background:rgba(66,213,207,.16);color:var(--white)}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}.scan-line,.kind-loading #result-icon{animation:none!important}}
   </style>
 </head>
@@ -256,7 +264,7 @@
             </div>
             <div class="field">
               <label for="wi-phone">Téléphone / WhatsApp</label>
-              <input id="wi-phone" name="phone" type="tel" autocomplete="off" required>
+              <input id="wi-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required>
               <p class="field-error" id="wi-err-phone" hidden></p>
             </div>
             <div class="field">
@@ -300,6 +308,13 @@
                 <input id="wi-team-name" type="text" autocomplete="off" maxlength="60">
                 <p class="field-error" id="wi-err-team-name" hidden></p>
               </div>
+              <div class="field">
+                <span class="field-label" id="wi-team-size-label">Nombre de membres, chef inclus</span>
+                <div class="segmented" role="group" aria-labelledby="wi-team-size-label">
+                  <button type="button" class="segmented-option" id="wi-team-size-seg-2" aria-pressed="true">2 membres</button>
+                  <button type="button" class="segmented-option" id="wi-team-size-seg-3" aria-pressed="false">3 membres</button>
+                </div>
+              </div>
               <div class="field size-radios" aria-hidden="true">
                 <label class="choice"><input id="wi-team-size-2" type="radio" name="wi-team-size" value="2" checked tabindex="-1"> 2 membres</label>
                 <label class="choice"><input id="wi-team-size-3" type="radio" name="wi-team-size" value="3" tabindex="-1"> 3 membres</label>
@@ -329,7 +344,7 @@
                 </div>
                 <div class="field">
                   <label for="wi-m0-phone">Téléphone / WhatsApp</label>
-                  <input id="wi-m0-phone" type="tel" autocomplete="off">
+                  <input id="wi-m0-phone" type="tel" inputmode="tel" autocomplete="off">
                   <p class="field-error" id="wi-err-m0-phone" hidden></p>
                 </div>
                 <div class="field">
@@ -381,7 +396,7 @@
                 </div>
                 <div class="field">
                   <label for="wi-m1-phone">Téléphone / WhatsApp</label>
-                  <input id="wi-m1-phone" type="tel" autocomplete="off">
+                  <input id="wi-m1-phone" type="tel" inputmode="tel" autocomplete="off">
                   <p class="field-error" id="wi-err-m1-phone" hidden></p>
                 </div>
                 <div class="field">
@@ -430,6 +445,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/checkin.js?v=20261216b"></script>
+  <script src="/assets/js/checkin.js?v=20261216c"></script>
 </body>
 </html>

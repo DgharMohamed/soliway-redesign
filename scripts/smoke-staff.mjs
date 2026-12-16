@@ -360,9 +360,18 @@ try {
   day4b.checked = true;
   day4b.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
   check('door: roster add slot shown at size 2', doc.getElementById('wi-add-member').hidden === false);
+  check('door: segmented starts at 2 membres', doc.getElementById('wi-team-size-seg-2').getAttribute('aria-pressed') === 'true' && doc.getElementById('wi-team-size-seg-3').getAttribute('aria-pressed') === 'false');
+  doc.getElementById('wi-team-size-seg-3').click();
+  await sleep(200);
+  check('door: segmented 3 reveals member 3 + focuses its first field', doc.getElementById('wi-member-1').hidden === false && doc.getElementById('wi-team-size-3').checked === true && doc.activeElement === doc.getElementById('wi-m1-first_name'));
+  check('door: segmented 3 pressed state syncs', doc.getElementById('wi-team-size-seg-3').getAttribute('aria-pressed') === 'true' && doc.getElementById('wi-team-size-seg-2').getAttribute('aria-pressed') === 'false');
+  doc.getElementById('wi-team-size-seg-2').click();
+  await sleep(200);
+  check('door: segmented 2 hides member 3 again', doc.getElementById('wi-member-1').hidden === true && doc.getElementById('wi-team-size-2').checked === true && doc.getElementById('wi-team-size-seg-2').getAttribute('aria-pressed') === 'true');
   doc.getElementById('wi-add-member').click();
   await sleep(200);
   check('door: add slot reveals member 3', doc.getElementById('wi-member-1').hidden === false && doc.getElementById('wi-team-size-3').checked === true);
+  check('door: add slot syncs segmented state', doc.getElementById('wi-team-size-seg-3').getAttribute('aria-pressed') === 'true');
   check('door: add slot hidden at size 3', doc.getElementById('wi-add-member').hidden === true);
   doc.getElementById('wi-first_name').value = 'Lina';
   doc.getElementById('wi-last_name').value = 'Leader';

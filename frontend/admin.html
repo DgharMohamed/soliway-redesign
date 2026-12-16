@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="/assets/img/logo-s.png">
   <link rel="stylesheet" href="/assets/css/app.css">
   <style>
-    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c}
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c;--input-bg:#1b2d4a;--input-line:#3a5a86}
     *{box-sizing:border-box}
     [hidden]{display:none!important}
     body{margin:0;min-height:100vh;background:linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,system-ui,sans-serif}
@@ -25,8 +25,10 @@
     .lead{color:#a5b2c5;line-height:1.7;margin:0 0 24px}
     .field{margin:0 0 16px}
     .field label{display:block;font-weight:600;margin:0 0 6px}
-    .field input,.field select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0d182a;color:var(--white);font:inherit}
-    .field input:focus,.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
+    .field input:not([type="checkbox"]):not([type="radio"]),.field select,.field textarea{width:100%;padding:12px 14px;border:1.5px solid var(--input-line);border-radius:10px;background:var(--input-bg);color:var(--white);font:inherit}
+    .field input:not([type="checkbox"]):not([type="radio"])::placeholder,.field textarea::placeholder{color:#8fa6c4;opacity:1}
+    .field input:not([type="checkbox"]):not([type="radio"]):focus,.field select:focus,.field textarea:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px rgba(66,213,207,.25)}
+    .field input:not([type="checkbox"]):not([type="radio"]):disabled,.field select:disabled,.field textarea:disabled{background:#121e31;border-color:#2a3f5c;color:#7d90ab;cursor:not-allowed}
     .hint{color:var(--muted);font-size:14px;line-height:1.6}
     .btn{background:var(--teal);color:#06222a;border:0;border-radius:999px;padding:12px 24px;font-weight:800;cursor:pointer;font:inherit}
     .btn[disabled]{opacity:.6;cursor:wait}
@@ -295,6 +297,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js?v=20261216b"></script>
+  <script src="/assets/js/admin.js?v=20261216c"></script>
 </body>
 </html>

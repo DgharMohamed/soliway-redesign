@@ -1399,7 +1399,18 @@
       hide($('wi-member-1'));
       show($('wi-add-member'));
     }
+    syncWalkinSegmented(size3);
     syncWalkinRoster();
+  }
+
+  // The segmented 2/3 control mirrors the wi-team-size radios
+  // (the state the payload slicing reads); segmented taps, the
+  // add slot and the remove button all re-sync through here.
+  function syncWalkinSegmented(size3) {
+    var seg2 = $('wi-team-size-seg-2');
+    var seg3 = $('wi-team-size-seg-3');
+    if (seg2) seg2.setAttribute('aria-pressed', size3 ? 'false' : 'true');
+    if (seg3) seg3.setAttribute('aria-pressed', size3 ? 'true' : 'false');
   }
 
   function walkinMemberComplete(i) {
@@ -1676,6 +1687,15 @@
   $('result-refuse-btn').addEventListener('click', dismissResult);
   $('result-walkin-btn').addEventListener('click', function () {
     openWalkin(true);
+  });
+  $('wi-team-size-seg-2').addEventListener('click', function () {
+    $('wi-team-size-2').checked = true;
+    syncWalkinTeam();
+  });
+  $('wi-team-size-seg-3').addEventListener('click', function () {
+    $('wi-team-size-3').checked = true;
+    syncWalkinTeam();
+    $('wi-m1-first_name').focus();
   });
   $('wi-add-member').addEventListener('click', function () {
     $('wi-team-size-3').checked = true;
