@@ -45,9 +45,11 @@ for (const [label, html] of [
     }
   });
 
-  test(`${label} page loads registration.js and the vendored QR encoder`, () => {
+  test(`${label} page loads registration.js; entry QR is email-only`, () => {
     assert.ok(html.includes('/assets/js/registration.js'), `${label} missing registration.js`);
-    assert.ok(html.includes('/assets/js/vendor/qrcode.js'), `${label} missing qrcode.js`);
+    // Organizer decision 2026-12-16: no QR rendered on the page.
+    assert.ok(!html.includes('id="qr-box"'), `${label} must not render a QR box`);
+    assert.ok(html.includes('id="conf-qr-note"'), `${label} missing email-QR note`);
   });
 
   test(`${label} page keeps canonical + hreflang`, () => {
@@ -225,4 +227,175 @@ test('buildManagePayload sends workshops as {am, pm} and omits identity fields',
   assert.equal(payload.organization, null);
   assert.ok(!('email' in payload));
   assert.ok(!('first_name' in payload));
+});
+
+// --- hackathon team mode (Task 8) ---
+
+for (const [label, html] of [
+  ['FR', fr],
+  ['EN', en],
+]) {
+  test(`${label} page has the team section with member blocks`, () => {
+    for (const id of ['team-section', 'member-1', 'member-2', 'f-team-name', 'conf-team', 'conf-team-name', 'manage-team']) {
+      assert.ok(html.includes(`id="${id}"`), `${label} missing #${id}`);
+    }
+    assert.ok(html.includes('name="team_size"'), `${label} missing team_size radios`);
+    for (const prefix of ['m1', 'm2']) {
+      for (const field of ['first_name', 'last_name', 'email', 'phone', 'city', 'profile', 'organization']) {
+        assert.ok(html.includes(`id="${prefix}-${field}"`), `${label} missing #${prefix}-${field}`);
+      }
+    }
+  });
+
+  test(`${label} page strings cover the team error codes`, () => {
+    for (const code of [
+      'team_required',
+      'team_invalid',
+      'team_without_day4',
+      'team_name_invalid',
+      'team_size_invalid',
+      'member_email_duplicate',
+      'team_name_leader_only',
+    ]) {
+      assert.ok(html.includes(`${code}:`), `${label} missing string for ${code}`);
+    }
+  });
+}
+
+const teamValues = (overrides = {}) => ({
+  first_name: 'Amina',
+  last_name: 'El Amrani',
+  email: 'amina@example.ma',
+  phone: '+212600000000',
+  city: 'Tanger',
+  profile: 'developer',
+  organization: '',
+  days: ['2027-04-16'],
+  workshop_am: '',
+  workshop_pm: '',
+  consent: true,
+  website: '',
+  locale: 'fr',
+  team: {
+    name: '  Code Atlas  ',
+    size: 3,
+    members: [
+      { first_name: 'Yassine', last_name: 'Bennani', email: 'YASSINE@Example.MA', phone: '+212611111111', city: 'Tanger', profile: 'student', organization: '' },
+      { first_name: 'Sara', last_name: 'Idrissi', email: 'sara@example.ma', phone: '+212622222222', city: 'Rabat', profile: 'designer', organization: 'Studio' },
+    ],
+  },
+  ...overrides,
+});
+
+test('buildRegisterPayload includes the team when Day 4 is selected', () => {
+  const { buildRegisterPayload } = helpers();
+  const payload = buildRegisterPayload(teamValues());
+  assert.equal(payload.team.name, 'Code Atlas');
+  assert.equal(payload.team.members.length, 2);
+  assert.equal(payload.team.members[0].email, 'yassine@example.ma');
+  assert.equal(payload.team.members[1].organization, 'Studio');
+});
+
+test('buildRegisterPayload slices members to the chosen team size', () => {
+  const { buildRegisterPayload } = helpers();
+  const values = teamValues();
+  values.team.size = 2;
+  const payload = buildRegisterPayload(values);
+  assert.equal(payload.team.members.length, 1);
+  assert.equal(payload.team.members[0].first_name, 'Yassine');
+});
+
+test('buildRegisterPayload omits the team without Day 4', () => {
+  const { buildRegisterPayload } = helpers();
+  const payload = buildRegisterPayload(teamValues({ days: ['2027-04-13'] }));
+  assert.ok(!('team' in payload));
+});
+
+test('validateClient mirrors the team codes', () => {
+  const { validateClient } = helpers();
+  const codes = (errors) => errors.map((e) => `${e.field}:${e.code}`);
+
+  const noName = teamValues();
+  noName.team.name = '  ';
+  assert.ok(codes(validateClient(noName)).includes('team.name:team_name_invalid'));
+
+  const longName = teamValues();
+  longName.team.name = 'x'.repeat(61);
+  assert.ok(codes(validateClient(longName)).includes('team.name:team_name_invalid'));
+
+  const missingMemberEmail = teamValues();
+  missingMemberEmail.team.members[0].email = '';
+  assert.ok(codes(validateClient(missingMemberEmail)).includes('team.members[0].email:email_required'));
+
+  const dupMember = teamValues();
+  dupMember.team.members[1].email = 'yassine@example.ma';
+  assert.ok(codes(validateClient(dupMember)).includes('team.members[1].email:member_email_duplicate'));
+
+  const dupLeader = teamValues();
+  dupLeader.team.members[0].email = 'AMINA@example.ma';
+  assert.ok(codes(validateClient(dupLeader)).includes('team.members[0].email:member_email_duplicate'));
+
+  const oversize = teamValues();
+  oversize.team.size = 4;
+  assert.ok(codes(validateClient(oversize)).includes('team.members:team_size_invalid'));
+
+  const teamWithoutDay4 = teamValues({ days: ['2027-04-13'] });
+  assert.ok(codes(validateClient(teamWithoutDay4)).includes('team:team_without_day4'));
+  const emptyTeamNoDay4 = teamValues({
+    days: ['2027-04-13'],
+    team: { name: '  ', size: 2, members: [{ first_name: '', last_name: '', email: '', phone: '', city: '', profile: '', organization: '' }] },
+  });
+  assert.ok(!codes(validateClient(emptyTeamNoDay4)).includes('team:team_without_day4'));
+
+  const malformedTeam = teamValues({ team: 'Code Atlas' });
+  assert.ok(codes(validateClient(malformedTeam)).includes('team:team_invalid'));
+  assert.ok(!codes(validateClient(malformedTeam)).includes('team:team_required'));
+
+  assert.deepEqual(validateClient(teamValues()), []);
+});
+
+test('validateClient requires a team only with Day 4 (register mode)', () => {
+  const { validateClient } = helpers();
+  const noTeam = teamValues({ team: null });
+  assert.ok(validateClient(noTeam).some((e) => e.field === 'team' && e.code === 'team_required'));
+  const noDay4 = teamValues({ days: ['2027-04-13'], team: null });
+  assert.ok(!validateClient(noDay4).some((e) => e.code === 'team_required'));
+});
+
+test('buildManagePayload carries a leader team rename only when changed', () => {
+  const { buildManagePayload } = helpers();
+  const base = {
+    phone: '0600000000',
+    city: 'Tanger',
+    profile: 'student',
+    organization: '',
+    days: ['2027-04-16'],
+    workshop_am: '',
+    workshop_pm: '',
+    team_name: 'New Name',
+  };
+  const renamed = buildManagePayload(base, { teamLeader: true, currentTeamName: 'Old Name' });
+  assert.equal(renamed.team_name, 'New Name');
+  const unchanged = buildManagePayload(base, { teamLeader: true, currentTeamName: 'New Name' });
+  assert.ok(!('team_name' in unchanged));
+  const member = buildManagePayload(base, { teamLeader: false, currentTeamName: 'Old Name' });
+  assert.ok(!('team_name' in member));
+});
+
+test('validateClient manage mode: Day 4 without a team and bad renames', () => {
+  const { validateClient } = helpers();
+  const base = {
+    phone: '0600000000',
+    city: 'Tanger',
+    profile: 'student',
+    organization: '',
+    days: ['2027-04-16'],
+  };
+  const noTeam = validateClient(base, { manage: true, hasTeam: false });
+  assert.ok(noTeam.some((e) => e.field === 'team' && e.code === 'team_required'));
+  const badRename = validateClient(
+    { ...base, team_name: 'x' },
+    { manage: true, hasTeam: true, teamLeader: true },
+  );
+  assert.ok(badRename.some((e) => e.field === 'team_name' && e.code === 'team_name_invalid'));
 });

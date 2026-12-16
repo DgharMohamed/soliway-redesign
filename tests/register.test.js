@@ -210,7 +210,15 @@ test('duplicate active email -> 200 manage_link_sent, original untouched, token 
   const before = await db.findRegistrationByReference(reference);
 
   const second = await handleRequest(
-    registerRequest(validBody({ days: ['2027-04-16'], workshop_am: null, workshop_pm: null, city: 'Rabat' })),
+    registerRequest(
+      validBody({
+        days: ['2027-04-16'],
+        workshop_am: null,
+        workshop_pm: null,
+        city: 'Rabat',
+        team: { name: 'Dup Team', members: [memberBody()] },
+      }),
+    ),
     makeDeps(db),
   );
   assert.equal(second.status, 200);
@@ -302,7 +310,14 @@ test('registration-create race (active unique_violation) takes the manage-link p
     },
   };
   const res = await handleRequest(
-    registerRequest(validBody({ days: ['2027-04-16'], workshop_am: null, workshop_pm: null })),
+    registerRequest(
+      validBody({
+        days: ['2027-04-16'],
+        workshop_am: null,
+        workshop_pm: null,
+        team: { name: 'Race Team', members: [memberBody()] },
+      }),
+    ),
     makeDeps(racyDb),
   );
   assert.equal(res.status, 200);
@@ -554,6 +569,192 @@ test('validateRegistration: normalizes locale default, email case, duplicate day
   assert.ok(codes(noDays).includes('days_required'));
 });
 
+// --- hackathon team validation ---
+
+const memberBody = (overrides = {}) => ({
+  first_name: 'Amina',
+  last_name: 'Bennani',
+  email: 'amina@example.ma',
+  phone: '+212 600 000 001',
+  city: 'Rabat',
+  profile: 'designer',
+  organization: '',
+  ...overrides,
+});
+
+const teamBody = (overrides = {}) =>
+  validBody({
+    days: ['2027-04-14', '2027-04-16'],
+    team: { name: 'Code Warriors', members: [memberBody()] },
+    ...overrides,
+  });
+
+const fieldCodes = (result) => (result.errors ?? []).map((e) => `${e.field}:${e.code}`);
+
+test('validateRegistration: Day 4 without a team -> team_required', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const result = validateRegistration(
+    validBody({ days: ['2027-04-16'], workshop_am: null, workshop_pm: null }),
+    workshops,
+  );
+  assert.equal(result.ok, false);
+  assert.ok(fieldCodes(result).includes('team:team_required'), JSON.stringify(result.errors));
+});
+
+test('validateRegistration: team size must be leader + 1-2 members', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const zero = validateRegistration(teamBody({ team: { name: 'Solo', members: [] } }), workshops);
+  assert.equal(zero.ok, false);
+  assert.ok(fieldCodes(zero).includes('team.members:team_size_invalid'), JSON.stringify(zero.errors));
+
+  const three = validateRegistration(
+    teamBody({
+      team: {
+        name: 'Too Big',
+        members: [
+          memberBody(),
+          memberBody({ email: 'omar@example.ma' }),
+          memberBody({ email: 'sara@example.ma' }),
+        ],
+      },
+    }),
+    workshops,
+  );
+  assert.equal(three.ok, false);
+  assert.ok(fieldCodes(three).includes('team.members:team_size_invalid'), JSON.stringify(three.errors));
+
+  const notArray = validateRegistration(teamBody({ team: { name: 'Nope', members: 'amina' } }), workshops);
+  assert.equal(notArray.ok, false);
+  assert.ok(fieldCodes(notArray).includes('team.members:team_size_invalid'), JSON.stringify(notArray.errors));
+});
+
+test('validateRegistration: team name must be 2-60 chars after trim', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  for (const name of ['   ', 'x', 'a'.repeat(61), 42, undefined]) {
+    const result = validateRegistration(teamBody({ team: { name, members: [memberBody()] } }), workshops);
+    assert.equal(result.ok, false, `name=${JSON.stringify(name)}`);
+    assert.ok(
+      fieldCodes(result).includes('team.name:team_name_invalid'),
+      `name=${JSON.stringify(name)} errors=${JSON.stringify(result.errors)}`,
+    );
+  }
+});
+
+test('validateRegistration: duplicate member emails -> member_email_duplicate', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const dup = validateRegistration(
+    teamBody({
+      team: {
+        name: 'Twins',
+        members: [memberBody(), memberBody({ email: '  AMINA@example.ma ' })],
+      },
+    }),
+    workshops,
+  );
+  assert.equal(dup.ok, false);
+  assert.ok(
+    fieldCodes(dup).includes('team.members[1].email:member_email_duplicate'),
+    JSON.stringify(dup.errors),
+  );
+
+  const leaderDup = validateRegistration(
+    teamBody({ team: { name: 'Leader Twin', members: [memberBody({ email: 'Yassir@Example.MA' })] } }),
+    workshops,
+  );
+  assert.equal(leaderDup.ok, false);
+  assert.ok(
+    fieldCodes(leaderDup).includes('team.members[0].email:member_email_duplicate'),
+    JSON.stringify(leaderDup.errors),
+  );
+});
+
+test('validateRegistration: valid 2- and 3-member teams normalize into value.team', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const two = validateRegistration(
+    teamBody({ team: { name: '  Code Warriors  ', members: [memberBody({ email: ' Amina@Example.MA ' })] } }),
+    workshops,
+  );
+  assert.equal(two.ok, true, JSON.stringify(two.errors));
+  assert.deepEqual(two.value.team, {
+    name: 'Code Warriors',
+    members: [
+      {
+        first_name: 'Amina',
+        last_name: 'Bennani',
+        email: 'amina@example.ma',
+        phone: '+212 600 000 001',
+        city: 'Rabat',
+        profile: 'designer',
+        organization: null,
+      },
+    ],
+  });
+
+  const three = validateRegistration(
+    teamBody({
+      team: {
+        name: 'Trio',
+        members: [memberBody(), memberBody({ email: 'omar@example.ma', organization: 'SOLICODE' })],
+      },
+    }),
+    workshops,
+  );
+  assert.equal(three.ok, true, JSON.stringify(three.errors));
+  assert.equal(three.value.team.members.length, 2);
+  assert.equal(three.value.team.members[1].organization, 'SOLICODE');
+});
+
+test('validateRegistration: team without Day 4 -> team_without_day4; no team -> value.team null', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const stray = validateRegistration(
+    validBody({ team: { name: 'Early', members: [memberBody()] } }),
+    workshops,
+  );
+  assert.equal(stray.ok, false);
+  assert.ok(fieldCodes(stray).includes('team:team_without_day4'), JSON.stringify(stray.errors));
+
+  const plain = validateRegistration(validBody(), workshops);
+  assert.equal(plain.ok, true, JSON.stringify(plain.errors));
+  assert.equal(plain.value.team, null);
+});
+
+test('validateRegistration: member field errors are namespaced team.members[i].<field>', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const result = validateRegistration(
+    teamBody({
+      team: {
+        name: 'Broken',
+        members: [memberBody({ phone: '', profile: 'alien', email: 'not-an-email' })],
+      },
+    }),
+    workshops,
+  );
+  assert.equal(result.ok, false);
+  const found = fieldCodes(result);
+  for (const expected of [
+    'team.members[0].phone:phone_required',
+    'team.members[0].profile:profile_invalid',
+    'team.members[0].email:email_invalid',
+  ]) {
+    assert.ok(found.includes(expected), `expected ${expected} in ${found}`);
+  }
+});
+
+test('validateRegistration: non-object team -> team_invalid', async () => {
+  const db = createFakeDb();
+  const workshops = await seedWorkshops(db);
+  const result = validateRegistration(teamBody({ team: 'Code Warriors' }), workshops);
+  assert.equal(result.ok, false);
+  assert.ok(fieldCodes(result).includes('team:team_invalid'), JSON.stringify(result.errors));
+});
+
 // --- fix wave: test-PIN throttling, x-real-ip, duplicate locale ---
 
 test('test-PIN gate: wrong PINs throttled per IP after 10 failures; correct PIN still works', async () => {
@@ -655,4 +856,246 @@ test('duplicate manage-link email uses the attendee locale, not the submitter lo
   const manageRows = [...db.tables.email_outbox.values()].filter((r) => r.kind === 'manage_link');
   assert.equal(manageRows.length, 1);
   assert.equal(manageRows[0].payload.locale, 'en');
+});
+
+// --- handler: hackathon team creation ---
+
+const teamSubmitBody = (overrides = {}) =>
+  validBody({
+    days: ['2027-04-14', '2027-04-16'],
+    team: {
+      name: 'Code Warriors',
+      members: [
+        memberBody(),
+        memberBody({ first_name: 'Omar', last_name: 'Haddad', email: 'omar@example.ma' }),
+      ],
+    },
+    ...overrides,
+  });
+
+test('team registration: 3-member team creates team + 3 registrations sharing days/choices', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(db));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.status, 'registered');
+  assert.match(body.reference, /^SLW-2027-[A-Z2-9]{6}$/);
+  assert.equal(body.team.name, 'Code Warriors');
+  assert.equal(body.team.members.length, 3);
+  assert.deepEqual(
+    body.team.members.map((m) => m.status),
+    ['registered', 'registered', 'registered'],
+  );
+  assert.equal(body.team.members[0].name, 'Yassir Test');
+  assert.equal(body.team.members[0].reference, body.reference);
+  assert.equal(body.team.members[1].name, 'Amina Bennani');
+  assert.equal(body.team.members[2].name, 'Omar Haddad');
+
+  assert.equal(db.tables.teams.size, 1);
+  assert.equal(db.tables.attendees.size, 3);
+  assert.equal(db.tables.registrations.size, 3);
+  const [team] = [...db.tables.teams.values()];
+  assert.equal(team.name, 'Code Warriors');
+
+  const leader = await db.findRegistrationByReference(body.reference);
+  assert.equal(team.leader_registration_id, leader.id);
+  assert.equal(leader.team_id, team.id);
+  assert.equal(leader.is_team_leader, true);
+  assert.equal(leader.is_test, false);
+
+  const members = await db.listRegistrationsByTeamId(team.id);
+  assert.equal(members.length, 3);
+  for (const reg of members) {
+    assert.equal(reg.status, 'active');
+    assert.deepEqual(await db.listRegistrationDays(reg.id), ['2027-04-14', '2027-04-16']);
+    const choices = await db.listWorkshopChoices(reg.id);
+    assert.deepEqual(
+      choices.map((c) => `${c.slot}:${c.workshop_id}`).sort(),
+      ['am:w-am-1', 'pm:w-pm-2'],
+    );
+  }
+  const nonLeaders = members.filter((r) => r.id !== leader.id);
+  assert.ok(nonLeaders.every((r) => r.is_team_leader === false));
+
+  const outbox = [...db.tables.email_outbox.values()];
+  assert.equal(outbox.length, 3);
+  assert.ok(outbox.every((e) => e.kind === 'confirmation'));
+  assert.deepEqual(
+    outbox.map((e) => e.to_email).sort(),
+    ['amina@example.ma', 'omar@example.ma', 'yassir@example.ma'],
+  );
+  for (const email of outbox) {
+    assert.equal('manage_token' in email.payload, false);
+  }
+});
+
+test('team registration: 2-member team (minimum size) succeeds', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const res = await handleRequest(
+    registerRequest(teamSubmitBody({ team: { name: 'Duo', members: [memberBody()] } })),
+    makeDeps(db),
+  );
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.team.members.length, 2);
+  assert.equal(db.tables.registrations.size, 2);
+  assert.equal(db.tables.teams.size, 1);
+});
+
+test('team registration: duplicate member -> already_registered outcome + manage link, no second row', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const solo = await handleRequest(
+    registerRequest(validBody({ email: 'amina@example.ma', first_name: 'Amina', last_name: 'Bennani' })),
+    makeDeps(db),
+  );
+  assert.equal(solo.status, 201);
+  const soloRef = (await solo.json()).reference;
+
+  const res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(db));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.deepEqual(
+    body.team.members.map((m) => [m.name, m.status, m.reference === null]),
+    [
+      ['Yassir Test', 'registered', false],
+      ['Amina Bennani', 'already_registered', true],
+      ['Omar Haddad', 'registered', false],
+    ],
+  );
+
+  // Amina keeps only her original registration, unlinked to the team.
+  assert.equal(db.tables.registrations.size, 3);
+  const aminaReg = await db.findRegistrationByReference(soloRef);
+  assert.equal(aminaReg.team_id ?? null, null);
+  const [team] = [...db.tables.teams.values()];
+  assert.equal((await db.listRegistrationsByTeamId(team.id)).length, 2);
+
+  const outbox = [...db.tables.email_outbox.values()];
+  const manageLinks = outbox.filter((e) => e.kind === 'manage_link');
+  assert.equal(manageLinks.length, 1);
+  assert.equal(manageLinks[0].to_email, 'amina@example.ma');
+  assert.equal(manageLinks[0].registration_id, aminaReg.id);
+  const confirmations = outbox.filter((e) => e.kind === 'confirmation');
+  assert.deepEqual(
+    confirmations.map((e) => e.to_email).sort(),
+    ['amina@example.ma', 'omar@example.ma', 'yassir@example.ma'],
+  );
+});
+
+test('team registration: leader duplicate -> neutral 200, no team or member rows created', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const first = await handleRequest(registerRequest(validBody()), makeDeps(db));
+  assert.equal(first.status, 201);
+
+  const res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(db));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: 'manage_link_sent' });
+  assert.equal(db.tables.teams.size, 0);
+  assert.equal(db.tables.registrations.size, 1);
+  assert.equal(db.tables.attendees.size, 1);
+});
+
+test('team registration: failure on second member write rolls back everything', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  let creates = 0;
+  const failingDb = {
+    ...db,
+    createRegistration: async (r) => {
+      creates += 1;
+      if (creates === 3) throw new Error('db exploded on member 2');
+      return db.createRegistration(r);
+    },
+  };
+  const originalError = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(failingDb));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(res.status, 500);
+  assert.equal((await res.json()).error, 'internal');
+  assert.equal(db.tables.teams.size, 0);
+  assert.equal(db.tables.registrations.size, 0);
+  assert.equal(db.tables.attendees.size, 0);
+  assert.equal(db.tables.email_outbox.size, 0);
+  assert.equal(db.tables.registration_days.size, 0);
+  assert.equal(db.tables.workshop_choices.size, 0);
+});
+
+test('team registration: test-mode team registrations are all is_test', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const res = await handleRequest(
+    registerRequest(teamSubmitBody(), { 'x-test-pin': '4242' }),
+    makeDeps(db, { registrationOpen: false }),
+  );
+  assert.equal(res.status, 201);
+  const regs = [...db.tables.registrations.values()];
+  assert.equal(regs.length, 3);
+  assert.ok(regs.every((r) => r.is_test === true));
+  assert.equal(db.tables.teams.size, 1);
+});
+
+test('team registration: per-member email rate limit applies (429, nothing created)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  // Burn Amina's 3/hour email budget with duplicate submissions.
+  const solo = await handleRequest(
+    registerRequest(validBody({ email: 'amina@example.ma', first_name: 'Amina', last_name: 'Bennani' }), {
+      'x-forwarded-for': '198.51.100.1',
+    }),
+    makeDeps(db),
+  );
+  assert.equal(solo.status, 201);
+  for (let i = 0; i < 2; i += 1) {
+    const dup = await handleRequest(
+      registerRequest(validBody({ email: 'amina@example.ma' }), {
+        'x-forwarded-for': `198.51.100.${i + 2}`,
+      }),
+      makeDeps(db),
+    );
+    assert.equal(dup.status, 200);
+  }
+  const res = await handleRequest(
+    registerRequest(teamSubmitBody(), { 'x-forwarded-for': '198.51.100.9' }),
+    makeDeps(db),
+  );
+  assert.equal(res.status, 429);
+  assert.equal((await res.json()).error, 'rate_limited');
+  assert.equal(db.tables.teams.size, 0);
+  assert.equal(db.tables.registrations.size, 1); // only Amina's solo registration
+});
+
+test('team registration: member day-write failure (failed flow) also rolls back fully', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  let dayWrites = 0;
+  const flakyDb = {
+    ...db,
+    setRegistrationDays: async (id, days) => {
+      dayWrites += 1;
+      if (dayWrites === 2) throw new Error('day write failed for member 1');
+      return db.setRegistrationDays(id, days);
+    },
+  };
+  const originalError = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(flakyDb));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(res.status, 500);
+  assert.equal(db.tables.teams.size, 0);
+  assert.equal(db.tables.registrations.size, 0);
+  assert.equal(db.tables.attendees.size, 0);
+  assert.equal(db.tables.email_outbox.size, 0);
 });

@@ -19,7 +19,11 @@ import { json } from '../http.js';
 import { requireRole } from '../auth.js';
 import { verifyQrToken } from '../tokens.js';
 import { EVENT_DAYS, WORKSHOP_DAY, validateRegistration } from '../validate.js';
-import { createRegistrationFlow, enqueueConfirmationAndFire } from './register.js';
+import {
+  createRegistrationFlow,
+  createTeamRegistration,
+  enqueueConfirmationAndFire,
+} from './register.js';
 
 function nowOf(deps) {
   return deps.now ? deps.now() : new Date();
@@ -258,6 +262,74 @@ export async function checkinSearchHandler(req, deps) {
   }
 }
 
+
+// Hackathon team walk-in: the leader registers the whole team at the
+// door. Mirrors the public team creation (shared helper) with door
+// differences: teamless already-registered people (leader or
+// duplicate members) attach to the new team — staff are
+// authenticated, so the public neutral-duplicate rule does not
+// apply — gaining the submitted days (Day 4 admits them) and, when
+// Day 2 is submitted, the team's workshop choices. Duplicate
+// members get no manage-link email; attached people receive a fresh
+// confirmation instead. Every person present is checked in when
+// today is among the chosen days.
+async function walkinTeam(deps, value, { isTest, now, day, staff }) {
+  const result = await createTeamRegistration(deps, value, {
+    isTest,
+    now,
+    attachLeaderDuplicate: true,
+  });
+  if (result.kind === 'failed') return json({ error: 'internal' }, 500);
+  if (result.kind === 'leader_duplicate') {
+    // Leader already belongs to a team: admit them against their
+    // booking and let staff sort the team out manually — never
+    // create a second team or duplicate members.
+    const checkin = await performCheckin(deps, result.registration, day, staff);
+    return json(
+      {
+        result: 'already_registered',
+        reference: result.registration.reference,
+        is_test: result.registration.is_test === true,
+        checkin,
+      },
+      200,
+    );
+  }
+
+  for (const { registration, attendee } of result.confirmations) {
+    await enqueueConfirmationAndFire(deps, {
+      registration,
+      attendee,
+      locale: value.locale,
+    });
+  }
+
+  const members = [];
+  for (const person of result.people) {
+    const checkin = value.days.includes(day)
+      ? await performCheckin(deps, person.registration, day, staff)
+      : null;
+    members.push({
+      name: person.name,
+      reference: person.reference,
+      status: person.status,
+      checkin,
+    });
+  }
+  const leader = result.people[0];
+  return json(
+    {
+      result: 'registered',
+      reference: leader.reference,
+      is_test: leader.registration.is_test === true,
+      qr_token: leader.qrToken,
+      checkin: members[0].checkin,
+      team: { name: result.team.name, members },
+    },
+    201,
+  );
+}
+
 export async function checkinWalkinHandler(req, deps) {
   try {
     const staff = await requireStaff(req, deps);
@@ -284,9 +356,16 @@ export async function checkinWalkinHandler(req, deps) {
     // Walk-ins before opening day are rehearsal data: flag them
     // is_test so purge-test removes them and they never pollute the
     // real registration list or survive into event statistics.
+    const isTest = deps.registrationOpen !== true;
+    const now = nowOf(deps);
+
+    if (value.team) {
+      return walkinTeam(deps, value, { isTest, now, day, staff });
+    }
+
     const flow = await createRegistrationFlow(deps, value, {
-      isTest: deps.registrationOpen !== true,
-      now: nowOf(deps),
+      isTest,
+      now,
     });
     if (flow.kind === 'failed') return json({ error: 'internal' }, 500);
     if (flow.kind === 'duplicate') {

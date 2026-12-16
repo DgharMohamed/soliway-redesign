@@ -28,6 +28,7 @@ export function createFakeDb() {
     checkins: new Map(),
     staff: new Map(),
     email_outbox: new Map(),
+    teams: new Map(),
   };
 
   const daysOf = (regId) =>
@@ -180,6 +181,8 @@ export function createFakeDb() {
         manage_token_hash: r.manage_token_hash ?? null,
         manage_token_expires_at: r.manage_token_expires_at ?? null,
         is_test: r.is_test ?? false,
+        team_id: r.team_id ?? null,
+        is_team_leader: r.is_team_leader ?? false,
         created_at: nowIso(),
         updated_at: nowIso(),
       };
@@ -211,6 +214,34 @@ export function createFakeDb() {
         if (row.manage_token_hash === hash) return clone(row);
       }
       return null;
+    },
+
+    async deleteRegistration(id) {
+      tables.registrations.delete(id);
+      for (const [key, row] of [...tables.registration_days.entries()]) {
+        if (row.registration_id === id) tables.registration_days.delete(key);
+      }
+      for (const [key, row] of [...tables.workshop_choices.entries()]) {
+        if (row.registration_id === id) tables.workshop_choices.delete(key);
+      }
+      for (const [key, row] of [...tables.checkins.entries()]) {
+        if (row.registration_id === id) tables.checkins.delete(key);
+      }
+      for (const [key, row] of [...tables.email_outbox.entries()]) {
+        if (row.registration_id === id) tables.email_outbox.delete(key);
+      }
+    },
+
+    async deleteAttendee(id) {
+      tables.attendees.delete(id);
+    },
+
+    async deleteTeam(id) {
+      tables.teams.delete(id);
+      // Mirror the FK on delete set null.
+      for (const reg of tables.registrations.values()) {
+        if (reg.team_id === id) reg.team_id = null;
+      }
     },
 
     async updateRegistration(id, patch) {
@@ -253,6 +284,58 @@ export function createFakeDb() {
 
     async listRegistrationDays(id) {
       return daysOf(id);
+    },
+
+    // --- teams (hackathon, migration 007) ---
+    async createTeam(t) {
+      const row = {
+        id: t.id ?? randomUUID(),
+        name: t.name,
+        leader_registration_id: t.leader_registration_id ?? null,
+        created_at: nowIso(),
+      };
+      tables.teams.set(row.id, row);
+      return clone(row);
+    },
+
+    async findTeamById(id) {
+      return clone(tables.teams.get(id) ?? null);
+    },
+
+    async updateTeam(id, patch) {
+      const row = tables.teams.get(id);
+      if (!row) throw notFound('team');
+      Object.assign(row, patch);
+      return clone(row);
+    },
+
+    async listTeams() {
+      return [...tables.teams.values()]
+        .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
+        .map(clone);
+    },
+
+    async listRegistrationsByTeamId(teamId) {
+      return [...tables.registrations.values()]
+        .filter((r) => r.team_id === teamId)
+        .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
+        .map(clone);
+    },
+
+    async deleteOrphanTeams() {
+      const linkedIds = new Set(
+        [...tables.registrations.values()]
+          .map((r) => r.team_id)
+          .filter((teamId) => teamId != null),
+      );
+      let deleted = 0;
+      for (const id of [...tables.teams.keys()]) {
+        if (!linkedIds.has(id)) {
+          tables.teams.delete(id);
+          deleted += 1;
+        }
+      }
+      return deleted;
     },
 
     // --- workshops & choices ---
@@ -570,6 +653,9 @@ export function createFakeDb() {
           consent_at: attendee?.consent_at ?? null,
           days: daysOf(reg.id),
           workshops: choicesOf(reg.id).map((c) => ({ workshop_id: c.workshop_id, slot: c.slot })),
+          team_id: reg.team_id ?? null,
+          is_team_leader: reg.is_team_leader === true,
+          team_name: reg.team_id ? (tables.teams.get(reg.team_id)?.name ?? null) : null,
           created_at: reg.created_at,
         });
       }
@@ -601,6 +687,14 @@ export function createFakeDb() {
         );
         if (!stillRegistered) tables.attendees.delete(attendeeId);
       }
+      // Mirror the FK on delete set null for leader pointers, then drop
+      // teams left with no registrations (test teams purged above).
+      for (const team of tables.teams.values()) {
+        if (team.leader_registration_id && testRegIds.has(team.leader_registration_id)) {
+          team.leader_registration_id = null;
+        }
+      }
+      await this.deleteOrphanTeams();
       return testRegs.length;
     },
 

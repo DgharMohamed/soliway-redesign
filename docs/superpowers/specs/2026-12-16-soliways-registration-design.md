@@ -31,6 +31,10 @@ on the Inscription page on 20 March 2027; this system is that link.
   separate phase and a new design.
 - No hackathon team registration. Teams form on Day 4 as the programme states; Day 4
   registration is individual day entry.
+  **Amended 2026-12-16 (Yassir):** hackathon participation now requires a team of
+  2–3 registered in advance by the team leader — see
+  `2026-12-16-hackathon-team-registration-design.md`, which supersedes this
+  non-goal.
 - No public attendee accounts or passwords. Attendees manage their registration through
   an emailed link (reference + email), not a login.
 - No seat limits, waitlists, or workshop blocking (explicit decision, see Approaches).

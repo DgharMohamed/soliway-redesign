@@ -20,6 +20,8 @@ export const REGISTRATIONS_CSV_HEADER = [
   'consent_at',
   'created_at',
   'checked_in_days',
+  'team_name',
+  'team_role',
 ];
 
 function csvField(value) {
@@ -70,6 +72,8 @@ export function buildRegistrationsCsv(rows, workshopsById) {
         row.consent_at,
         row.created_at,
         sortedUnique(row.checked_in_days).join(';'),
+        row.team_name ?? '',
+        row.team_id ? (row.is_team_leader === true ? 'leader' : 'member') : '',
       ]
         .map(csvField)
         .join(','),

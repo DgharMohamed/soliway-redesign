@@ -24,6 +24,7 @@
 
   var EVENT_DAYS = ['2027-04-13', '2027-04-14', '2027-04-15', '2027-04-16'];
   var WORKSHOP_DAY = '2027-04-14';
+  var HACKATHON_DAY = '2027-04-16';
   var PROFILES = ['student', 'developer', 'designer', 'startup', 'other'];
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -79,7 +80,138 @@
     if (!manage && values.consent !== true) {
       errors.push({ field: 'consent', code: 'consent_required' });
     }
+    validateTeamClient(errors, values, opts);
     return errors;
+  }
+
+  // Identity-field checks for one team member, mirroring the leader's
+  // rules with the server's namespaced field names
+  // (team.members[i].email) and bare codes.
+  function validateMemberClient(errors, member, index) {
+    var prefix = 'team.members[' + index + '].';
+    var m = member || {};
+    function required(field, max) {
+      var v = trimOrEmpty(m[field]);
+      if (!v) errors.push({ field: prefix + field, code: field + '_required' });
+      else if (v.length > max) errors.push({ field: prefix + field, code: field + '_too_long' });
+    }
+    required('first_name', 100);
+    required('last_name', 100);
+    var email = trimOrEmpty(m.email);
+    if (!email) errors.push({ field: prefix + 'email', code: 'email_required' });
+    else if (email.length > 254 || !EMAIL_RE.test(email)) {
+      errors.push({ field: prefix + 'email', code: 'email_invalid' });
+    }
+    var phone = trimOrEmpty(m.phone);
+    if (!phone) errors.push({ field: prefix + 'phone', code: 'phone_required' });
+    else if (!/^\d{8,15}$/.test(phone.replace(/[\s+\-().]/g, ''))) {
+      errors.push({ field: prefix + 'phone', code: 'phone_invalid' });
+    }
+    required('city', 100);
+    var profile = trimOrEmpty(m.profile);
+    if (!profile) errors.push({ field: prefix + 'profile', code: 'profile_required' });
+    else if (PROFILES.indexOf(profile) === -1) {
+      errors.push({ field: prefix + 'profile', code: 'profile_invalid' });
+    }
+    if (trimOrEmpty(m.organization).length > 200) {
+      errors.push({ field: prefix + 'organization', code: 'organization_too_long' });
+    }
+  }
+
+  // Team checks mirroring validateTeam / the manage team rules:
+  // Day 4 requires a team (2-3 people, leader registers everyone);
+  // in manage mode Day 4 requires an existing team, and only the
+  // leader's rename is validated here (the server enforces the rest).
+  function validateTeamClient(errors, values, opts) {
+    var manage = !!(opts && opts.manage);
+    var hasHackathonDay = sortedDays(values.days).indexOf(HACKATHON_DAY) !== -1;
+    if (manage) {
+      if (hasHackathonDay && !(opts && opts.hasTeam)) {
+        errors.push({ field: 'team', code: 'team_required' });
+      }
+      if (opts && opts.teamLeader && typeof values.team_name === 'string') {
+        var newName = trimOrEmpty(values.team_name);
+        if (newName.length < 2 || newName.length > 60) {
+          errors.push({ field: 'team_name', code: 'team_name_invalid' });
+        }
+      }
+      return;
+    }
+    var team = values.team;
+    if (team === null || team === undefined) {
+      if (hasHackathonDay) {
+        errors.push({ field: 'team', code: 'team_required' });
+      }
+      return;
+    }
+    if (typeof team !== 'object' || Array.isArray(team)) {
+      errors.push({ field: 'team', code: 'team_invalid' });
+      return;
+    }
+    if (!hasHackathonDay) {
+      // Mirror the server: team data without Day 4 is an error, but
+      // an untouched (empty) team section is not team data.
+      var memberFields = ['first_name', 'last_name', 'email', 'phone', 'city', 'profile', 'organization'];
+      var hasTeamData =
+        trimOrEmpty(team.name) !== '' ||
+        (Array.isArray(team.members) &&
+          team.members.some(function (member) {
+            return (
+              member &&
+              typeof member === 'object' &&
+              memberFields.some(function (field) {
+                return trimOrEmpty(member[field]) !== '';
+              })
+            );
+          }));
+      if (hasTeamData) {
+        errors.push({ field: 'team', code: 'team_without_day4' });
+      }
+      return;
+    }
+    var name = trimOrEmpty(team.name);
+    if (name.length < 2 || name.length > 60) {
+      errors.push({ field: 'team.name', code: 'team_name_invalid' });
+    }
+    var size = team.size === 3 ? 3 : team.size === 2 ? 2 : 0;
+    if (size === 0) {
+      errors.push({ field: 'team.members', code: 'team_size_invalid' });
+      return;
+    }
+    var members = (Array.isArray(team.members) ? team.members : []).slice(0, size - 1);
+    var seen = {};
+    var leaderEmail = trimOrEmpty(values.email).toLowerCase();
+    if (leaderEmail) seen[leaderEmail] = true;
+    members.forEach(function (member, i) {
+      validateMemberClient(errors, member, i);
+      var email = trimOrEmpty(member && member.email).toLowerCase();
+      if (email && EMAIL_RE.test(email)) {
+        if (seen[email]) {
+          errors.push({ field: 'team.members[' + i + '].email', code: 'member_email_duplicate' });
+        } else {
+          seen[email] = true;
+        }
+      }
+    });
+  }
+
+  function buildTeamPayload(values) {
+    var team = values.team || {};
+    var size = team.size === 3 ? 3 : 2;
+    return {
+      name: trimOrEmpty(team.name),
+      members: (team.members || []).slice(0, size - 1).map(function (m) {
+        return {
+          first_name: trimOrEmpty(m.first_name),
+          last_name: trimOrEmpty(m.last_name),
+          email: trimOrEmpty(m.email).toLowerCase(),
+          phone: trimOrEmpty(m.phone),
+          city: trimOrEmpty(m.city),
+          profile: trimOrEmpty(m.profile),
+          organization: trimOrEmpty(m.organization) || null,
+        };
+      }),
+    };
   }
 
   // opts.workshopsReady === false means the availability options never
@@ -110,6 +242,9 @@
       delete payload.workshop_am;
       delete payload.workshop_pm;
     }
+    if (days.indexOf(HACKATHON_DAY) !== -1 && values.team) {
+      payload.team = buildTeamPayload(values);
+    }
     return payload;
   }
 
@@ -130,6 +265,14 @@
     if (opts && opts.workshopsReady === false) {
       delete payload.workshops;
     }
+    // Leader-only rename, sent only when it actually changes the name
+    // (an unchanged name would be a needless write server-side).
+    if (opts && opts.teamLeader) {
+      var newName = trimOrEmpty(values.team_name);
+      if (newName && newName !== (opts.currentTeamName || '')) {
+        payload.team_name = newName;
+      }
+    }
     return payload;
   }
 
@@ -140,10 +283,12 @@
   var helpers = {
     EVENT_DAYS: EVENT_DAYS,
     WORKSHOP_DAY: WORKSHOP_DAY,
+    HACKATHON_DAY: HACKATHON_DAY,
     PROFILES: PROFILES,
     validateClient: validateClient,
     buildRegisterPayload: buildRegisterPayload,
     buildManagePayload: buildManagePayload,
+    buildTeamPayload: buildTeamPayload,
     checkinUrl: checkinUrl,
   };
 
@@ -189,6 +334,10 @@
   // True only after the availability options actually rendered; while
   // false, payloads omit the workshop keys (see build*Payload).
   var workshopsReady = false;
+  // Manage-mode team state (from the summary): drives the rename
+  // field, the leave-team hint and the payload/validation options.
+  var currentTeamName = '';
+  var currentTeamLeader = false;
 
   // Field error display: one slot per field (id err-<field>), summary on top.
   var ERROR_SLOTS = {
@@ -204,7 +353,36 @@
     workshop_am: 'err-workshops',
     workshop_pm: 'err-workshops',
     workshops: 'err-workshops',
+    team: 'err-team',
+    'team.name': 'err-team_name',
+    'team.members': 'err-team_size',
+    team_name: 'err-team_name_manage',
   };
+
+  // Server team-member errors namespace the field
+  // (team.members[0].email); map them to the member block's slot and
+  // input (m1-email, err-m1-email).
+  function memberFieldParts(field) {
+    var match = /^team\.members\[(\d+)\]\.(\w+)$/.exec(field || '');
+    return match ? { index: Number(match[1]), name: match[2] } : null;
+  }
+  function slotForField(field) {
+    var parts = memberFieldParts(field);
+    if (parts) return $('err-m' + (parts.index + 1) + '-' + parts.name);
+    var slotId = ERROR_SLOTS[field];
+    return slotId ? $(slotId) : null;
+  }
+  function inputForField(field) {
+    var parts = memberFieldParts(field);
+    if (parts) return $('m' + (parts.index + 1) + '-' + parts.name);
+    if (field === 'team.name') return $('f-team-name');
+    if (field === 'team_name') return $('f-team-name-manage');
+    if (field === 'team') return $('day-' + HACKATHON_DAY);
+    return (
+      form.querySelector('[name="' + field + '"]') ||
+      form.querySelector('[name="' + field + '[]"]')
+    );
+  }
 
   function clearErrors() {
     Object.keys(ERROR_SLOTS).forEach(function (field) {
@@ -213,6 +391,10 @@
         slot.textContent = '';
         slot.hidden = true;
       }
+    });
+    form.querySelectorAll('.field-error').forEach(function (slot) {
+      slot.textContent = '';
+      slot.hidden = true;
     });
     var summary = $('form-error-summary');
     summary.textContent = '';
@@ -228,15 +410,13 @@
     var lines = [];
     errors.forEach(function (e) {
       var text = msg(e.code);
-      var slotId = ERROR_SLOTS[e.field];
-      var slot = slotId ? $(slotId) : null;
+      var slot = slotForField(e.field);
       if (slot) {
         slot.textContent = slot.textContent ? slot.textContent + ' ' + text : text;
         slot.hidden = false;
       }
       lines.push(text);
-      var input = form.querySelector('[name="' + e.field + '"]') ||
-        form.querySelector('[name="' + e.field + '[]"]');
+      var input = inputForField(e.field);
       if (input) input.setAttribute('aria-invalid', 'true');
     });
     summary.textContent = summaryText || (S.fixErrors || '') + ' ' + lines.join(' ');
@@ -261,6 +441,22 @@
       var el = form.querySelector('input[name="' + name + '"]:checked');
       return el ? el.value : '';
     }
+    function memberValues(n) {
+      function val(field) {
+        var el = $('m' + n + '-' + field);
+        return el ? el.value : '';
+      }
+      return {
+        first_name: val('first_name'),
+        last_name: val('last_name'),
+        email: val('email'),
+        phone: val('phone'),
+        city: val('city'),
+        profile: val('profile'),
+        organization: val('organization'),
+      };
+    }
+    var size = radioValue('team_size') === '3' ? 3 : 2;
     return {
       first_name: $('f-first_name') ? $('f-first_name').value : '',
       last_name: $('f-last_name') ? $('f-last_name').value : '',
@@ -275,7 +471,31 @@
       consent: $('f-consent') ? $('f-consent').checked : false,
       website: $('f-website') ? $('f-website').value : '',
       locale: locale,
+      team: {
+        name: $('f-team-name') ? $('f-team-name').value : '',
+        size: size,
+        members: [memberValues(1), memberValues(2)],
+      },
+      team_name: $('f-team-name-manage') ? $('f-team-name-manage').value : '',
     };
+  }
+
+  // Register mode: Day 4 reveals the team section; the size radios
+  // toggle the second member block. Manage mode: the team section
+  // stays hidden (the manage-team block carries team UI) and
+  // unchecking Day 4 reveals the leave-team hint.
+  function syncTeamSection() {
+    var day4 = $('day-' + HACKATHON_DAY);
+    var day4Checked = !!(day4 && day4.checked);
+    var section = $('team-section');
+    if (section) section.hidden = manageToken ? true : !day4Checked;
+    var size3 = form.querySelector('input[name="team_size"][value="3"]');
+    var member2 = $('member-2');
+    if (member2) member2.hidden = !(size3 && size3.checked);
+    var hint = $('leave-team-hint');
+    if (hint) {
+      hint.hidden = !(manageToken && manageSummary && manageSummary.team && !day4Checked);
+    }
   }
 
   function syncWorkshopFieldset() {
@@ -367,7 +587,10 @@
     form.querySelectorAll('fieldset').forEach(function (el) {
       el.disabled = disabled;
     });
-    if (!disabled) syncWorkshopFieldset();
+    if (!disabled) {
+      syncWorkshopFieldset();
+      syncTeamSection();
+    }
   }
 
   function hideAllPanels() {
@@ -423,13 +646,47 @@
     }
   }
 
-  function showConfirmation(reference, qrToken, days, workshops, savedMode) {
+  // Team outcomes on the confirmation panel. Register responses list
+  // {name, reference, status:'registered'|'already_registered'} with
+  // the leader first; manage summaries list {name, is_leader,
+  // status:'active'|'cancelled'}.
+  function renderTeamOutcomes(team) {
+    var block = $('conf-team');
+    if (!block) return;
+    if (!team || !Array.isArray(team.members) || team.members.length === 0) {
+      block.hidden = true;
+      return;
+    }
+    var nameEl = $('conf-team-name');
+    if (nameEl) nameEl.textContent = team.name || '';
+    var list = $('conf-team-list');
+    list.textContent = '';
+    team.members.forEach(function (member, i) {
+      var li = document.createElement('li');
+      var parts = [member.name || ''];
+      var isLeader = member.is_leader === true || (member.is_leader === undefined && i === 0);
+      if (isLeader) parts.push('(' + (S.teamLeaderLabel || '') + ')');
+      if (member.status === 'already_registered') {
+        parts.push('— ' + (S.teamAlreadyRegistered || ''));
+      } else if (member.status === 'cancelled') {
+        parts.push('— ' + (S.teamMemberCancelled || ''));
+      } else if (member.reference) {
+        parts.push('— ' + member.reference);
+      }
+      li.textContent = parts.join(' ');
+      list.appendChild(li);
+    });
+    block.hidden = false;
+  }
+
+  function showConfirmation(reference, qrToken, days, workshops, savedMode, team) {
     // The entry QR is delivered by email only (organizer decision
     // 2026-12-16); the page confirms with the reference and program.
     $('conf-reference').textContent = reference;
     show($('conf-qr-note'));
     $('conf-email-note').textContent = savedMode ? S.savedEmailNote || '' : S.emailNote || '';
     renderSummary(days, workshops);
+    renderTeamOutcomes(team);
     showPanel('confirmation-panel');
   }
 
@@ -513,7 +770,7 @@
       })
       .then(function (r) {
         if (r.status === 201) {
-          showConfirmation(r.body.reference, r.body.qr_token, r.body.days, r.body.workshops, false);
+          showConfirmation(r.body.reference, r.body.qr_token, r.body.days, r.body.workshops, false, r.body.team);
         } else if (r.status === 200 && r.body.status === 'manage_link_sent') {
           showPanel('neutral-panel');
         } else if (r.status === 403 && testMode) {
@@ -552,7 +809,11 @@
     event.preventDefault();
     clearErrors();
     var values = gatherValues();
-    var errors = validateClient(values, { manage: true });
+    var errors = validateClient(values, {
+      manage: true,
+      hasTeam: !!(manageSummary && manageSummary.team),
+      teamLeader: currentTeamLeader,
+    });
     if (errors.length > 0) {
       showErrors(errors);
       return;
@@ -561,7 +822,11 @@
     btn.disabled = true;
     postJson(
       '/api/manage/' + encodeURIComponent(manageToken),
-      buildManagePayload(values, { workshopsReady: workshopsReady }),
+      buildManagePayload(values, {
+        workshopsReady: workshopsReady,
+        teamLeader: currentTeamLeader,
+        currentTeamName: currentTeamName,
+      }),
     )
       .then(function (res) {
         return res.json().then(
@@ -575,7 +840,8 @@
       })
       .then(function (r) {
         if (r.status === 200) {
-          showConfirmation(r.body.reference, null, r.body.days, r.body.workshops, true);
+          manageSummary = r.body;
+          showConfirmation(r.body.reference, null, r.body.days, r.body.workshops, true, r.body.team);
         } else if (r.status === 401) {
           showPanel('invalid-link-panel');
         } else if (r.status === 403 && r.body.error === 'frozen') {
@@ -653,6 +919,37 @@
       });
   }
 
+  function renderManageTeam(summary) {
+    var block = $('manage-team');
+    if (!block) return;
+    var team = summary.team;
+    currentTeamLeader = !!(team && team.is_leader);
+    currentTeamName = team ? team.name || '' : '';
+    if (!team) {
+      block.hidden = true;
+      return;
+    }
+    var role = team.is_leader ? S.teamLeaderLabel || '' : S.teamMemberLabel || '';
+    $('manage-team-line').textContent = (S.teamLineManage || '{name} {role}')
+      .replace('{name}', team.name || '')
+      .replace('{role}', role);
+    var list = $('manage-team-members');
+    list.textContent = '';
+    (team.members || []).forEach(function (member) {
+      var li = document.createElement('li');
+      var parts = [member.name || ''];
+      if (member.is_leader) parts.push('(' + (S.teamLeaderLabel || '') + ')');
+      if (member.status === 'cancelled') parts.push('— ' + (S.teamMemberCancelled || ''));
+      li.textContent = parts.join(' ');
+      list.appendChild(li);
+    });
+    var renameRow = $('team-rename-row');
+    if (renameRow) renameRow.hidden = !team.is_leader;
+    var renameInput = $('f-team-name-manage');
+    if (renameInput) renameInput.value = team.name || '';
+    block.hidden = false;
+  }
+
   function prefillManage(summary) {
     var a = summary.attendee || {};
     $('manage-identity-name').textContent = (a.first_name || '') + ' ' + (a.last_name || '');
@@ -670,6 +967,8 @@
     syncWorkshopFieldset();
     manageSummary = summary;
     applyWorkshopPicks(summary);
+    renderManageTeam(summary);
+    syncTeamSection();
     show($('cancel-btn'));
     $('submit-btn').textContent = S.saveLabel || $('submit-btn').textContent;
     if (!summary.editable) applyFrozen();
@@ -759,6 +1058,12 @@
     var day2 = $('day-' + WORKSHOP_DAY);
     if (day2) day2.addEventListener('change', syncWorkshopFieldset);
     syncWorkshopFieldset();
+    var day4 = $('day-' + HACKATHON_DAY);
+    if (day4) day4.addEventListener('change', syncTeamSection);
+    form.querySelectorAll('input[name="team_size"]').forEach(function (el) {
+      el.addEventListener('change', syncTeamSection);
+    });
+    syncTeamSection();
     initResend();
 
     fetch('/api/availability')

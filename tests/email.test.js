@@ -6,6 +6,7 @@ import { resetRateLimits } from '../api/_lib/handlers/register.js';
 import { verifyQrToken, signQrToken, hashManageToken } from '../api/_lib/tokens.js';
 import {
   renderConfirmationEmail,
+  renderReminderEmail,
   renderManageLinkEmail,
   sendEmail,
   processOutbox,
@@ -53,7 +54,9 @@ function failingFetch(calls, status = 429) {
 }
 
 // Seeds an attendee + active registration with days/choices and returns them.
-async function seedRegistration(db, { locale = 'fr', status = 'active', days = ['2027-04-13', '2027-04-14'] } = {}) {
+// With `team: { name, isLeader }`, also creates a team row and links the
+// registration to it (hackathon team registration).
+async function seedRegistration(db, { locale = 'fr', status = 'active', days = ['2027-04-13', '2027-04-14'], team = null } = {}) {
   const attendee = await db.createAttendee({
     first_name: 'Yassir',
     last_name: 'Test',
@@ -81,7 +84,19 @@ async function seedRegistration(db, { locale = 'fr', status = 'active', days = [
       { workshop_id: 'w-pm-1', slot: 'pm' },
     ]);
   }
-  return { attendee, registration };
+  let teamRow = null;
+  if (team) {
+    teamRow = await db.createTeam({
+      name: team.name,
+      leader_registration_id: team.isLeader ? registration.id : null,
+    });
+    await db.updateRegistration(registration.id, {
+      team_id: teamRow.id,
+      is_team_leader: team.isLeader === true,
+    });
+  }
+  const stored = teamRow ? await db.findRegistrationById(registration.id) : registration;
+  return { attendee, registration: stored, team: teamRow };
 }
 
 async function enqueueConfirmation(db, registration, attendee, payload = { locale: 'fr' }) {
@@ -132,6 +147,58 @@ test('confirmation with a stale kept token falls back to rotation', async () => 
   const stored = await db.findRegistrationById(registration.id);
   assert.equal(stored.manage_token_hash, hashManageToken(match[1]));
   assert.deepEqual(outboxRows(db)[0].payload, { locale: 'fr' });
+});
+
+test('processOutbox confirmation for a team leader carries the team line', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { attendee, registration } = await seedRegistration(db, {
+    team: { name: 'Les Hackers', isLeader: true },
+  });
+  await enqueueConfirmation(db, registration, attendee);
+  const calls = [];
+  const summary = await processOutbox(db, makeDeps(db, { fetchImpl: okFetch(calls) }));
+  assert.equal(summary.sent, 1);
+  assert.match(calls[0].body.html, /Équipe : Les Hackers \(chef d'équipe\)/);
+  assert.match(calls[0].body.text, /Équipe : Les Hackers \(chef d'équipe\)/);
+});
+
+test('processOutbox reminder for a team member carries the team line', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { attendee, registration } = await seedRegistration(db, {
+    locale: 'en',
+    team: { name: 'Les Hackers', isLeader: false },
+  });
+  await db.enqueueEmail({
+    kind: 'reminder',
+    to_email: attendee.email,
+    registration_id: registration.id,
+    payload: { locale: 'en' },
+  });
+  const calls = [];
+  const summary = await processOutbox(db, makeDeps(db, { fetchImpl: okFetch(calls) }));
+  assert.equal(summary.sent, 1);
+  assert.match(calls[0].body.html, /Team: Les Hackers \(member\)/);
+  assert.match(calls[0].body.text, /Team: Les Hackers \(member\)/);
+});
+
+test('processOutbox confirmation still sends when the linked team row is gone', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { attendee, registration, team } = await seedRegistration(db, {
+    team: { name: 'Les Hackers', isLeader: true },
+  });
+  // Simulate the team row disappearing under a live team_id (the FK is
+  // on delete set null, so this is a race, not a state): the send must
+  // degrade to no team line, never fail.
+  db.tables.teams.delete(team.id);
+  await enqueueConfirmation(db, registration, attendee);
+  const calls = [];
+  const summary = await processOutbox(db, makeDeps(db, { fetchImpl: okFetch(calls) }));
+  assert.equal(summary.sent, 1);
+  assert.doesNotMatch(calls[0].body.html, /Équipe :/);
+  assert.doesNotMatch(calls[0].body.text, /Équipe :/);
 });
 
 // --- qr.js ---
@@ -229,6 +296,75 @@ test('confirmation HTML escapes attendee-provided names', () => {
   assert.doesNotMatch(email.html, /<script>alert/);
   assert.match(email.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(email.html, /Test &amp; &quot;Co&quot;/);
+});
+
+test('confirmation with a team shows the team line (FR leader/member, EN leader/member)', () => {
+  const frLeader = renderConfirmationEmail(
+    templateArgs({ team: { name: 'Les Hackers', isLeader: true } }),
+  );
+  assert.match(frLeader.html, /Équipe : Les Hackers \(chef d'équipe\)/);
+  assert.match(frLeader.text, /Équipe : Les Hackers \(chef d'équipe\)/);
+  const frMember = renderConfirmationEmail(
+    templateArgs({ team: { name: 'Les Hackers', isLeader: false } }),
+  );
+  assert.match(frMember.html, /Équipe : Les Hackers \(membre\)/);
+  assert.match(frMember.text, /Équipe : Les Hackers \(membre\)/);
+  const enArgs = {
+    locale: 'en',
+    manageUrl: 'https://www.soli-ways.online/en/registration?manage=tok-abc',
+  };
+  const enLeader = renderConfirmationEmail(
+    templateArgs({ ...enArgs, team: { name: 'Les Hackers', isLeader: true } }),
+  );
+  assert.match(enLeader.html, /Team: Les Hackers \(team leader\)/);
+  assert.match(enLeader.text, /Team: Les Hackers \(team leader\)/);
+  const enMember = renderConfirmationEmail(
+    templateArgs({ ...enArgs, team: { name: 'Les Hackers', isLeader: false } }),
+  );
+  assert.match(enMember.html, /Team: Les Hackers \(member\)/);
+  assert.match(enMember.text, /Team: Les Hackers \(member\)/);
+});
+
+test('confirmation without a team has no team line', () => {
+  const fr = renderConfirmationEmail(templateArgs());
+  assert.doesNotMatch(fr.html, /Équipe :/);
+  assert.doesNotMatch(fr.text, /Équipe :/);
+  const en = renderConfirmationEmail(
+    templateArgs({
+      locale: 'en',
+      manageUrl: 'https://www.soli-ways.online/en/registration?manage=tok-abc',
+    }),
+  );
+  assert.doesNotMatch(en.html, /Team: /);
+  assert.doesNotMatch(en.text, /Team: /);
+});
+
+test('confirmation HTML escapes the team name', () => {
+  const email = renderConfirmationEmail(
+    templateArgs({ team: { name: '<script>alert(1)</script>', isLeader: true } }),
+  );
+  assert.doesNotMatch(email.html, /<script>alert/);
+  assert.match(email.html, /Équipe : &lt;script&gt;alert\(1\)&lt;\/script&gt; \(chef d'équipe\)/);
+});
+
+test('reminder with a team shows the team line (FR member, EN leader)', () => {
+  const fr = renderReminderEmail(
+    templateArgs({ team: { name: 'Les Hackers', isLeader: false } }),
+  );
+  assert.match(fr.html, /Équipe : Les Hackers \(membre\)/);
+  assert.match(fr.text, /Équipe : Les Hackers \(membre\)/);
+  const en = renderReminderEmail(
+    templateArgs({
+      locale: 'en',
+      manageUrl: 'https://www.soli-ways.online/en/registration?manage=tok-abc',
+      team: { name: 'Les Hackers', isLeader: true },
+    }),
+  );
+  assert.match(en.html, /Team: Les Hackers \(team leader\)/);
+  assert.match(en.text, /Team: Les Hackers \(team leader\)/);
+  const noTeam = renderReminderEmail(templateArgs());
+  assert.doesNotMatch(noTeam.html, /Équipe :/);
+  assert.doesNotMatch(noTeam.text, /Équipe :/);
 });
 
 test('manage-link email FR/EN subjects and link', () => {

@@ -106,6 +106,7 @@
         <div class="cards">
           <div class="card"><span class="value" id="stat-active">0</span><span class="label">Inscrits actifs</span></div>
           <div class="card"><span class="value" id="stat-cancelled">0</span><span class="label">Inscrits annulés</span></div>
+          <div class="card"><span class="value" id="stat-teams">0</span><span class="label">Équipes hackathon</span></div>
         </div>
 
         <div class="stat-grid">
@@ -217,6 +218,27 @@
           </table>
         </div>
         <p class="hint" id="checkins-count"></p>
+
+        <h2>Équipes du hackathon</h2>
+        <div class="actions">
+          <button class="btn btn-ghost" id="teams-refresh" type="button">Actualiser les équipes</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Équipe</th>
+                <th>Chef d’équipe</th>
+                <th>Membres</th>
+                <th>Actifs</th>
+                <th>État</th>
+              </tr>
+            </thead>
+            <tbody id="teams-body"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="teams-count"></p>
+        <p class="hint">Une équipe de moins de 2 membres actifs est signalée « incomplète » : à relancer avant le Jour 4 (16 avril).</p>
       </div>
     </main>
   </div>

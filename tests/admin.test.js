@@ -12,7 +12,7 @@ const SESSION_SECRET = 'test-staff-session-secret';
 const CRON_SECRET = 'test-cron-secret';
 const NOW = new Date('2027-04-13T09:00:00Z');
 const CSV_HEADER =
-  'reference,first_name,last_name,email,phone,city,profile,organization,locale,status,is_test,days,workshop_am,workshop_pm,consent_at,created_at,checked_in_days';
+  'reference,first_name,last_name,email,phone,city,profile,organization,locale,status,is_test,days,workshop_am,workshop_pm,consent_at,created_at,checked_in_days,team_name,team_role';
 
 async function seedWorkshops(db) {
   await db.createWorkshop({ id: 'w-am-1', slug: 'web', title_fr: 'Web FR', title_en: 'Web EN', slot: 'am', sort_order: 1 });
@@ -393,7 +393,8 @@ test('anonymize scrubs PII, kills admission and manage token, keeps history', as
   assert.ok(csv.includes(seeded.reference));
   assert.ok(csv.includes(`anon-${seeded.reference}@deleted.invalid`));
   assert.ok(csv.includes('2027-04-13;2027-04-14'));
-  assert.ok(csv.trimEnd().endsWith('2027-04-13'));
+  // checked_in_days, then empty team_name/team_role for a non-team row.
+  assert.ok(csv.trimEnd().endsWith('2027-04-13,,'));
 });
 
 test('anonymize accepts attendee_id and 404s unknown registrations', async () => {
@@ -672,4 +673,123 @@ test('admin process-outbox loops rounds until a >100-row backlog drains', async 
   const counts = await db.countEmailsByStatus();
   assert.equal(counts.sent, 150);
   assert.equal(counts.pending, 0);
+});
+
+// --- hackathon teams (Task 6) ---
+
+async function seedTeam(db, { name = 'Team Alpha', memberCount = 2, is_test = false } = {}) {
+  const leader = await seedRegistration(db, {
+    email: `leader-${name.replace(/\W+/g, '').toLowerCase()}@example.ma`,
+    first_name: 'Leader',
+    days: ['2027-04-16'],
+    choices: [],
+    is_test,
+  });
+  const team = await db.createTeam({ name, leader_registration_id: leader.registration.id });
+  await db.updateRegistration(leader.registration.id, { team_id: team.id, is_team_leader: true });
+  const members = [];
+  for (let i = 1; i <= memberCount; i += 1) {
+    const member = await seedRegistration(db, {
+      email: `member${i}-${name.replace(/\W+/g, '').toLowerCase()}@example.ma`,
+      first_name: `Member${i}`,
+      days: ['2027-04-16'],
+      choices: [],
+      is_test,
+    });
+    await db.updateRegistration(member.registration.id, { team_id: team.id, is_team_leader: false });
+    members.push(member);
+  }
+  return { team, leader, members };
+}
+
+test('admin teams: shape with leader, members, active count', async () => {
+  const { db, bossCookie } = await setup();
+  const { team, leader, members } = await seedTeam(db, { name: 'Team Alpha', memberCount: 2 });
+  await seedRegistration(db, { email: 'solo@example.ma', days: ['2027-04-13'], choices: [] });
+
+  const res = await handleRequest(get('/api/admin/teams', bossCookie), makeDeps(db));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.teams.length, 1);
+  const [listed] = body.teams;
+  assert.equal(listed.id, team.id);
+  assert.equal(listed.name, 'Team Alpha');
+  assert.deepEqual(listed.leader, { name: 'Leader Test', reference: leader.reference, status: 'active' });
+  assert.equal(listed.active_count, 3);
+  assert.equal(listed.below_minimum, false);
+  assert.equal(listed.members.length, 3);
+  assert.deepEqual(listed.members[0], { name: 'Leader Test', reference: leader.reference, status: 'active', is_leader: true });
+  assert.deepEqual(
+    new Set(listed.members.slice(1).map((m) => m.reference)),
+    new Set(members.map((m) => m.reference)),
+  );
+  assert.ok(listed.members.slice(1).every((m) => m.is_leader === false && m.status === 'active'));
+});
+
+test('admin teams: below_minimum after cancellations, cancelled leader still listed', async () => {
+  const { db, bossCookie } = await setup();
+  const { leader, members } = await seedTeam(db, { name: 'Team Beta', memberCount: 2 });
+  await db.updateRegistration(leader.registration.id, { status: 'cancelled' });
+  await db.updateRegistration(members[0].registration.id, { status: 'cancelled' });
+
+  const body = await (await handleRequest(get('/api/admin/teams', bossCookie), makeDeps(db))).json();
+  assert.equal(body.teams.length, 1);
+  const [listed] = body.teams;
+  assert.equal(listed.active_count, 1);
+  assert.equal(listed.below_minimum, true);
+  assert.deepEqual(listed.leader, { name: 'Leader Test', reference: leader.reference, status: 'cancelled' });
+  assert.equal(listed.members.find((m) => m.reference === members[1].reference).status, 'active');
+});
+
+test('admin teams: checkin role 403, anonymous 401', async () => {
+  const { db, doorCookie } = await setup();
+  const forbidden = await handleRequest(get('/api/admin/teams', doorCookie), makeDeps(db));
+  assert.equal(forbidden.status, 403);
+  assert.deepEqual(await forbidden.json(), { error: 'forbidden' });
+
+  const anonymous = await handleRequest(get('/api/admin/teams'), makeDeps(db));
+  assert.equal(anonymous.status, 401);
+  assert.deepEqual(await anonymous.json(), { error: 'unauthorized' });
+});
+
+test('admin teams: test teams excluded unless include_test=1', async () => {
+  const { db, bossCookie } = await setup();
+  await seedTeam(db, { name: 'Real Team', memberCount: 1 });
+  await seedTeam(db, { name: 'Test Team', memberCount: 1, is_test: true });
+
+  const body = await (await handleRequest(get('/api/admin/teams', bossCookie), makeDeps(db))).json();
+  assert.deepEqual(body.teams.map((t) => t.name), ['Real Team']);
+
+  const withTest = await (await handleRequest(get('/api/admin/teams?include_test=1', bossCookie), makeDeps(db))).json();
+  assert.deepEqual(new Set(withTest.teams.map((t) => t.name)), new Set(['Real Team', 'Test Team']));
+});
+
+test('stats hackathon_teams counts only teams with at least one active member', async () => {
+  const { db, bossCookie } = await setup();
+  await seedTeam(db, { name: 'Team One', memberCount: 1 });
+  const gone = await seedTeam(db, { name: 'Team Gone', memberCount: 1 });
+  await db.updateRegistration(gone.leader.registration.id, { status: 'cancelled' });
+  await db.updateRegistration(gone.members[0].registration.id, { status: 'cancelled' });
+  await seedTeam(db, { name: 'Team Test', memberCount: 1, is_test: true });
+
+  const body = await (await handleRequest(get('/api/admin/stats', bossCookie), makeDeps(db))).json();
+  assert.equal(body.hackathon_teams, 1);
+
+  const withTest = await (await handleRequest(get('/api/admin/stats?include_test=1', bossCookie), makeDeps(db))).json();
+  assert.equal(withTest.hackathon_teams, 2);
+});
+
+test('export.csv carries team_name and team_role, formula guard applies to team names', async () => {
+  const { db, bossCookie } = await setup();
+  const { leader, members } = await seedTeam(db, { name: '=HACK', memberCount: 1 });
+  const solo = await seedRegistration(db, { email: 'solo2@example.ma', days: ['2027-04-13'], choices: [] });
+
+  const csv = await (await handleRequest(get('/api/admin/export.csv', bossCookie), makeDeps(db))).text();
+  assert.equal(csv.split('\r\n')[0], CSV_HEADER);
+  const leaderLine = csv.split('\r\n').find((line) => line.startsWith(leader.reference));
+  const memberLine = csv.split('\r\n').find((line) => line.startsWith(members[0].reference));
+  const soloLine = csv.split('\r\n').find((line) => line.startsWith(solo.reference));
+  assert.ok(leaderLine.endsWith("'=HACK,leader"), leaderLine);
+  assert.ok(memberLine.endsWith("'=HACK,member"), memberLine);
+  assert.ok(soloLine.endsWith(',,'), soloLine);
 });

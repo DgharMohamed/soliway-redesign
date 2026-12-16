@@ -4,6 +4,7 @@ import { handleRequest } from '../api/index.js';
 import { createFakeDb } from './helpers/fake-db.js';
 import { issueManageToken, hashManageToken } from '../api/_lib/tokens.js';
 import { resetManageRateLimits, FREEZE_AT } from '../api/_lib/handlers/manage.js';
+import { validateManageUpdate } from '../api/_lib/validate.js';
 
 const BEFORE_FREEZE = new Date('2027-04-01T10:00:00Z');
 const EXPIRES_AT = '2027-04-17T23:59:59Z';
@@ -165,16 +166,16 @@ test('update before freeze changes days and workshops, persists, enqueues confir
   });
   const res = await handleRequest(
     postReq(token, {
-      days: ['2027-04-14', '2027-04-15', '2027-04-16'],
+      days: ['2027-04-13', '2027-04-14', '2027-04-15'],
       workshops: { am: 'w-am-2', pm: 'w-pm-1' },
     }),
     makeDeps(db),
   );
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.deepEqual(body.days, ['2027-04-14', '2027-04-15', '2027-04-16']);
+  assert.deepEqual(body.days, ['2027-04-13', '2027-04-14', '2027-04-15']);
   assert.deepEqual(body.workshops, { am: 'w-am-2', pm: 'w-pm-1' });
-  assert.deepEqual(await db.listRegistrationDays(registration.id), ['2027-04-14', '2027-04-15', '2027-04-16']);
+  assert.deepEqual(await db.listRegistrationDays(registration.id), ['2027-04-13', '2027-04-14', '2027-04-15']);
   const choices = await db.listWorkshopChoices(registration.id);
   assert.deepEqual(choices.map((c) => `${c.slot}:${c.workshop_id}`).sort(), ['am:w-am-2', 'pm:w-pm-1']);
 
@@ -528,6 +529,316 @@ test('cancel with a wrong token -> 401 invalid_token', async () => {
   const res = await handleRequest(cancelReq('bogus-token'), makeDeps(db));
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error, 'invalid_token');
+});
+
+// --- hackathon team name validation (unit) ---
+
+const manageCurrent = {
+  days: ['2027-04-14', '2027-04-16'],
+  workshops: { am: null, pm: null },
+  email: 'yassir@example.ma',
+  first_name: 'Yassir',
+  last_name: 'Test',
+};
+
+test('validateManageUpdate: valid team_name trims into value.teamName; absent -> null', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const workshops = await db.listWorkshops();
+
+  const renamed = validateManageUpdate({ team_name: '  Code Warriors  ' }, workshops, manageCurrent);
+  assert.equal(renamed.ok, true, JSON.stringify(renamed.errors));
+  assert.equal(renamed.value.teamName, 'Code Warriors');
+
+  const untouched = validateManageUpdate({}, workshops, manageCurrent);
+  assert.equal(untouched.ok, true, JSON.stringify(untouched.errors));
+  assert.equal(untouched.value.teamName, null);
+});
+
+test('validateManageUpdate: invalid team_name -> team_name_invalid', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const workshops = await db.listWorkshops();
+  for (const team_name of ['x', '   ', 'a'.repeat(61), 42, null, '']) {
+    const result = validateManageUpdate({ team_name }, workshops, manageCurrent);
+    assert.equal(result.ok, false, `team_name=${JSON.stringify(team_name)}`);
+    assert.ok(
+      result.errors.some((e) => e.field === 'team_name' && e.code === 'team_name_invalid'),
+      `team_name=${JSON.stringify(team_name)} errors=${JSON.stringify(result.errors)}`,
+    );
+  }
+});
+
+// --- hackathon team in manage ---
+
+// Creates one team-linked registration (leader or member) with Day 4.
+async function seedTeamMember(db, teamId, { first, last, email, reference, leader = false, status = 'active', days = ['2027-04-14', '2027-04-16'] }) {
+  const attendee = await db.createAttendee({
+    first_name: first,
+    last_name: last,
+    email,
+    phone: '+212 613 623 407',
+    city: 'Tangier',
+    profile: 'developer',
+    organization: null,
+    locale: 'fr',
+    consent_version: 'v1-2026-12',
+  });
+  const manage = issueManageToken();
+  const registration = await db.createRegistration({
+    attendee_id: attendee.id,
+    reference,
+    status,
+    qr_token_hash: 'qr-hash',
+    manage_token_hash: manage.hash,
+    manage_token_expires_at: EXPIRES_AT,
+    is_test: false,
+    team_id: teamId,
+    is_team_leader: leader,
+  });
+  await db.setRegistrationDays(registration.id, days);
+  return { attendee, registration, token: manage.token };
+}
+
+// A 3-person team: leader + two members, all on Days 2 and 4.
+async function seedTeam(db) {
+  const team = await db.createTeam({ name: 'Code Warriors', leader_registration_id: null });
+  const leader = await seedTeamMember(db, team.id, {
+    first: 'Lina', last: 'Leader', email: 'lina@example.ma', reference: 'SLW-2027-LEAD01', leader: true,
+  });
+  await db.updateTeam(team.id, { leader_registration_id: leader.registration.id });
+  const member = await seedTeamMember(db, team.id, {
+    first: 'Omar', last: 'Member', email: 'omar@example.ma', reference: 'SLW-2027-MEMB01',
+  });
+  const member2 = await seedTeamMember(db, team.id, {
+    first: 'Sara', last: 'Third', email: 'sara@example.ma', reference: 'SLW-2027-MEMB02',
+  });
+  return { team, leader, member, member2 };
+}
+
+test('GET summary includes the team with names and statuses, never emails', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { leader } = await seedTeam(db);
+  const res = await handleRequest(getReq(leader.token), makeDeps(db));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.team.name, 'Code Warriors');
+  assert.equal(body.team.is_leader, true);
+  assert.deepEqual(body.team.members, [
+    { name: 'Lina Leader', is_leader: true, status: 'active' },
+    { name: 'Omar Member', is_leader: false, status: 'active' },
+    { name: 'Sara Third', is_leader: false, status: 'active' },
+  ]);
+  assert.ok(!JSON.stringify(body.team).includes('@'), 'team summary must not leak emails');
+});
+
+test('GET summary team is null for a registration without a team', async () => {
+  const db = createFakeDb();
+  const { token } = await seedRegistration(db);
+  const res = await handleRequest(getReq(token), makeDeps(db));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).team, null);
+});
+
+test('leader rename persists and members see the new name', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { team, leader, member } = await seedTeam(db);
+  const res = await handleRequest(postReq(leader.token, { team_name: '  Desert Hackers  ' }), makeDeps(db));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).team.name, 'Desert Hackers');
+  assert.equal((await db.findTeamById(team.id)).name, 'Desert Hackers');
+
+  const memberGet = await handleRequest(getReq(member.token), makeDeps(db));
+  const memberBody = await memberGet.json();
+  assert.equal(memberBody.team.name, 'Desert Hackers');
+  assert.equal(memberBody.team.is_leader, false);
+});
+
+test('member rename attempt -> 422 team_name_leader_only, name unchanged', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { team, member } = await seedTeam(db);
+  const res = await handleRequest(postReq(member.token, { team_name: 'Hijacked' }), makeDeps(db));
+  assert.equal(res.status, 422);
+  assert.ok(codes(await res.json()).includes('team_name:team_name_leader_only'));
+  assert.equal((await db.findTeamById(team.id)).name, 'Code Warriors');
+});
+
+test('team_name from a registration without a team -> 422 team_name_leader_only', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { token } = await seedRegistration(db);
+  const res = await handleRequest(postReq(token, { team_name: 'Solo Team' }), makeDeps(db));
+  assert.equal(res.status, 422);
+  assert.ok(codes(await res.json()).includes('team_name:team_name_leader_only'));
+});
+
+test('member removing Day 4 leaves the team; leader list no longer shows them', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { leader, member } = await seedTeam(db);
+  const res = await handleRequest(postReq(member.token, { days: ['2027-04-14'] }), makeDeps(db));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).team, null);
+  const stored = await db.findRegistrationById(member.registration.id);
+  assert.equal(stored.team_id, null);
+  assert.equal(stored.is_team_leader, false);
+
+  const leaderGet = await handleRequest(getReq(leader.token), makeDeps(db));
+  assert.deepEqual((await leaderGet.json()).team.members, [
+    { name: 'Lina Leader', is_leader: true, status: 'active' },
+    { name: 'Sara Third', is_leader: false, status: 'active' },
+  ]);
+});
+
+test('leader removing Day 4 leaves the team; the team persists for members', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { team, leader, member } = await seedTeam(db);
+  const res = await handleRequest(postReq(leader.token, { days: ['2027-04-14'] }), makeDeps(db));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).team, null);
+  const stored = await db.findRegistrationById(leader.registration.id);
+  assert.equal(stored.team_id, null);
+  assert.equal(stored.is_team_leader, false);
+  assert.ok(await db.findTeamById(team.id), 'team row persists');
+
+  const memberGet = await handleRequest(getReq(member.token), makeDeps(db));
+  const memberBody = await memberGet.json();
+  assert.equal(memberBody.team.name, 'Code Warriors');
+  assert.deepEqual(memberBody.team.members, [
+    { name: 'Omar Member', is_leader: false, status: 'active' },
+    { name: 'Sara Third', is_leader: false, status: 'active' },
+  ]);
+});
+
+test('team-linked registration whose days lack Day 4 leaves the team on save', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const team = await db.createTeam({ name: 'Code Warriors', leader_registration_id: null });
+  // Team link without Day 4 in the stored days (invariant broken by a
+  // manual edit or a future path): a save that keeps Day 4 out must
+  // still clear the link instead of leaving a phantom member.
+  const member = await seedTeamMember(db, team.id, {
+    first: 'Omar', last: 'Member', email: 'omar@example.ma', reference: 'SLW-2027-MEMB01',
+    days: ['2027-04-14'],
+  });
+  const res = await handleRequest(postReq(member.token, { days: ['2027-04-14'] }), makeDeps(db));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).team, null);
+  const stored = await db.findRegistrationById(member.registration.id);
+  assert.equal(stored.team_id, null);
+  assert.equal(stored.is_team_leader, false);
+});
+
+test('member with a Day-4 check-in removing Day 4 -> 422 day_checked_in, still in team', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { member } = await seedTeam(db);
+  await db.insertCheckin({ registration_id: member.registration.id, day: '2027-04-16', staff_id: 'staff-1' });
+  const res = await handleRequest(postReq(member.token, { days: ['2027-04-14'] }), makeDeps(db));
+  assert.equal(res.status, 422);
+  assert.equal((await res.json()).error, 'day_checked_in');
+  const stored = await db.findRegistrationById(member.registration.id);
+  assert.notEqual(stored.team_id, null);
+  assert.deepEqual(await db.listRegistrationDays(member.registration.id), ['2027-04-14', '2027-04-16']);
+});
+
+// Day 4 cannot be registered without a team (spec rule) — the manage
+// path must enforce it too, not just registration.
+test('adding Day 4 via manage without a team -> 422 team:team_required, days unchanged', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { registration, token } = await seedRegistration(db);
+  const res = await handleRequest(
+    postReq(token, { days: ['2027-04-13', '2027-04-14', '2027-04-16'] }),
+    makeDeps(db),
+  );
+  assert.equal(res.status, 422);
+  assert.ok(codes(await res.json()).includes('team:team_required'));
+  assert.deepEqual(await db.listRegistrationDays(registration.id), ['2027-04-13', '2027-04-14']);
+  assert.equal([...db.tables.email_outbox.values()].length, 0);
+});
+
+// Rename and leave in one POST: the rename applies while the leader
+// still leads, then the leader leaves; the team keeps the new name.
+test('leader rename + removing Day 4 in one POST: rename applies, leader leaves', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { team, leader, member } = await seedTeam(db);
+  const res = await handleRequest(
+    postReq(leader.token, { days: ['2027-04-14'], team_name: 'Renamed Crew' }),
+    makeDeps(db),
+  );
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).team, null);
+  assert.equal((await db.findTeamById(team.id)).name, 'Renamed Crew');
+  const stored = await db.findRegistrationById(leader.registration.id);
+  assert.equal(stored.team_id, null);
+  assert.equal(stored.is_team_leader, false);
+
+  const memberGet = await handleRequest(getReq(member.token), makeDeps(db));
+  const memberBody = await memberGet.json();
+  assert.equal(memberBody.team.name, 'Renamed Crew');
+  assert.deepEqual(memberBody.team.members, [
+    { name: 'Omar Member', is_leader: false, status: 'active' },
+    { name: 'Sara Third', is_leader: false, status: 'active' },
+  ]);
+});
+
+test('leader cancels: team persists, members keep their team and can still edit', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { team, leader, member } = await seedTeam(db);
+  const cancel = await handleRequest(cancelReq(leader.token), makeDeps(db));
+  assert.equal(cancel.status, 200);
+  assert.ok(await db.findTeamById(team.id), 'team row persists after leader cancel');
+
+  const memberGet = await handleRequest(getReq(member.token), makeDeps(db));
+  const memberBody = await memberGet.json();
+  assert.equal(memberBody.team.name, 'Code Warriors');
+  assert.deepEqual(memberBody.team.members, [
+    { name: 'Lina Leader', is_leader: true, status: 'cancelled' },
+    { name: 'Omar Member', is_leader: false, status: 'active' },
+    { name: 'Sara Third', is_leader: false, status: 'active' },
+  ]);
+
+  const edit = await handleRequest(postReq(member.token, { city: 'Rabat' }), makeDeps(db));
+  assert.equal(edit.status, 200);
+});
+
+// Rollback covers the team writes too: a failing rename must restore
+// the days written earlier in the same update.
+test('failed rename write rolls back days and team name; no email enqueued', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { team, leader } = await seedTeam(db);
+  const realUpdateTeam = db.updateTeam.bind(db);
+  let updateTeamCalls = 0;
+  db.updateTeam = async (id, patch) => {
+    updateTeamCalls += 1;
+    if (updateTeamCalls === 1) throw new Error('simulated write failure');
+    return realUpdateTeam(id, patch);
+  };
+
+  const originalError = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await handleRequest(
+      postReq(leader.token, { days: ['2027-04-13', '2027-04-16'], team_name: 'New Name' }),
+      makeDeps(db),
+    );
+  } finally {
+    console.error = originalError;
+  }
+
+  assert.equal(res.status, 500);
+  assert.deepEqual(await db.listRegistrationDays(leader.registration.id), ['2027-04-14', '2027-04-16']);
+  assert.equal((await db.findTeamById(team.id)).name, 'Code Warriors');
+  assert.equal([...db.tables.email_outbox.values()].length, 0);
 });
 
 // Token resolution must go through the hash, never a raw-token compare:

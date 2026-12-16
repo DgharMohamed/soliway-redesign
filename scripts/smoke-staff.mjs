@@ -282,6 +282,43 @@ try {
   check('walk-in duplicate: already_in outcome', doc.getElementById('result-title').textContent === 'Déjà entré');
   check('walk-in duplicate: already-registered note', doc.getElementById('result-lines').textContent.includes('Déjà inscrit'));
 
+  // walk-in: hackathon team (Day 4 reveals the team section)
+  doc.getElementById('walkin-toggle').click();
+  await sleep(300);
+  check('walk-in team: section hidden before Day 4', doc.getElementById('wi-team-section').hidden === true);
+  const day4 = doc.getElementById('wi-day-2027-04-16');
+  day4.checked = true;
+  day4.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  check('walk-in team: section shown with Day 4', doc.getElementById('wi-team-section').hidden === false);
+  check('walk-in team: third member hidden at size 2', doc.getElementById('wi-member-1').hidden === true);
+  const size3 = doc.getElementById('wi-team-size-3');
+  size3.checked = true;
+  size3.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  check('walk-in team: third member shown at size 3', doc.getElementById('wi-member-1').hidden === false);
+  const size2 = doc.getElementById('wi-team-size-2');
+  size2.checked = true;
+  size2.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  doc.getElementById('wi-first_name').value = 'Sara';
+  doc.getElementById('wi-last_name').value = 'Leader';
+  doc.getElementById('wi-email').value = 'sara.leader@example.ma';
+  doc.getElementById('wi-phone').value = '+212622222222';
+  doc.getElementById('wi-city').value = 'Tanger';
+  doc.getElementById('wi-profile').value = 'developer';
+  doc.getElementById('wi-day-2027-04-13').checked = true;
+  doc.getElementById('wi-team-name').value = 'Smoke Team';
+  doc.getElementById('wi-m0-first_name').value = 'Karim';
+  doc.getElementById('wi-m0-last_name').value = 'Mate';
+  doc.getElementById('wi-m0-email').value = 'karim.mate@example.ma';
+  doc.getElementById('wi-m0-phone').value = '+212633333333';
+  doc.getElementById('wi-m0-city').value = 'Tanger';
+  doc.getElementById('wi-m0-profile').value = 'student';
+  doc.getElementById('wi-consent').checked = true;
+  doc.getElementById('walkin-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  await sleep(1500);
+  check('walk-in team: leader welcome', doc.getElementById('result-title').textContent === 'Bienvenue !');
+  check('walk-in team: team line shown', doc.getElementById('result-lines').textContent.includes('Smoke Team'));
+  check('walk-in team: member line shown', doc.getElementById('result-lines').textContent.includes('Karim Mate'));
+
   doc.getElementById('logout-btn').click();
   await sleep(600);
   check('checkin: logout returns to login', doc.getElementById('login-view').hidden === false);
@@ -317,7 +354,7 @@ try {
   await login(adom, 'staff-admin', '1234');
   await sleep(800);
   check('admin: main view after login', adoc.getElementById('main-view').hidden === false);
-  check('admin: active count excludes test', adoc.getElementById('stat-active').textContent === '4');
+  check('admin: active count excludes test', adoc.getElementById('stat-active').textContent === '6');
   check('admin: cancelled count', adoc.getElementById('stat-cancelled').textContent === '1');
   check('admin: by-day lists Jour 1', adoc.getElementById('stats-by-day').textContent.includes('Jour 1'));
   check('admin: workshops list Développement Web', adoc.getElementById('stats-workshops').textContent.includes('Développement Web'));
@@ -340,7 +377,7 @@ try {
   toggle.dispatchEvent(new adom.window.Event('change', { bubbles: true }));
   await sleep(700);
   check('admin: test rows shown with toggle + TEST badge', adoc.getElementById('attendees-body').textContent.includes('Test Participant') && adoc.getElementById('attendees-body').textContent.includes('TEST'));
-  check('admin: active count includes test with toggle', adoc.getElementById('stat-active').textContent === '5');
+  check('admin: active count includes test with toggle', adoc.getElementById('stat-active').textContent === '7');
   toggle.checked = false;
   toggle.dispatchEvent(new adom.window.Event('change', { bubbles: true }));
   await sleep(700);

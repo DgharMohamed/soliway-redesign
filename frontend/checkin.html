@@ -205,6 +205,111 @@
               <label class="choice"><input id="wi-day-2027-04-16" type="checkbox" name="wi-days[]" value="2027-04-16"> Jour 4 — vendredi 16 avril : hackathon web</label>
               <p class="field-error" id="wi-err-days" hidden></p>
             </fieldset>
+            <fieldset id="wi-team-section" hidden>
+              <legend>Équipe du hackathon — Jour 4</legend>
+              <p class="hint">La participation au hackathon se fait en équipe de 2 à 3 personnes : le chef d’équipe (la personne ci-dessus) inscrit toute l’équipe. Chaque membre recevra sa confirmation et son QR code par e-mail, et son entrée du jour est enregistrée immédiatement.</p>
+              <div class="field">
+                <label for="wi-team-name">Nom de l’équipe</label>
+                <input id="wi-team-name" type="text" autocomplete="off" maxlength="60">
+                <p class="field-error" id="wi-err-team-name" hidden></p>
+              </div>
+              <div class="field">
+                <span>Nombre de membres (chef d’équipe inclus)</span>
+                <label class="choice"><input id="wi-team-size-2" type="radio" name="wi-team-size" value="2" checked> 2 membres</label>
+                <label class="choice"><input id="wi-team-size-3" type="radio" name="wi-team-size" value="3"> 3 membres</label>
+                <p class="field-error" id="wi-err-team" hidden></p>
+              </div>
+              <div id="wi-member-0">
+                <h3>Membre 2</h3>
+                <div class="field">
+                  <label for="wi-m0-first_name">Prénom</label>
+                  <input id="wi-m0-first_name" type="text" autocomplete="off" maxlength="100">
+                  <p class="field-error" id="wi-err-m0-first_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m0-last_name">Nom</label>
+                  <input id="wi-m0-last_name" type="text" autocomplete="off" maxlength="100">
+                  <p class="field-error" id="wi-err-m0-last_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m0-email">Adresse e-mail</label>
+                  <input id="wi-m0-email" type="email" autocomplete="off" maxlength="254">
+                  <p class="field-error" id="wi-err-m0-email" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m0-phone">Téléphone / WhatsApp</label>
+                  <input id="wi-m0-phone" type="tel" autocomplete="off">
+                  <p class="field-error" id="wi-err-m0-phone" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m0-city">Ville</label>
+                  <input id="wi-m0-city" type="text" autocomplete="off" maxlength="100">
+                  <p class="field-error" id="wi-err-m0-city" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m0-profile">Profil</label>
+                  <select id="wi-m0-profile">
+                    <option value="">Choisissez le profil</option>
+                    <option value="student">Étudiant·e</option>
+                    <option value="developer">Développeur·se</option>
+                    <option value="designer">Designer</option>
+                    <option value="startup">Startup / entrepreneur·e</option>
+                    <option value="other">Autre</option>
+                  </select>
+                  <p class="field-error" id="wi-err-m0-profile" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m0-organization">Organisation (facultatif)</label>
+                  <input id="wi-m0-organization" type="text" autocomplete="off" maxlength="200">
+                  <p class="field-error" id="wi-err-m0-organization" hidden></p>
+                </div>
+              </div>
+              <div id="wi-member-1" hidden>
+                <h3>Membre 3</h3>
+                <div class="field">
+                  <label for="wi-m1-first_name">Prénom</label>
+                  <input id="wi-m1-first_name" type="text" autocomplete="off" maxlength="100">
+                  <p class="field-error" id="wi-err-m1-first_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m1-last_name">Nom</label>
+                  <input id="wi-m1-last_name" type="text" autocomplete="off" maxlength="100">
+                  <p class="field-error" id="wi-err-m1-last_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m1-email">Adresse e-mail</label>
+                  <input id="wi-m1-email" type="email" autocomplete="off" maxlength="254">
+                  <p class="field-error" id="wi-err-m1-email" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m1-phone">Téléphone / WhatsApp</label>
+                  <input id="wi-m1-phone" type="tel" autocomplete="off">
+                  <p class="field-error" id="wi-err-m1-phone" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m1-city">Ville</label>
+                  <input id="wi-m1-city" type="text" autocomplete="off" maxlength="100">
+                  <p class="field-error" id="wi-err-m1-city" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m1-profile">Profil</label>
+                  <select id="wi-m1-profile">
+                    <option value="">Choisissez le profil</option>
+                    <option value="student">Étudiant·e</option>
+                    <option value="developer">Développeur·se</option>
+                    <option value="designer">Designer</option>
+                    <option value="startup">Startup / entrepreneur·e</option>
+                    <option value="other">Autre</option>
+                  </select>
+                  <p class="field-error" id="wi-err-m1-profile" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="wi-m1-organization">Organisation (facultatif)</label>
+                  <input id="wi-m1-organization" type="text" autocomplete="off" maxlength="200">
+                  <p class="field-error" id="wi-err-m1-organization" hidden></p>
+                </div>
+              </div>
+            </fieldset>
             <fieldset id="wi-workshops-fieldset" disabled>
               <legend>Ateliers du Jour 2 — mercredi 14 avril</legend>
               <p class="hint">Préférences uniquement (au plus un atelier par demi-journée) : elles aident à dimensionner les salles et ne bloquent jamais l’inscription.</p>
@@ -215,7 +320,7 @@
               <p class="field-error" id="wi-err-workshops" hidden></p>
             </fieldset>
             <div class="field">
-              <label class="choice"><input id="wi-consent" type="checkbox" name="consent" required> Le participant accepte oralement que ses données soient utilisées pour l’organisation de SOLIWAYS 2027 (inscription, confirmation par e-mail, contrôle d’entrée).</label>
+              <label class="choice"><input id="wi-consent" type="checkbox" name="consent" required> Le participant — et, pour une équipe, chaque membre inscrit par le chef d’équipe — accepte oralement que ses données soient utilisées pour l’organisation de SOLIWAYS 2027 (inscription, confirmation par e-mail, contrôle d’entrée).</label>
               <p class="field-error" id="wi-err-consent" hidden></p>
             </div>
             <div class="actions">

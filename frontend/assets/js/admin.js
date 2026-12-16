@@ -6,8 +6,10 @@
 //   POST /api/staff/login           -> 200 {staff} + cookie | 401 | 423 | 429
 //   GET  /api/staff/me              -> {staff} | 401
 //   POST /api/staff/logout          -> 200
-//   GET  /api/admin/stats           -> {total_active,total_cancelled,by_day,
-//                                       workshops,checkins_by_day,emails,include_test}
+//   GET  /api/admin/stats           -> {total_active,total_cancelled,hackathon_teams,
+//                                       by_day,workshops,checkins_by_day,emails,include_test}
+//   GET  /api/admin/teams           -> {teams:[{id,name,leader,members,
+//                                       active_count,below_minimum}]}
 //   GET  /api/admin/attendees       -> {attendees:[...], total} (test rows
 //                                       always included, flagged is_test)
 //   GET  /api/admin/export.csv      -> CSV download
@@ -67,7 +69,31 @@
     return [
       { label: 'Inscrits actifs', value: (stats && stats.total_active) || 0 },
       { label: 'Inscrits annulés', value: (stats && stats.total_cancelled) || 0 },
+      { label: 'Équipes hackathon', value: (stats && stats.hackathon_teams) || 0 },
     ];
+  }
+
+  // One row of the teams table, pre-rendered as text so the DOM code
+  // stays a dumb painter. Cancelled members stay visible (organizers
+  // follow up on shrinking teams); below_minimum drives the warning.
+  function teamRowModel(team) {
+    var t = team || {};
+    var members = t.members || [];
+    var memberText = members
+      .map(function (m) {
+        var label = m.name + ' (' + m.reference + ')';
+        if (m.is_leader) label += ' — chef';
+        if (m.status === 'cancelled') label += ' — annulé';
+        return label;
+      })
+      .join(' · ');
+    return {
+      name: t.name || '—',
+      leaderText: t.leader ? t.leader.name + ' (' + t.leader.reference + ')' : '—',
+      membersText: memberText || '—',
+      activeText: (t.active_count || 0) + ' actif(s)',
+      warning: t.below_minimum === true,
+    };
   }
 
   function outboxSummaryText(summary) {
@@ -174,6 +200,7 @@
     visibleCheckins: visibleCheckins,
     formatTime: formatTime,
     statsCards: statsCards,
+    teamRowModel: teamRowModel,
     outboxSummaryText: outboxSummaryText,
     remindersSummaryText: remindersSummaryText,
     announcementSummaryText: announcementSummaryText,
@@ -216,6 +243,7 @@
     attendees: [],
     attendeesTotal: 0,
     checkinEntries: [],
+    teams: [],
     offset: 0,
     q: '',
     day: '',
@@ -312,6 +340,7 @@
     loadStats();
     loadAttendees(true);
     loadCheckins();
+    loadTeams();
   }
 
   function enterWithStaff(staff) {
@@ -416,6 +445,7 @@
     var cards = statsCards(stats);
     $('stat-active').textContent = String(cards[0].value);
     $('stat-cancelled').textContent = String(cards[1].value);
+    $('stat-teams').textContent = String(cards[2].value);
     state.workshopsById = {};
     (stats.workshops || []).forEach(function (w) {
       state.workshopsById[String(w.id)] = w;
@@ -598,6 +628,49 @@
       visible.length +
       ' entrée(s) le ' +
       dayLabel($('checkins-day').value) +
+      (state.includeTest ? ' (tests inclus).' : ' (tests masqués).');
+  }
+
+  // --- hackathon teams ---
+
+  function loadTeams() {
+    return api('/api/admin/teams' + (state.includeTest ? '?include_test=1' : ''))
+      .then(function (body) {
+        state.teams = body.teams || [];
+        renderTeams();
+      })
+      .catch(function (err) {
+        if (err.status !== 401 && err.status !== 403) {
+          showAdminError('Liste des équipes indisponible (réseau). Réessayez.');
+        }
+      });
+  }
+
+  function renderTeams() {
+    var tbody = $('teams-body');
+    tbody.innerHTML = '';
+    state.teams.forEach(function (team) {
+      var model = teamRowModel(team);
+      var tr = document.createElement('tr');
+      function cell(text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+        return td;
+      }
+      cell(model.name);
+      cell(model.leaderText);
+      cell(model.membersText);
+      cell(model.activeText);
+      var stateCell = cell('');
+      stateCell.appendChild(
+        model.warning ? chip('Incomplète', 'chip-cancelled') : chip('Complète', 'chip-active'),
+      );
+      tbody.appendChild(tr);
+    });
+    $('teams-count').textContent =
+      state.teams.length +
+      ' équipe(s)' +
       (state.includeTest ? ' (tests inclus).' : ' (tests masqués).');
   }
 
@@ -790,12 +863,15 @@
     loadStats();
     renderAttendees();
     renderCheckins();
+    loadTeams();
   });
   $('stats-refresh').addEventListener('click', function () {
     loadStats();
     loadAttendees(true);
     loadCheckins();
+    loadTeams();
   });
+  $('teams-refresh').addEventListener('click', loadTeams);
   $('checkins-day').value = defaultCheckinsDay();
   $('checkins-day').addEventListener('change', loadCheckins);
   $('checkins-refresh').addEventListener('click', loadCheckins);

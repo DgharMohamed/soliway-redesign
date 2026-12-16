@@ -531,3 +531,98 @@ test('anonymizeAttendee deletes announcement rows for the attendee email (any ca
   const rows = await db.listEmailsByKind('announcement');
   assert.deepEqual(rows.map((r) => r.to_email), ['other@x.ma']);
 });
+
+// --- hackathon teams (migration 007) ---
+
+test('createTeam/findTeamById round-trip; updateTeam renames; listTeams orders by created_at', async () => {
+  const db = createFakeDb();
+  const leader = await db.createAttendee({ email: 'leader@x.ma' });
+  const leaderReg = await db.createRegistration({ attendee_id: leader.id, reference: 'SLW-2027-AAAAAA' });
+  const team = await db.createTeam({ name: 'Byte Force', leader_registration_id: leaderReg.id });
+  assert.equal(team.name, 'Byte Force');
+  assert.equal(team.leader_registration_id, leaderReg.id);
+  assert.ok(team.id);
+  assert.ok(team.created_at);
+  assert.equal((await db.findTeamById(team.id)).name, 'Byte Force');
+  assert.equal(await db.findTeamById('no-such-team'), null);
+
+  const renamed = await db.updateTeam(team.id, { name: 'Byte Force 2' });
+  assert.equal(renamed.name, 'Byte Force 2');
+  assert.equal((await db.findTeamById(team.id)).name, 'Byte Force 2');
+  await assert.rejects(db.updateTeam('no-such-team', { name: 'X' }), isNotFound);
+
+  const second = await db.createTeam({ name: 'Second', leader_registration_id: null });
+  assert.equal(second.leader_registration_id, null);
+  assert.deepEqual(
+    (await db.listTeams()).map((t) => t.id).sort(),
+    [team.id, second.id].sort(),
+  );
+});
+
+test('registrations carry team_id/is_team_leader; listRegistrationsByTeamId is scoped', async () => {
+  const db = createFakeDb();
+  const team = await db.createTeam({ name: 'Byte Force', leader_registration_id: null });
+  const other = await db.createTeam({ name: 'Other', leader_registration_id: null });
+  const a = await db.createAttendee({ email: 'a@x.ma' });
+  const leaderReg = await db.createRegistration({
+    attendee_id: a.id, reference: 'SLW-2027-AAAAAA', team_id: team.id, is_team_leader: true,
+  });
+  assert.equal(leaderReg.team_id, team.id);
+  assert.equal(leaderReg.is_team_leader, true);
+  const b = await db.createAttendee({ email: 'b@x.ma' });
+  const memberReg = await db.createRegistration({
+    attendee_id: b.id, reference: 'SLW-2027-BBBBBB', team_id: team.id,
+  });
+  assert.equal(memberReg.is_team_leader, false);
+  const c = await db.createAttendee({ email: 'c@x.ma' });
+  await db.createRegistration({ attendee_id: c.id, reference: 'SLW-2027-CCCCCC', team_id: other.id });
+  const d = await db.createAttendee({ email: 'd@x.ma' });
+  const solo = await db.createRegistration({ attendee_id: d.id, reference: 'SLW-2027-DDDDDD' });
+  assert.equal(solo.team_id, null);
+  assert.equal(solo.is_team_leader, false);
+
+  assert.deepEqual(
+    (await db.listRegistrationsByTeamId(team.id)).map((r) => r.id).sort(),
+    [leaderReg.id, memberReg.id].sort(),
+  );
+  assert.deepEqual(await db.listRegistrationsByTeamId('no-such-team'), []);
+
+  // Leaving a team via update clears the link.
+  const left = await db.updateRegistration(memberReg.id, { team_id: null, is_team_leader: false });
+  assert.equal(left.team_id, null);
+  assert.deepEqual(
+    (await db.listRegistrationsByTeamId(team.id)).map((r) => r.id),
+    [leaderReg.id],
+  );
+});
+
+test('deleteOrphanTeams removes only teams with no registrations', async () => {
+  const db = createFakeDb();
+  const withMembers = await db.createTeam({ name: 'Kept', leader_registration_id: null });
+  const orphan = await db.createTeam({ name: 'Orphan', leader_registration_id: null });
+  const a = await db.createAttendee({ email: 'a@x.ma' });
+  await db.createRegistration({ attendee_id: a.id, reference: 'SLW-2027-AAAAAA', team_id: withMembers.id });
+  assert.equal(await db.deleteOrphanTeams(), 1);
+  assert.equal(await db.findTeamById(orphan.id), null);
+  assert.equal((await db.findTeamById(withMembers.id)).name, 'Kept');
+  assert.equal(await db.deleteOrphanTeams(), 0);
+});
+
+test('purgeTestData removes a test team whose registrations were purged, keeps real teams', async () => {
+  const db = createFakeDb();
+  const realTeam = await db.createTeam({ name: 'Real', leader_registration_id: null });
+  const a = await db.createAttendee({ email: 'a@x.ma' });
+  await db.createRegistration({ attendee_id: a.id, reference: 'SLW-2027-AAAAAA', team_id: realTeam.id });
+  const testTeam = await db.createTeam({ name: 'Testy', leader_registration_id: null });
+  const t1 = await db.createAttendee({ email: 't1@x.ma' });
+  await db.createRegistration({
+    attendee_id: t1.id, reference: 'SLW-2027-TTTTTT', is_test: true, team_id: testTeam.id, is_team_leader: true,
+  });
+  const t2 = await db.createAttendee({ email: 't2@x.ma' });
+  await db.createRegistration({
+    attendee_id: t2.id, reference: 'SLW-2027-TTTTTU', is_test: true, team_id: testTeam.id,
+  });
+  assert.equal(await db.purgeTestData(), 2);
+  assert.equal(await db.findTeamById(testTeam.id), null);
+  assert.equal((await db.findTeamById(realTeam.id)).name, 'Real');
+});

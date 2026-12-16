@@ -62,6 +62,18 @@ test('checkin page: result panel, re-entry, code fallback, walk-in form', () => 
     'wi-city',
     'wi-profile',
     'wi-consent',
+    'wi-team-section',
+    'wi-team-name',
+    'wi-team-size-2',
+    'wi-team-size-3',
+    'wi-member-0',
+    'wi-member-1',
+    'wi-m0-first_name',
+    'wi-m0-email',
+    'wi-m1-first_name',
+    'wi-m1-email',
+    'wi-err-team',
+    'wi-err-team-name',
     'wi-workshop-am-options',
     'wi-workshop-pm-options',
     'day-select',
@@ -110,6 +122,10 @@ test('admin page is noindex with stats, table, and actions', () => {
     'checkins-refresh',
     'checkins-body',
     'checkins-count',
+    'stat-teams',
+    'teams-refresh',
+    'teams-body',
+    'teams-count',
     'logout-btn',
   ]) {
     assert.ok(adminHtml.includes(`id="${id}"`), `admin missing #${id}`);
@@ -301,6 +317,52 @@ test('buildWalkinPayload mirrors the register payload contract', () => {
   assert.ok(!('website' in payload), 'walk-in must not send the honeypot');
 });
 
+test('buildWalkinPayload includes the team only with Day 4', () => {
+  const { buildWalkinPayload } = checkinHelpers();
+  const base = {
+    first_name: 'Lead', last_name: 'Er', email: 'lead@example.ma',
+    phone: '+212600000000', city: 'Tanger', profile: 'developer',
+    organization: '', workshop_am: '', workshop_pm: '', consent: true,
+    team: {
+      name: ' Door Team ', size: 3,
+      members: [
+        { first_name: 'Mina', last_name: 'Member', email: 'MINA@example.ma', phone: '+212600000001', city: 'Tanger', profile: 'student', organization: '' },
+        { first_name: 'Omar', last_name: 'Third', email: 'omar@example.ma', phone: '+212600000002', city: 'Tanger', profile: 'designer', organization: 'SOLICODE' },
+      ],
+    },
+  };
+  const withDay4 = buildWalkinPayload({ ...base, days: ['2027-04-16'] });
+  assert.equal(withDay4.team.name, 'Door Team');
+  assert.equal(withDay4.team.members.length, 2);
+  assert.equal(withDay4.team.members[0].email, 'mina@example.ma');
+  assert.equal(withDay4.team.members[1].organization, 'SOLICODE');
+  const size2 = buildWalkinPayload({ ...base, days: ['2027-04-16'], team: { ...base.team, size: 2 } });
+  assert.equal(size2.team.members.length, 1);
+  const noDay4 = buildWalkinPayload({ ...base, days: ['2027-04-13'] });
+  assert.ok(!('team' in noDay4), 'no team without Day 4');
+});
+
+test('validateWalkin mirrors team codes for Day 4', () => {
+  const { validateWalkin } = checkinHelpers();
+  const base = {
+    first_name: 'Lead', last_name: 'Er', email: 'lead@example.ma',
+    phone: '+212600000000', city: 'Tanger', profile: 'developer',
+    organization: '', days: ['2027-04-16'], consent: true,
+  };
+  const noTeam = validateWalkin({ ...base, team: null });
+  assert.ok(noTeam.some((e) => e.field === 'team' && e.code === 'team_required'));
+  const badName = validateWalkin({ ...base, team: { name: ' x ', size: 2, members: [{ first_name: 'Mina', last_name: 'M', email: 'mina@example.ma', phone: '+212600000001', city: 'Tanger', profile: 'student', organization: '' }] } });
+  assert.ok(badName.some((e) => e.field === 'team.name' && e.code === 'team_name_invalid'));
+  const dupEmail = validateWalkin({ ...base, team: { name: 'Door Team', size: 2, members: [{ first_name: 'Mina', last_name: 'M', email: 'lead@example.ma', phone: '+212600000001', city: 'Tanger', profile: 'student', organization: '' }] } });
+  assert.ok(dupEmail.some((e) => e.field === 'team.members[0].email' && e.code === 'member_email_duplicate'));
+  const missingMemberField = validateWalkin({ ...base, team: { name: 'Door Team', size: 2, members: [{ first_name: '', last_name: 'M', email: 'bad', phone: '', city: '', profile: '', organization: '' }] } });
+  const codes = Object.fromEntries(missingMemberField.map((e) => [e.field, e.code]));
+  assert.equal(codes['team.members[0].first_name'], 'first_name_required');
+  assert.equal(codes['team.members[0].email'], 'email_invalid');
+  const ok = validateWalkin({ ...base, team: { name: 'Door Team', size: 2, members: [{ first_name: 'Mina', last_name: 'M', email: 'mina@example.ma', phone: '+212600000001', city: 'Tanger', profile: 'student', organization: '' }] } });
+  assert.deepEqual(ok, []);
+});
+
 test('validateWalkin flags missing fields with server codes', () => {
   const { validateWalkin } = checkinHelpers();
   const errors = validateWalkin({
@@ -384,10 +446,41 @@ test('formatDayList renders short French day labels', () => {
 
 test('statsCards builds the headline numbers', () => {
   const { statsCards } = adminHelpers();
-  const cards = statsCards({ total_active: 42, total_cancelled: 3 });
+  const cards = statsCards({ total_active: 42, total_cancelled: 3, hackathon_teams: 7 });
   assert.deepEqual(
     cards.map((c) => c.value),
-    [42, 3],
+    [42, 3, 7],
   );
   assert.ok(cards[0].label.includes('actif'));
+  assert.ok(cards[2].label.toLowerCase().includes('équipe'));
+});
+
+test('teamRowModel renders leader, members and the below-minimum warning', () => {
+  const { teamRowModel } = adminHelpers();
+  const full = teamRowModel({
+    name: 'Team Alpha',
+    leader: { name: 'Leader Test', reference: 'SLW-2027-A00001', status: 'active' },
+    members: [
+      { name: 'Leader Test', reference: 'SLW-2027-A00001', status: 'active', is_leader: true },
+      { name: 'Member1 Test', reference: 'SLW-2027-A00002', status: 'cancelled', is_leader: false },
+    ],
+    active_count: 1,
+    below_minimum: true,
+  });
+  assert.equal(full.name, 'Team Alpha');
+  assert.ok(full.leaderText.includes('Leader Test'));
+  assert.ok(full.membersText.includes('Member1 Test'));
+  assert.ok(full.membersText.includes('annulé'));
+  assert.ok(full.activeText.includes('1'));
+  assert.equal(full.warning, true);
+
+  const noLeader = teamRowModel({
+    name: 'Team Orphan',
+    leader: null,
+    members: [{ name: 'Member1 Test', reference: 'SLW-2027-A00003', status: 'active', is_leader: false }],
+    active_count: 1,
+    below_minimum: true,
+  });
+  assert.equal(noLeader.leaderText, '—');
+  assert.equal(noLeader.warning, true);
 });

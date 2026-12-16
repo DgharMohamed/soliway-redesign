@@ -12,7 +12,7 @@
 // neutral panel, client validation, manage prefill/save/401, the
 // frozen read-only state when availability resolves AFTER the manage
 // prefill, manage save omitting workshop keys when availability
-// failed, and test-PIN re-prompt after a 403.
+// failed, and test-PIN field clearing after a 403.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -56,7 +56,6 @@ async function loadPage(url, beforeParseExtra) {
     virtualConsole: vc,
     pretendToBeVisual: true,
     beforeParse(window) {
-      window.prompt = () => '1234';
       window.confirm = () => true;
       window.fetch = (u, opts) => fetch(new URL(u, url), opts);
       if (beforeParseExtra) beforeParseExtra(window);
@@ -64,6 +63,20 @@ async function loadPage(url, beforeParseExtra) {
   });
   await sleep(2500);
   return dom;
+}
+
+function fillMember(doc, n, first, last, email) {
+  doc.getElementById(`m${n}-first_name`).value = first;
+  doc.getElementById(`m${n}-last_name`).value = last;
+  doc.getElementById(`m${n}-email`).value = email;
+  doc.getElementById(`m${n}-phone`).value = '+212611111111';
+  doc.getElementById(`m${n}-city`).value = 'Tanger';
+  doc.getElementById(`m${n}-profile`).value = 'student';
+}
+
+function fillTeam(doc, name, memberEmail) {
+  doc.getElementById('f-team-name').value = name;
+  fillMember(doc, 1, 'Yassine', 'Bennani', memberEmail);
 }
 
 function fillForm(doc, email) {
@@ -134,7 +147,7 @@ try {
   check('confirmation panel shown', doc.getElementById('confirmation-panel').hidden === false);
   const ref = doc.getElementById('conf-reference').textContent;
   check('reference shown', /^SLW-2027-/.test(ref));
-  check('QR svg rendered', doc.querySelector('#qr-box svg') !== null);
+  check('no QR rendered on page (email-only)', doc.querySelector('#qr-box svg') === null && doc.getElementById('conf-qr-note').hidden === false);
   check('summary lists Day 1 + workshop', doc.getElementById('conf-summary').textContent.includes('Jour 1') && doc.getElementById('conf-summary').textContent.includes('Développement Web'));
   dom.window.close();
 
@@ -147,6 +160,48 @@ try {
   await sleep(1500);
   check('duplicate shows neutral panel', doc2.getElementById('neutral-panel').hidden === false);
   dom2.window.close();
+
+  // hackathon team mode: Day 4 reveals the team section; a team of 3
+  // registers with per-member outcomes on the confirmation panel.
+  const domTeam = await loadPage('http://127.0.0.1:4174/inscription');
+  const docTeam = domTeam.window.document;
+  check('team section hidden before Day 4', docTeam.getElementById('team-section').hidden === true);
+  const day4 = docTeam.getElementById('day-2027-04-16');
+  day4.checked = true;
+  day4.dispatchEvent(new domTeam.window.Event('change', { bubbles: true }));
+  check('team section shown after Day 4', docTeam.getElementById('team-section').hidden === false);
+  check('member-2 hidden at size 2', docTeam.getElementById('member-2').hidden === true);
+  const size3 = docTeam.querySelector('input[name="team_size"][value="3"]');
+  size3.checked = true;
+  size3.dispatchEvent(new domTeam.window.Event('change', { bubbles: true }));
+  check('member-2 shown at size 3', docTeam.getElementById('member-2').hidden === false);
+  fillForm(docTeam, 'leader@example.ma');
+  submitForm(domTeam);
+  await sleep(800);
+  check('Day 4 without team name blocked client-side', docTeam.getElementById('form-error-summary').hidden === false && docTeam.getElementById('confirmation-panel').hidden === true);
+  check('team name error slot shown', docTeam.getElementById('err-team_name').hidden === false);
+  fillTeam(docTeam, 'Code Atlas', 'yassine@example.ma');
+  fillMember(docTeam, 2, 'Sara', 'Idrissi', 'sara@example.ma');
+  submitForm(domTeam);
+  await sleep(1500);
+  check('team registration confirmed', docTeam.getElementById('confirmation-panel').hidden === false);
+  check('team outcomes listed', docTeam.getElementById('conf-team').hidden === false && docTeam.querySelectorAll('#conf-team-list li').length === 3);
+  check('team name shown on confirmation', docTeam.getElementById('conf-team-name').textContent === 'Code Atlas');
+  check('team outcomes carry references', (docTeam.getElementById('conf-team-list').textContent.match(/SLW-2027-/g) ?? []).length === 3);
+  domTeam.window.close();
+
+  // duplicate member: already-registered outcome, no duplicate row
+  const domDup = await loadPage('http://127.0.0.1:4174/inscription');
+  const docDup = domDup.window.document;
+  fillForm(docDup, 'leader2@example.ma');
+  const day4Dup = docDup.getElementById('day-2027-04-16');
+  day4Dup.checked = true;
+  day4Dup.dispatchEvent(new domDup.window.Event('change', { bubbles: true }));
+  fillTeam(docDup, 'Second Team', 'amina@example.ma');
+  submitForm(domDup);
+  await sleep(1500);
+  check('duplicate member outcome shown', docDup.getElementById('confirmation-panel').hidden === false && docDup.getElementById('conf-team-list').textContent.includes('déjà inscrit'));
+  domDup.window.close();
 
   // client validation errors
   const dom3 = await loadPage('http://127.0.0.1:4174/en/registration');
@@ -180,6 +235,50 @@ try {
   await sleep(1200);
   check('manage save shows confirmation without QR', doc4.getElementById('confirmation-panel').hidden === false && doc4.querySelector('#qr-box svg') === null);
   dom4.window.close();
+
+  // manage team UI: leader sees the team line + rename field; removing
+  // Day 4 reveals the leave-team hint; a rename rides the save payload.
+  const teamSummary = {
+    ...manageSummary(true),
+    days: ['2027-04-16'],
+    workshops: { am: null, pm: null },
+    team: {
+      name: 'Code Atlas',
+      is_leader: true,
+      members: [
+        { name: 'Amina El Amrani', is_leader: true, status: 'active' },
+        { name: 'Yassine Bennani', is_leader: false, status: 'active' },
+      ],
+    },
+  };
+  let teamPostBody = null;
+  const domMT = await loadPage('http://127.0.0.1:4174/inscription?manage=tokteam', (window) => {
+    const realFetch = window.fetch;
+    window.fetch = (u, opts) => {
+      const s = String(u);
+      if (s.includes('/api/manage/')) {
+        const method = opts?.method ?? 'GET';
+        if (method !== 'GET') teamPostBody = JSON.parse(opts.body);
+        return Promise.resolve(jsonResponse(teamSummary));
+      }
+      return realFetch(u, opts);
+    };
+  });
+  const docMT = domMT.window.document;
+  check('manage team block shown', docMT.getElementById('manage-team').hidden === false && docMT.getElementById('manage-team-line').textContent.includes('Code Atlas'));
+  check('manage team members listed', docMT.querySelectorAll('#manage-team-members li').length === 2);
+  check('leader rename field shown + prefilled', docMT.getElementById('team-rename-row').hidden === false && docMT.getElementById('f-team-name-manage').value === 'Code Atlas');
+  const day4MT = docMT.getElementById('day-2027-04-16');
+  day4MT.checked = false;
+  day4MT.dispatchEvent(new domMT.window.Event('change', { bubbles: true }));
+  check('leave-team hint on Day 4 uncheck', docMT.getElementById('leave-team-hint').hidden === false);
+  day4MT.checked = true;
+  day4MT.dispatchEvent(new domMT.window.Event('change', { bubbles: true }));
+  docMT.getElementById('f-team-name-manage').value = 'Atlas Code';
+  submitForm(domMT);
+  await sleep(1200);
+  check('rename rides the manage payload', teamPostBody !== null && teamPostBody.team_name === 'Atlas Code');
+  domMT.window.close();
 
   // frozen manage mode, availability resolves AFTER the manage GET:
   // the late render must not re-enable the workshop radios.
@@ -265,31 +364,30 @@ try {
   const docT = domT.window.document;
   check('test mode: banner + form visible', docT.getElementById('test-mode-banner').hidden === false && docT.getElementById('registration-form-wrap').hidden === false);
   fillForm(docT, 'test@example.ma');
+  docT.getElementById('f-test-pin').value = '1234';
   docT.getElementById('day-2027-04-16').checked = true;
+  fillTeam(docT, 'Test Team', 'testmate@example.ma');
   submitForm(domT);
   await sleep(1500);
   check('test mode: registration succeeds with PIN', docT.getElementById('confirmation-panel').hidden === false);
   domT.window.close();
 
-  // wrong test PIN: 403 clears the stored PIN and re-prompts instead
-  // of looping into the closed panel.
-  let promptCalls = 0;
-  const domP = await loadPage('http://127.0.0.1:4175/inscription?test=1', (window) => {
-    window.prompt = () => {
-      promptCalls += 1;
-      return promptCalls === 1 ? '9999' : '1234';
-    };
-  });
+  // wrong test PIN: 403 clears the PIN field instead of looping
+  // into the closed panel; correcting it lets the submit succeed.
+  const domP = await loadPage('http://127.0.0.1:4175/inscription?test=1');
   const docP = domP.window.document;
   fillForm(docP, 'pin@example.ma');
+  docP.getElementById('f-test-pin').value = '9999';
   docP.getElementById('day-2027-04-16').checked = true;
+  fillTeam(docP, 'Pin Team', 'pinmate@example.ma');
   submitForm(domP);
   await sleep(1200);
   check('test PIN rejected: form stays, error shown', docP.getElementById('registration-form-wrap').hidden === false && docP.getElementById('form-error-summary').hidden === false);
   check('test PIN rejected: closed panel not shown', docP.getElementById('closed-panel').hidden === true);
+  check('test PIN rejected: field cleared', docP.getElementById('f-test-pin').value === '');
+  docP.getElementById('f-test-pin').value = '1234';
   submitForm(domP);
   await sleep(1500);
-  check('test PIN re-prompted on next submit', promptCalls >= 2);
   check('test PIN corrected: registration succeeds', docP.getElementById('confirmation-panel').hidden === false);
   domP.window.close();
 } finally {

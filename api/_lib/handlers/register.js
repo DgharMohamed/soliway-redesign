@@ -14,7 +14,7 @@
 // with refreshed contact fields.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { json } from '../http.js';
-import { validateRegistration } from '../validate.js';
+import { validateRegistration, WORKSHOP_DAY } from '../validate.js';
 import { generateReference, signQrToken, issueManageToken, hashManageToken } from '../tokens.js';
 import { processOutbox } from '../email.js';
 
@@ -190,7 +190,7 @@ async function prepareAttendee(deps, value, now) {
 //   caller takes its duplicate path instead of a second active row;
 // - otherwise it is a reference (or token-hash) collision → regenerate
 //   everything and retry, up to MAX_REFERENCE_ATTEMPTS, then give up (null).
-async function createRegistrationRecord(deps, attendee, isTest) {
+async function createRegistrationRecord(deps, attendee, isTest, teamLink = {}) {
   for (let attempt = 1; attempt <= MAX_REFERENCE_ATTEMPTS; attempt += 1) {
     const reference = generateReference();
     const qrToken = signQrToken(reference, deps.qrSecret);
@@ -204,6 +204,8 @@ async function createRegistrationRecord(deps, attendee, isTest) {
         manage_token_hash: manage.hash,
         manage_token_expires_at: MANAGE_TOKEN_EXPIRES_AT,
         is_test: isTest,
+        team_id: teamLink.teamId ?? null,
+        is_team_leader: teamLink.isTeamLeader === true,
       });
       return { registration, qrToken };
     } catch (err) {
@@ -245,11 +247,11 @@ async function writeDaysAndChoices(deps, registration, value) {
 //   { kind: 'created', attendee, registration, qrToken }
 //   { kind: 'duplicate', attendee, registration } — active already exists
 //   { kind: 'failed' } — attempts exhausted or write failed (compensated)
-export async function createRegistrationFlow(deps, value, { isTest, now }) {
+export async function createRegistrationFlow(deps, value, { isTest, now, teamId, isTeamLeader }) {
   const flowNow = now ?? (deps.now ? deps.now() : new Date());
   const { attendee, active } = await prepareAttendee(deps, value, flowNow);
   if (active) return { kind: 'duplicate', attendee, registration: active };
-  const created = await createRegistrationRecord(deps, attendee, isTest);
+  const created = await createRegistrationRecord(deps, attendee, isTest, { teamId, isTeamLeader });
   if (!created) return { kind: 'failed' };
   if (created.activeRace) {
     return { kind: 'duplicate', attendee, registration: created.activeRace };
@@ -269,6 +271,331 @@ export async function createRegistrationFlow(deps, value, { isTest, now }) {
 export async function enqueueConfirmationAndFire(deps, { registration, attendee, locale }) {
   await enqueueConfirmation(deps, { registration, attendee, locale });
   await fireOutbox(deps);
+}
+
+// --- hackathon team registration (spec 2026-12-16) ---
+// The leader's submission creates one registration per person. Creation
+// is all-or-nothing from the caller's view: any write failure deletes
+// every row this submission created (registrations, team, and attendees
+// that did not exist before it) and answers 500, so a retry starts
+// clean instead of hitting duplicate walls on half-created rows.
+// Duplicate members are outcomes, not failures: they keep their
+// existing registration, get a manage-link email, and are reported
+// already_registered. At the staff door only (attachLeaderDuplicate),
+// a teamless duplicate member instead attaches to the new team like
+// the leader and receives a fresh confirmation. Emails enqueue only
+// after every row exists.
+async function rollbackTeamCreation(deps, created) {
+  const db = deps.db;
+  // Snapshot-diff rollback: each person's pre-submission registration
+  // ids were recorded before their flow ran, so rollback deletes
+  // exactly the registrations this submission created — including a
+  // failed flow's compensated (cancelled) row, which the flow never
+  // returns — and never a pre-existing or concurrently-won row
+  // (duplicate outcomes protect their registration id in the snapshot).
+  for (const [email, snapshot] of created.snapshots) {
+    try {
+      const attendee = await db.findAttendeeByEmail(email);
+      if (!attendee) continue;
+      const registrations = await db.findRegistrationsByAttendeeId(attendee.id);
+      for (const registration of registrations) {
+        if (!snapshot.ids.has(registration.id)) {
+          await db.deleteRegistration(registration.id);
+        }
+      }
+    } catch (err) {
+      console.error('team rollback: registration delete failed:', err);
+    }
+  }
+  for (const restore of created.restores) {
+    // Door attach mutated a pre-existing registration (leader or
+    // duplicate member): put its team link, days and workshop
+    // choices back before the team row goes.
+    try {
+      await db.updateRegistration(restore.registrationId, {
+        team_id: restore.team_id,
+        is_team_leader: restore.is_team_leader,
+      });
+      await db.setRegistrationDays(restore.registrationId, restore.days);
+      await db.setWorkshopChoices(restore.registrationId, restore.choices);
+    } catch (err) {
+      console.error('team rollback: attach restore failed:', err);
+    }
+  }
+  if (created.team) {
+    try {
+      await db.deleteTeam(created.team.id);
+    } catch (err) {
+      console.error('team rollback: team delete failed:', err);
+    }
+  }
+  for (const [email, snapshot] of created.snapshots) {
+    if (!snapshot.isNew) continue;
+    try {
+      const attendee = await db.findAttendeeByEmail(email);
+      if (!attendee) continue;
+      const remaining = await db.findRegistrationsByAttendeeId(attendee.id);
+      if (remaining.length === 0) await db.deleteAttendee(attendee.id);
+    } catch (err) {
+      console.error('team rollback: attendee delete failed:', err);
+    }
+  }
+}
+
+// Shared team creation for the public form and staff walk-ins.
+// Returns one of:
+//   { kind: 'created', team, people, confirmations, manageLinks } —
+//     people[0] is the leader; each person is { name, status,
+//     reference, attendee, registration, qrToken } with status
+//     'registered' | 'already_registered'. Emails are NOT enqueued
+//     here: confirmations/manageLinks list what the caller may send
+//     (the door sends no manage links — staff admit in person).
+//   { kind: 'leader_duplicate', attendee, registration } — the
+//     leader already has an active registration and no team was
+//     created. With attachLeaderDuplicate (staff door only, where
+//     enumeration is not a concern) a teamless leader registration
+//     instead becomes the team leader: it gains the team link and
+//     the hackathon day, and the leader outcome is
+//     'already_registered'. A leader who already has a team still
+//     returns leader_duplicate. Teamless duplicate members attach
+//     the same way at the door; members with a team keep it.
+//   { kind: 'failed' } — a write failed; everything this submission
+//     created (and any leader mutation) was rolled back.
+export async function createTeamRegistration(deps, value, { isTest, now, attachLeaderDuplicate = false }) {
+  const db = deps.db;
+  const created = { snapshots: new Map(), team: null, restores: [] };
+  // Door attach (attachLeaderDuplicate) mutates pre-existing
+  // registrations — the leader's and duplicate members' — linking
+  // them to the new team. Snapshot each one's team link, days and
+  // workshop choices before mutating so rollback restores them
+  // exactly. The public path never attaches: an online leader must
+  // not be able to claim someone else's registration by email.
+  const snapshotForRestore = async (registration) => {
+    const [days, choices] = await Promise.all([
+      db.listRegistrationDays(registration.id),
+      db.listWorkshopChoices(registration.id),
+    ]);
+    const restore = {
+      registrationId: registration.id,
+      team_id: registration.team_id ?? null,
+      is_team_leader: registration.is_team_leader === true,
+      days,
+      choices,
+    };
+    created.restores.push(restore);
+    return restore;
+  };
+  // Attach a pre-existing registration to the new team: team link,
+  // submitted days unioned in, and — when the submission includes
+  // Day 2 — the submitted workshop choices (the leader picked once
+  // for the whole team; created members get the same picks).
+  // Without Day 2 in the submission, prior choices stand.
+  const attachToTeam = async (registration, restore, { isLeader }) => {
+    await db.updateRegistration(registration.id, {
+      team_id: created.team.id,
+      is_team_leader: isLeader,
+    });
+    const mergedDays = [...new Set([...restore.days, ...value.days])].sort();
+    await db.setRegistrationDays(registration.id, mergedDays);
+    if (value.days.includes(WORKSHOP_DAY)) {
+      await db.setWorkshopChoices(registration.id, value.choices);
+    }
+  };
+  const memberValue = (member) => ({
+    ...member,
+    locale: value.locale,
+    days: value.days,
+    choices: value.choices,
+    workshops: value.workshops,
+  });
+  const trackAttendee = async (email) => {
+    const existing = await db.findAttendeeByEmail(email);
+    if (!existing) {
+      created.snapshots.set(email, { isNew: true, ids: new Set() });
+      return;
+    }
+    const registrations = await db.findRegistrationsByAttendeeId(existing.id);
+    created.snapshots.set(email, {
+      isNew: false,
+      ids: new Set(registrations.map((r) => r.id)),
+    });
+  };
+
+  try {
+    await trackAttendee(value.email);
+    const leaderFlow = await createRegistrationFlow(deps, value, { isTest, now });
+    let leaderPerson;
+    if (leaderFlow.kind === 'duplicate') {
+      if (!attachLeaderDuplicate || leaderFlow.registration.team_id) {
+        return {
+          kind: 'leader_duplicate',
+          attendee: leaderFlow.attendee,
+          registration: leaderFlow.registration,
+        };
+      }
+      // Door attach: snapshot the leader's pre-submission state so a
+      // later failure restores it exactly (team link, days, choices).
+      const leaderRestore = await snapshotForRestore(leaderFlow.registration);
+      created.team = await db.createTeam({
+        name: value.team.name,
+        leader_registration_id: leaderFlow.registration.id,
+      });
+      await attachToTeam(leaderFlow.registration, leaderRestore, { isLeader: true });
+      leaderPerson = {
+        name: `${value.first_name} ${value.last_name}`,
+        status: 'already_registered',
+        reference: leaderFlow.registration.reference,
+        attendee: leaderFlow.attendee,
+        registration: { ...leaderFlow.registration, team_id: created.team.id, is_team_leader: true },
+        qrToken: signQrToken(leaderFlow.registration.reference, deps.qrSecret),
+      };
+    } else if (leaderFlow.kind === 'failed') {
+      throw new Error('leader registration failed');
+    } else {
+      created.team = await db.createTeam({
+        name: value.team.name,
+        leader_registration_id: leaderFlow.registration.id,
+      });
+      // Link the leader immediately: a purge run must never see a team
+      // row whose leader is unlinked.
+      await db.updateRegistration(leaderFlow.registration.id, {
+        team_id: created.team.id,
+        is_team_leader: true,
+      });
+      leaderPerson = {
+        name: `${value.first_name} ${value.last_name}`,
+        status: 'registered',
+        reference: leaderFlow.registration.reference,
+        attendee: leaderFlow.attendee,
+        registration: leaderFlow.registration,
+        qrToken: leaderFlow.qrToken,
+      };
+    }
+
+    const people = [leaderPerson];
+    const confirmations = [
+      { registration: leaderPerson.registration, attendee: leaderPerson.attendee },
+    ];
+    const manageLinks = [];
+
+    for (const member of value.team.members) {
+      await trackAttendee(member.email);
+      const flow = await createRegistrationFlow(deps, memberValue(member), {
+        isTest,
+        now,
+        teamId: created.team.id,
+      });
+      if (flow.kind === 'duplicate') {
+        // Protect the pre-existing (or concurrently won) registration
+        // from a later rollback: it is not this submission's row.
+        created.snapshots.get(member.email)?.ids.add(flow.registration.id);
+        if (attachLeaderDuplicate && !flow.registration.team_id) {
+          // Door only: a teamless duplicate member attaches like the
+          // leader — team link, submitted days unioned in (so Day 4
+          // admits them), submitted choices when Day 2 is included.
+          // Without this they would be checked in against a booking
+          // that lacks Day 4 (wrong_day, no staff remedy) or be
+          // missing from the team list. A member who already has a
+          // team keeps it. The public path never attaches.
+          const memberRestore = await snapshotForRestore(flow.registration);
+          await attachToTeam(flow.registration, memberRestore, { isLeader: false });
+          const attached = { ...flow.registration, team_id: created.team.id, is_team_leader: false };
+          people.push({
+            name: `${member.first_name} ${member.last_name}`,
+            status: 'already_registered',
+            reference: flow.registration.reference,
+            attendee: flow.attendee,
+            registration: attached,
+            qrToken: signQrToken(flow.registration.reference, deps.qrSecret),
+          });
+          confirmations.push({ registration: attached, attendee: flow.attendee });
+          continue;
+        }
+        people.push({
+          name: `${member.first_name} ${member.last_name}`,
+          status: 'already_registered',
+          reference: flow.registration.reference,
+          attendee: flow.attendee,
+          registration: flow.registration,
+          qrToken: signQrToken(flow.registration.reference, deps.qrSecret),
+        });
+        manageLinks.push({ attendee: flow.attendee, registration: flow.registration });
+        continue;
+      }
+      if (flow.kind === 'failed') throw new Error('member registration failed');
+      people.push({
+        name: `${member.first_name} ${member.last_name}`,
+        status: 'registered',
+        reference: flow.registration.reference,
+        attendee: flow.attendee,
+        registration: flow.registration,
+        qrToken: flow.qrToken,
+      });
+      confirmations.push({ registration: flow.registration, attendee: flow.attendee });
+    }
+
+    return { kind: 'created', team: created.team, people, confirmations, manageLinks };
+  } catch (err) {
+    console.error('team registration failed, rolling back:', err);
+    await rollbackTeamCreation(deps, created);
+    return { kind: 'failed' };
+  }
+}
+
+async function registerTeam(deps, value, { isTest, now }) {
+  // The per-email limiter applies to every member, checked up front so
+  // a limited member rejects the submission before anything is created.
+  for (const member of value.team.members) {
+    if (!allowHit(emailHits, member.email, now.getTime(), EMAIL_LIMIT)) {
+      return json({ error: 'rate_limited' }, 429);
+    }
+  }
+
+  const result = await createTeamRegistration(deps, value, { isTest, now });
+  if (result.kind === 'leader_duplicate') {
+    // Same neutral path as a solo duplicate: no team is created and
+    // nothing about the members leaks.
+    return sendManageLink(
+      deps,
+      result.attendee,
+      result.registration,
+      result.attendee.locale ?? value.locale,
+    );
+  }
+  if (result.kind === 'failed') return json({ error: 'internal' }, 500);
+
+  for (const { registration, attendee } of result.confirmations) {
+    await enqueueConfirmation(deps, { registration, attendee, locale: value.locale });
+  }
+  for (const { attendee, registration } of result.manageLinks) {
+    await safeEnqueue(deps, {
+      kind: 'manage_link',
+      to_email: attendee.email,
+      registration_id: registration.id,
+      payload: { locale: attendee.locale ?? value.locale },
+    });
+  }
+  await fireOutbox(deps);
+
+  const leader = result.people[0];
+  return json(
+    {
+      status: 'registered',
+      reference: leader.reference,
+      qr_token: leader.qrToken,
+      days: value.days,
+      workshops: value.workshops,
+      team: {
+        name: result.team.name,
+        members: result.people.map((p) => ({
+          name: p.name,
+          reference: p.status === 'registered' ? p.reference : null,
+          status: p.status,
+        })),
+      },
+    },
+    201,
+  );
 }
 
 export async function registerHandler(req, deps) {
@@ -314,6 +641,10 @@ export async function registerHandler(req, deps) {
 
   if (!allowHit(emailHits, value.email, now.getTime(), EMAIL_LIMIT)) {
     return json({ error: 'rate_limited' }, 429);
+  }
+
+  if (value.team) {
+    return registerTeam(deps, value, { isTest: testMode, now });
   }
 
   const flow = await createRegistrationFlow(deps, value, { isTest: testMode, now });

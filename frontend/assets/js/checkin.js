@@ -10,7 +10,7 @@
 //   POST /api/checkin/manual    -> 200 outcome | 404
 //   POST /api/checkin/reentry   -> 200 {result:'reentry_recorded', reentries} | 409
 //   GET  /api/checkin/search    -> {results:[...]}
-//   POST /api/checkin/walkin    -> 201 {result:'registered', reference, checkin}
+//   POST /api/checkin/walkin    -> 201 {result:'registered', reference, checkin[, team]}
 //                                  200 {result:'already_registered', reference, checkin}
 //                                  422 {errors:[{field,code}]}
 //   GET  /api/availability      -> {registration_open, workshops:[...]}
@@ -23,6 +23,7 @@
 
   var EVENT_DAYS = ['2027-04-13', '2027-04-14', '2027-04-15', '2027-04-16'];
   var WORKSHOP_DAY = '2027-04-14';
+  var HACKATHON_DAY = '2027-04-16';
   var PROFILES = ['student', 'developer', 'designer', 'startup', 'other'];
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var DAY_LABELS = {
@@ -194,40 +195,97 @@
       delete payload.workshop_am;
       delete payload.workshop_pm;
     }
+    // Hackathon team (Day 4): leader + members, same shape as the
+    // public register payload. Only sent with Day 4 — the server
+    // rejects a team without it.
+    if (days.indexOf(HACKATHON_DAY) !== -1 && values.team) {
+      var size = values.team.size === 3 ? 3 : 2;
+      payload.team = {
+        name: trimOrEmpty(values.team.name),
+        members: (values.team.members || []).slice(0, size - 1).map(function (m) {
+          return {
+            first_name: trimOrEmpty(m.first_name),
+            last_name: trimOrEmpty(m.last_name),
+            email: trimOrEmpty(m.email).toLowerCase(),
+            phone: trimOrEmpty(m.phone),
+            city: trimOrEmpty(m.city),
+            profile: trimOrEmpty(m.profile),
+            organization: trimOrEmpty(m.organization) || null,
+          };
+        }),
+      };
+    }
     return payload;
   }
 
   // Mirrors validateRegistration's codes for the walk-in fields.
-  function validateWalkin(values) {
-    var errors = [];
+  // The same per-person rules apply to the leader and each team
+  // member (the walk-in payload shares the public validation).
+  function validateWalkinPerson(errors, person, prefix) {
     function required(field, max) {
-      var v = trimOrEmpty(values[field]);
-      if (!v) errors.push({ field: field, code: field + '_required' });
-      else if (v.length > max) errors.push({ field: field, code: field + '_too_long' });
+      var v = trimOrEmpty(person[field]);
+      if (!v) errors.push({ field: prefix + field, code: field + '_required' });
+      else if (v.length > max) errors.push({ field: prefix + field, code: field + '_too_long' });
     }
     required('first_name', 100);
     required('last_name', 100);
-    var email = trimOrEmpty(values.email);
-    if (!email) errors.push({ field: 'email', code: 'email_required' });
+    var email = trimOrEmpty(person.email);
+    if (!email) errors.push({ field: prefix + 'email', code: 'email_required' });
     else if (email.length > 254 || !EMAIL_RE.test(email)) {
-      errors.push({ field: 'email', code: 'email_invalid' });
+      errors.push({ field: prefix + 'email', code: 'email_invalid' });
     }
-    var phone = trimOrEmpty(values.phone);
-    if (!phone) errors.push({ field: 'phone', code: 'phone_required' });
+    var phone = trimOrEmpty(person.phone);
+    if (!phone) errors.push({ field: prefix + 'phone', code: 'phone_required' });
     else if (!/^\d{8,15}$/.test(phone.replace(/[\s+\-().]/g, ''))) {
-      errors.push({ field: 'phone', code: 'phone_invalid' });
+      errors.push({ field: prefix + 'phone', code: 'phone_invalid' });
     }
     required('city', 100);
-    var profile = trimOrEmpty(values.profile);
-    if (!profile) errors.push({ field: 'profile', code: 'profile_required' });
+    var profile = trimOrEmpty(person.profile);
+    if (!profile) errors.push({ field: prefix + 'profile', code: 'profile_required' });
     else if (PROFILES.indexOf(profile) === -1) {
-      errors.push({ field: 'profile', code: 'profile_invalid' });
+      errors.push({ field: prefix + 'profile', code: 'profile_invalid' });
     }
-    if (trimOrEmpty(values.organization).length > 200) {
-      errors.push({ field: 'organization', code: 'organization_too_long' });
+    if (trimOrEmpty(person.organization).length > 200) {
+      errors.push({ field: prefix + 'organization', code: 'organization_too_long' });
     }
-    if (sortedDays(values.days).length === 0) {
+    return email ? email.toLowerCase() : null;
+  }
+
+  function validateWalkin(values) {
+    var errors = [];
+    var leaderEmail = validateWalkinPerson(errors, values, '');
+    var days = sortedDays(values.days);
+    if (days.length === 0) {
       errors.push({ field: 'days', code: 'days_required' });
+    }
+    if (days.indexOf(HACKATHON_DAY) !== -1) {
+      var team = values.team;
+      if (!team) {
+        errors.push({ field: 'team', code: 'team_required' });
+      } else {
+        var name = trimOrEmpty(team.name);
+        if (!name || name.length < 2 || name.length > 60) {
+          errors.push({ field: 'team.name', code: 'team_name_invalid' });
+        }
+        var size = team.size === 3 ? 3 : 2;
+        var members = (team.members || []).slice(0, size - 1);
+        if (members.length !== size - 1) {
+          errors.push({ field: 'team.members', code: 'team_size_invalid' });
+        }
+        var seen = {};
+        if (leaderEmail) seen[leaderEmail] = true;
+        members.forEach(function (member, i) {
+          var prefix = 'team.members[' + i + '].';
+          var email = validateWalkinPerson(errors, member, prefix);
+          if (email) {
+            if (seen[email]) {
+              errors.push({ field: prefix + 'email', code: 'member_email_duplicate' });
+            } else {
+              seen[email] = true;
+            }
+          }
+        });
+      }
     }
     if (values.consent !== true) {
       errors.push({ field: 'consent', code: 'consent_required' });
@@ -258,6 +316,12 @@
     workshop_slot_mismatch: 'Un atelier ne correspond pas à sa demi-journée : rechargez la page.',
     workshop_without_day2: 'Les ateliers concernent le Jour 2 : cochez aussi le mercredi 14 avril.',
     workshops_invalid: 'Les choix d’ateliers ne sont pas valides : rechargez la page.',
+    team_required: 'Le Jour 4 est le hackathon : inscrivez une équipe de 2 à 3 personnes.',
+    team_invalid: 'Les informations de l’équipe ne sont pas valides.',
+    team_without_day4: 'L’équipe concerne le Jour 4 : cochez aussi le vendredi 16 avril.',
+    team_name_invalid: 'Le nom de l’équipe doit contenir entre 2 et 60 caractères.',
+    team_size_invalid: 'Une équipe compte 2 ou 3 personnes (chef d’équipe inclus).',
+    member_email_duplicate: 'Cette adresse e-mail est déjà utilisée dans cette inscription.',
   };
 
   var helpers = {
@@ -1019,6 +1083,17 @@
       var checked = document.querySelector('input[name="wi-workshop_' + slot + '"]:checked');
       return checked ? checked.value : '';
     }
+    function memberValues(i) {
+      return {
+        first_name: $('wi-m' + i + '-first_name').value,
+        last_name: $('wi-m' + i + '-last_name').value,
+        email: $('wi-m' + i + '-email').value,
+        phone: $('wi-m' + i + '-phone').value,
+        city: $('wi-m' + i + '-city').value,
+        profile: $('wi-m' + i + '-profile').value,
+        organization: $('wi-m' + i + '-organization').value,
+      };
+    }
     return {
       first_name: $('wi-first_name').value,
       last_name: $('wi-last_name').value,
@@ -1031,7 +1106,25 @@
       workshop_am: pick('am'),
       workshop_pm: pick('pm'),
       consent: $('wi-consent').checked,
+      team: {
+        name: $('wi-team-name').value,
+        size: $('wi-team-size-3').checked ? 3 : 2,
+        members: [memberValues(0), memberValues(1)],
+      },
     };
+  }
+
+  function walkinDay4Checked() {
+    var el = $('wi-day-2027-04-16');
+    return !!(el && el.checked);
+  }
+
+  function syncWalkinTeam() {
+    var section = $('wi-team-section');
+    if (walkinDay4Checked()) show(section);
+    else hide(section);
+    if ($('wi-team-size-3').checked) show($('wi-member-1'));
+    else hide($('wi-member-1'));
   }
 
   var WALKIN_SLOTS = {
@@ -1049,13 +1142,19 @@
     workshops: 'wi-err-workshops',
   };
 
+  function walkinErrorSlot(field) {
+    if (WALKIN_SLOTS[field]) return $(WALKIN_SLOTS[field]);
+    var m = /^team\.members\[(\d+)\]\.(.+)$/.exec(field);
+    if (m) return $('wi-err-m' + m[1] + '-' + m[2]);
+    if (field === 'team.name') return $('wi-err-team-name');
+    if (field === 'team' || field === 'team.members') return $('wi-err-team');
+    return null;
+  }
+
   function showWalkinErrors(errors) {
-    Object.keys(WALKIN_SLOTS).forEach(function (field) {
-      var slot = $(WALKIN_SLOTS[field]);
-      if (slot) {
-        slot.textContent = '';
-        hide(slot);
-      }
+    document.querySelectorAll('#walkin-form .field-error').forEach(function (slot) {
+      slot.textContent = '';
+      hide(slot);
     });
     var summary = $('walkin-error-summary');
     if (!errors.length) {
@@ -1066,7 +1165,7 @@
     errors.forEach(function (e) {
       var text = WALKIN_ERRORS[e.code] || 'Valeur invalide.';
       messages.push(text);
-      var slot = $(WALKIN_SLOTS[e.field]);
+      var slot = walkinErrorSlot(e.field);
       if (slot) {
         slot.textContent = text;
         show(slot);
@@ -1081,6 +1180,38 @@
     $('walkin-form').reset();
     showWalkinErrors([]);
     syncWalkinWorkshops();
+    syncWalkinTeam();
+  }
+
+
+  var WALKIN_CHECKIN_LABELS = {
+    welcome: 'entrée enregistrée',
+    already_in: 'déjà entré',
+    wrong_day: 'pas inscrit pour aujourd’hui',
+    cancelled: 'inscription annulée',
+  };
+
+  // Team walk-in: one line per teammate (the leader's own outcome is
+  // already rendered above).
+  function appendWalkinTeamLines(body) {
+    if (!body.team || !body.team.members) return;
+    var list = $('result-lines');
+    var head = document.createElement('li');
+    head.textContent = 'Équipe « ' + body.team.name + ' »';
+    list.appendChild(head);
+    body.team.members.slice(1).forEach(function (member) {
+      var li = document.createElement('li');
+      var text =
+        member.name +
+        ' — ' +
+        (member.status === 'already_registered' ? 'déjà inscrit' : 'inscrit') +
+        ' (référence ' + member.reference + ')';
+      if (member.checkin && WALKIN_CHECKIN_LABELS[member.checkin.result]) {
+        text += ' · ' + WALKIN_CHECKIN_LABELS[member.checkin.result];
+      }
+      li.textContent = text;
+      list.appendChild(li);
+    });
   }
 
   function submitWalkin(event) {
@@ -1109,6 +1240,7 @@
               ? 'Déjà inscrit — référence '
               : 'Inscription créée — référence ') + body.reference + '.';
           $('result-lines').appendChild(note);
+          appendWalkinTeamLines(body);
         } else {
           var panel = $('result-panel');
           panel.className = 'result tone-welcome';
@@ -1120,6 +1252,7 @@
           li.textContent =
             'Référence ' + body.reference + '. Pas d’entrée aujourd’hui (journée non réservée).';
           list.appendChild(li);
+          appendWalkinTeamLines(body);
           hide($('result-test-badge'));
           hide($('reentry-btn'));
           show(panel);
@@ -1198,7 +1331,13 @@
   });
   $('walkin-form').addEventListener('submit', submitWalkin);
   document.querySelectorAll('input[name="wi-days[]"]').forEach(function (el) {
-    el.addEventListener('change', syncWalkinWorkshops);
+    el.addEventListener('change', function () {
+      syncWalkinWorkshops();
+      syncWalkinTeam();
+    });
+  });
+  document.querySelectorAll('input[name="wi-team-size"]').forEach(function (el) {
+    el.addEventListener('change', syncWalkinTeam);
   });
 
   // Test hook (smoke): drive the scan pipeline without a camera.

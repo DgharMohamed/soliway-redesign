@@ -253,6 +253,16 @@
             <div id="manage-identity" hidden>
               <p class="body-text">Registration for <strong id="manage-identity-name"></strong> (<span id="manage-identity-email"></span>) — reference <strong id="manage-reference"></strong>. Name and email address cannot be changed here; for any correction, write to <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p>
             </div>
+            <div id="manage-team" hidden>
+              <p class="body-text" id="manage-team-line"></p>
+              <ul id="manage-team-members"></ul>
+              <div class="field" id="team-rename-row" hidden>
+                <label for="f-team-name-manage">Team name</label>
+                <input id="f-team-name-manage" name="team_name_manage" type="text" maxlength="60" aria-describedby="err-team_name_manage">
+                <p class="field-error" id="err-team_name_manage" hidden></p>
+              </div>
+              <p class="hint" id="leave-team-hint" hidden>Careful: removing Day 4 means leaving your hackathon team.</p>
+            </div>
             <fieldset id="identity-fields">
               <legend>Your details</legend>
               <div class="field">
@@ -306,6 +316,8 @@
               <label class="choice"><input id="day-2027-04-15" type="checkbox" name="days[]" value="2027-04-15" data-label="Day 3 — Thursday 15 April: meetups, speakers and talks"> Day 3 — Thursday 15 April: meetups, speakers and talks</label>
               <label class="choice"><input id="day-2027-04-16" type="checkbox" name="days[]" value="2027-04-16" data-label="Day 4 — Friday 16 April: web hackathon"> Day 4 — Friday 16 April: web hackathon</label>
               <p class="field-error" id="err-days" hidden></p>
+              <p class="field-error" id="err-team" hidden></p>
+              <p class="hint" id="day4-hint">Day 4 is the web hackathon: entry is by teams of 2 to 3 people, registered by the team leader.</p>
             </fieldset>
             <fieldset id="workshops-fieldset" disabled>
               <legend>Day 2 workshops — Wednesday 14 April</legend>
@@ -315,6 +327,111 @@
               <h3>Afternoon</h3>
               <div id="workshop-pm-options"><p class="hint">Loading workshops…</p></div>
               <p class="field-error" id="err-workshops" hidden></p>
+            </fieldset>
+            <fieldset id="team-section" hidden>
+              <legend>Hackathon team — Day 4 (16 April)</legend>
+              <p class="hint">The hackathon is played in teams of 2 to 3 people. As team leader, register your whole team below. Each member will receive their own confirmation email with their QR code and can change their days and workshops through their manage link. By registering your team, you confirm that every member agrees to be registered.</p>
+              <div class="field">
+                <label for="f-team-name">Team name</label>
+                <input id="f-team-name" name="team_name" type="text" maxlength="60" aria-describedby="err-team_name">
+                <p class="field-error" id="err-team_name" hidden></p>
+              </div>
+              <div class="field">
+                <span class="hint" id="team-size-label">Number of members, including you</span>
+                <label class="choice"><input type="radio" name="team_size" value="2" checked> 2 members</label>
+                <label class="choice"><input type="radio" name="team_size" value="3"> 3 members</label>
+                <p class="field-error" id="err-team_size" hidden></p>
+              </div>
+              <div id="member-1">
+                <h3>Member 2</h3>
+                <div class="field">
+                  <label for="m1-first_name">First name</label>
+                  <input id="m1-first_name" name="m1_first_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m1-first_name">
+                  <p class="field-error" id="err-m1-first_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m1-last_name">Last name</label>
+                  <input id="m1-last_name" name="m1_last_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m1-last_name">
+                  <p class="field-error" id="err-m1-last_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m1-email">Email address</label>
+                  <input id="m1-email" name="m1_email" type="email" autocomplete="off" maxlength="254" aria-describedby="err-m1-email">
+                  <p class="field-error" id="err-m1-email" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m1-phone">Phone / WhatsApp</label>
+                  <input id="m1-phone" name="m1_phone" type="tel" autocomplete="off" aria-describedby="err-m1-phone">
+                  <p class="field-error" id="err-m1-phone" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m1-city">City</label>
+                  <input id="m1-city" name="m1_city" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m1-city">
+                  <p class="field-error" id="err-m1-city" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m1-profile">Profile</label>
+                  <select autocomplete="off" id="m1-profile" name="m1_profile" aria-describedby="err-m1-profile">
+                    <option value="">Choose their profile</option>
+                    <option value="student">Student</option>
+                    <option value="developer">Developer</option>
+                    <option value="designer">Designer</option>
+                    <option value="startup">Startup / entrepreneur</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <p class="field-error" id="err-m1-profile" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m1-organization">Organization (optional)</label>
+                  <input id="m1-organization" name="m1_organization" type="text" autocomplete="off" maxlength="200" aria-describedby="err-m1-organization">
+                  <p class="field-error" id="err-m1-organization" hidden></p>
+                </div>
+              </div>
+              <div id="member-2" hidden>
+                <h3>Member 3</h3>
+                <div class="field">
+                  <label for="m2-first_name">First name</label>
+                  <input id="m2-first_name" name="m2_first_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m2-first_name">
+                  <p class="field-error" id="err-m2-first_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m2-last_name">Last name</label>
+                  <input id="m2-last_name" name="m2_last_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m2-last_name">
+                  <p class="field-error" id="err-m2-last_name" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m2-email">Email address</label>
+                  <input id="m2-email" name="m2_email" type="email" autocomplete="off" maxlength="254" aria-describedby="err-m2-email">
+                  <p class="field-error" id="err-m2-email" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m2-phone">Phone / WhatsApp</label>
+                  <input id="m2-phone" name="m2_phone" type="tel" autocomplete="off" aria-describedby="err-m2-phone">
+                  <p class="field-error" id="err-m2-phone" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m2-city">City</label>
+                  <input id="m2-city" name="m2_city" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m2-city">
+                  <p class="field-error" id="err-m2-city" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m2-profile">Profile</label>
+                  <select autocomplete="off" id="m2-profile" name="m2_profile" aria-describedby="err-m2-profile">
+                    <option value="">Choose their profile</option>
+                    <option value="student">Student</option>
+                    <option value="developer">Developer</option>
+                    <option value="designer">Designer</option>
+                    <option value="startup">Startup / entrepreneur</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <p class="field-error" id="err-m2-profile" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="m2-organization">Organization (optional)</label>
+                  <input id="m2-organization" name="m2_organization" type="text" autocomplete="off" maxlength="200" aria-describedby="err-m2-organization">
+                  <p class="field-error" id="err-m2-organization" hidden></p>
+                </div>
+              </div>
             </fieldset>
             <div class="field" id="consent-row">
               <label class="choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> I agree that my data may be used to organize SOLIWAYS 2027: managing my registration, emailing my confirmation and QR code, and checking me in at the door.</label>
@@ -350,6 +467,11 @@
           <p id="conf-email-note"></p>
           <h3>Your programme</h3>
           <ul id="conf-summary"></ul>
+          <div id="conf-team" hidden>
+            <h3>Your team</h3>
+            <p id="conf-team-name"></p>
+            <ul id="conf-team-list"></ul>
+          </div>
         </section>
         <section id="neutral-panel" class="panel" hidden aria-labelledby="neutral-title">
           <h2 id="neutral-title">Check your inbox</h2>
@@ -442,6 +564,11 @@
       testPinRejected: 'Test mode PIN rejected: check the PIN and try again.',
       resendMissing: 'Enter your email address and your registration reference.',
       resendDone: 'If the address and reference match a registration, a fresh confirmation email has just been sent. Remember to check your spam folder.',
+      teamLeaderLabel: 'team leader',
+      teamMemberLabel: 'member',
+      teamLineManage: 'Team: {name} — you are the {role}.',
+      teamAlreadyRegistered: 'already registered — a manage link has just been sent to them',
+      teamMemberCancelled: 'registration cancelled',
       errors: {
         first_name_required: 'First name is required.',
         first_name_too_long: 'First name is too long (100 characters maximum).',
@@ -465,7 +592,14 @@
         workshop_slot_mismatch: 'A workshop does not match its half-day: reload the page and try again.',
         workshop_without_day2: 'Workshops happen on Day 2: also tick Wednesday 14 April, or clear your workshop choices.',
         workshops_invalid: 'Your workshop choices are not valid: reload the page and try again.',
-        immutable: 'This field cannot be changed online.'
+        immutable: 'This field cannot be changed online.',
+        team_required: 'Day 4 is the hackathon: enter your team (2 to 3 people) to take part.',
+        team_invalid: 'The team details are not valid: reload the page and try again.',
+        team_without_day4: 'Team details belong to Day 4: also tick Friday 16 April.',
+        team_name_invalid: 'The team name must be between 2 and 60 characters.',
+        team_size_invalid: 'A team has 2 or 3 people, including the team leader.',
+        member_email_duplicate: 'This email address is already used in this form: each member needs their own address.',
+        team_name_leader_only: 'Only the team leader can rename the team.'
       }
     };
   </script>

@@ -104,7 +104,18 @@ function qrBlock(locale) {
   return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 14px;"><tr><td align="center" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;"><img src="cid:qr" alt="${escapeHtml(alt)}" width="220" height="220" style="display:block;border:0;outline:none;text-decoration:none;width:220px;height:220px;" /></td></tr></table>`;
 }
 
-function programBox({ locale, reference, sortedDays, orderedWorkshops }) {
+// Hackathon team line (team registration, 2026-12-16): shown in the
+// program box and the plain text when the registration belongs to a
+// team. `team` is { name, isLeader }; the name is attendee-provided,
+// so the HTML form escapes it like every interpolated value.
+function teamLine(team, locale) {
+  if (!team) return null;
+  return locale === 'en'
+    ? `Team: ${team.name} (${team.isLeader ? 'team leader' : 'member'})`
+    : `Équipe : ${team.name} (${team.isLeader ? "chef d'équipe" : 'membre'})`;
+}
+
+function programBox({ locale, reference, sortedDays, orderedWorkshops, team }) {
   const en = locale === 'en';
   const dayItems = sortedDays
     .map((day) => `<div style="margin:2px 0;">📅 ${escapeHtml(dayLabel(day, locale))}</div>`)
@@ -112,11 +123,18 @@ function programBox({ locale, reference, sortedDays, orderedWorkshops }) {
   const workshopItems = orderedWorkshops
     .map((w) => `<div style="margin:2px 0;">🎓 ${escapeHtml(SLOT_LABELS[w.slot]?.[locale] ?? w.slot)} : ${escapeHtml(en ? w.title_en : w.title_fr)}</div>`)
     .join('');
+  // Built from teamLine so the HTML and plain-text copies share one
+  // set of label literals; only the attendee-provided name is
+  // escaped, the surrounding copy is literal, like the rest of the box.
+  const teamHtml = team
+    ? `<div style="margin-top:10px;">👥 ${teamLine({ name: escapeHtml(team.name), isLeader: team.isLeader }, locale)}</div>`
+    : '';
   return infoBox(
     `<div style="font-size:13px;color:#6b7280;letter-spacing:1px;">${en ? 'REFERENCE' : 'RÉFÉRENCE'}</div>` +
     `<div style="font-size:20px;font-weight:700;color:${NAVY};margin:2px 0 10px;">${escapeHtml(reference)}</div>` +
     `<strong style="color:${NAVY};">${en ? 'Your days' : 'Vos jours'}</strong>${dayItems}` +
     (orderedWorkshops.length ? `<div style="margin-top:10px;"><strong style="color:${NAVY};">${en ? 'Your workshops (Wednesday 14 April)' : 'Vos ateliers (mercredi 14 avril)'}</strong>${workshopItems}</div>` : '') +
+    teamHtml +
     `<div style="margin-top:10px;">📍 ${en ? 'Venue: SOLICODE, Tangier' : 'Lieu : SOLICODE, Tanger'}</div>`,
   );
 }
@@ -158,6 +176,7 @@ export function renderConfirmationEmail({
   registration,
   days = [],
   workshops = [],
+  team = null,
   locale,
   manageUrl,
   checkinUrl,
@@ -185,6 +204,8 @@ export function renderConfirmationEmail({
         lines.push(`- ${SLOT_LABELS[w.slot]?.en ?? w.slot}: ${w.title_en}`);
       }
     }
+    const teamTextEn = teamLine(team, 'en');
+    if (teamTextEn) lines.push('', teamTextEn);
     lines.push(
       '',
       'Venue: SOLICODE, Tangier.',
@@ -207,7 +228,7 @@ export function renderConfirmationEmail({
         bodyHtml:
           p(`Hello ${escapeHtml(name)},`) +
           p('Your registration for <strong>SOLIWAYS 2027</strong> is confirmed. 🎉') +
-          programBox({ locale: 'en', reference: registration.reference, sortedDays, orderedWorkshops }) +
+          programBox({ locale: 'en', reference: registration.reference, sortedDays, orderedWorkshops, team }) +
           (hasDay1 ? p('✨ Official opening: <strong>Tuesday 13 April 2027 at 14:00 GMT</strong>.') : '') +
           p('<strong>Your entry QR code</strong> — show it at the entrance and our team will scan it:') +
           qrBlock('en') +
@@ -236,6 +257,8 @@ export function renderConfirmationEmail({
       lines.push(`- ${SLOT_LABELS[w.slot]?.fr ?? w.slot} : ${w.title_fr}`);
     }
   }
+  const teamTextFr = teamLine(team, 'fr');
+  if (teamTextFr) lines.push('', teamTextFr);
   lines.push(
     '',
     'Lieu : SOLICODE, Tanger.',
@@ -258,7 +281,7 @@ export function renderConfirmationEmail({
       bodyHtml:
         p(`Bonjour ${escapeHtml(name)},`) +
         p('Votre inscription à <strong>SOLIWAYS 2027</strong> est confirmée. 🎉') +
-        programBox({ locale: 'fr', reference: registration.reference, sortedDays, orderedWorkshops }) +
+        programBox({ locale: 'fr', reference: registration.reference, sortedDays, orderedWorkshops, team }) +
         (hasDay1 ? p('✨ Ouverture officielle : <strong>mardi 13 avril 2027 à 14:00 GMT</strong>.') : '') +
         p('<strong>Votre QR code d\'entrée</strong> — présentez-le à l\'entrée, notre équipe le scannera :') +
         qrBlock('fr') +
@@ -280,6 +303,7 @@ export function renderReminderEmail({
   registration,
   days = [],
   workshops = [],
+  team = null,
   locale,
   manageUrl,
   checkinUrl,
@@ -305,6 +329,8 @@ export function renderReminderEmail({
         lines.push(`- ${SLOT_LABELS[w.slot]?.en ?? w.slot}: ${w.title_en}`);
       }
     }
+    const teamTextEn = teamLine(team, 'en');
+    if (teamTextEn) lines.push('', teamTextEn);
     lines.push(
       '',
       'Venue: SOLICODE, Tangier.',
@@ -328,7 +354,7 @@ export function renderReminderEmail({
         bodyHtml:
           p(`Hello ${escapeHtml(name)},`) +
           p('<strong>SOLIWAYS 2027</strong> is almost here — here is your entry badge. ✨') +
-          programBox({ locale: 'en', reference: registration.reference, sortedDays, orderedWorkshops }) +
+          programBox({ locale: 'en', reference: registration.reference, sortedDays, orderedWorkshops, team }) +
           p('Official opening: <strong>Tuesday 13 April 2027 at 14:00 GMT</strong>.') +
           p('<strong>Your entry QR code</strong> — show it at the entrance and our team will scan it:') +
           qrBlock('en') +
@@ -356,6 +382,8 @@ export function renderReminderEmail({
       lines.push(`- ${SLOT_LABELS[w.slot]?.fr ?? w.slot} : ${w.title_fr}`);
     }
   }
+  const teamTextFr = teamLine(team, 'fr');
+  if (teamTextFr) lines.push('', teamTextFr);
   lines.push(
     '',
     'Lieu : SOLICODE, Tanger.',
@@ -379,7 +407,7 @@ export function renderReminderEmail({
       bodyHtml:
         p(`Bonjour ${escapeHtml(name)},`) +
         p('<strong>SOLIWAYS 2027</strong> approche — voici votre badge d\'entrée. ✨') +
-        programBox({ locale: 'fr', reference: registration.reference, sortedDays, orderedWorkshops }) +
+        programBox({ locale: 'fr', reference: registration.reference, sortedDays, orderedWorkshops, team }) +
         p('Ouverture officielle : <strong>mardi 13 avril 2027 à 14:00 GMT</strong>.') +
         p('<strong>Votre QR code d\'entrée</strong> — présentez-le à l\'entrée, notre équipe le scannera :') +
         qrBlock('fr') +
@@ -802,11 +830,18 @@ async function processRow(db, deps, row, summary) {
   let email;
   let attachments;
   if (row.kind === 'confirmation' || row.kind === 'reminder') {
-    const [days, choices, workshops] = await Promise.all([
+    const [days, choices, workshops, teamRow] = await Promise.all([
       db.listRegistrationDays(registration.id),
       db.listWorkshopChoices(registration.id),
       db.listWorkshops(),
+      // Hackathon team line: load the team when the registration has
+      // one. A missing row (the FK is on delete set null, so this is
+      // only a race) degrades to no line instead of failing the send.
+      registration.team_id ? db.findTeamById(registration.team_id) : Promise.resolve(null),
     ]);
+    const team = teamRow
+      ? { name: teamRow.name, isLeader: registration.is_team_leader === true }
+      : null;
     const byId = new Map(workshops.map((w) => [w.id, w]));
     const resolved = choices
       .map((c) => {
@@ -824,6 +859,7 @@ async function processRow(db, deps, row, summary) {
       registration,
       days,
       workshops: resolved,
+      team,
       locale,
       manageUrl,
       checkinUrl,

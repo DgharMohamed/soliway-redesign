@@ -11,7 +11,7 @@
 // and a registration with any check-in cannot self-cancel.
 import { json } from '../http.js';
 import { hashManageToken } from '../tokens.js';
-import { validateManageUpdate, EVENT_DAYS } from '../validate.js';
+import { validateManageUpdate, EVENT_DAYS, HACKATHON_DAY } from '../validate.js';
 import { processOutbox } from '../email.js';
 
 // Edits/cancels are allowed while now <= FREEZE_AT; 1ms later is frozen.
@@ -86,13 +86,43 @@ function pickedFrom(choices) {
   return picked;
 }
 
+// The hackathon team as the attendee may see it: name, own role, and
+// teammates' names/statuses — never their emails or references.
+async function teamSummary(deps, registration) {
+  if (!registration.team_id) return null;
+  const team = await deps.db.findTeamById(registration.team_id);
+  if (!team) return null;
+  const registrations = await deps.db.listRegistrationsByTeamId(team.id);
+  const members = [];
+  for (const member of registrations) {
+    const memberAttendee = await deps.db.findAttendeeById(member.attendee_id);
+    if (!memberAttendee) continue;
+    members.push({
+      name: `${memberAttendee.first_name} ${memberAttendee.last_name}`,
+      is_leader: member.is_team_leader === true,
+      status: member.status,
+    });
+  }
+  // Leader first, then by name: deterministic even when creation
+  // timestamps tie (the db order alone is not).
+  members.sort(
+    (a, b) => Number(b.is_leader) - Number(a.is_leader) || a.name.localeCompare(b.name),
+  );
+  return {
+    name: team.name,
+    is_leader: registration.is_team_leader === true,
+    members,
+  };
+}
+
 // The GET/POST success shape: the attendee's own summary, nothing else.
 async function summary(deps, registration, nowMs) {
   const attendee = await deps.db.findAttendeeById(registration.attendee_id);
   if (!attendee) return null;
-  const [days, choices] = await Promise.all([
+  const [days, choices, team] = await Promise.all([
     deps.db.listRegistrationDays(registration.id),
     deps.db.listWorkshopChoices(registration.id),
+    teamSummary(deps, registration),
   ]);
   return {
     reference: registration.reference,
@@ -109,6 +139,7 @@ async function summary(deps, registration, nowMs) {
       organization: attendee.organization,
       locale: attendee.locale,
     },
+    team,
     editable: registration.status === 'active' && nowMs <= FREEZE_AT,
   };
 }
@@ -174,6 +205,35 @@ export async function manageUpdateHandler(req, deps, params) {
   }
   const value = result.value;
 
+  // Day 4 (the hackathon) requires a team (spec rule, same
+  // team:team_required code as the registration path): a team-less
+  // registration cannot add it here either.
+  if (value.days.includes(HACKATHON_DAY) && !registration.team_id) {
+    return json(
+      { error: 'validation_failed', errors: [{ field: 'team', code: 'team_required' }] },
+      422,
+    );
+  }
+
+  // Team rename is leader-only (spec: the leader owns the team name;
+  // it propagates to every member through the teams row).
+  const isLeader = registration.is_team_leader === true && Boolean(registration.team_id);
+  if (value.teamName !== null && !isLeader) {
+    return json(
+      { error: 'validation_failed', errors: [{ field: 'team_name', code: 'team_name_leader_only' }] },
+      422,
+    );
+  }
+  const currentTeam = registration.team_id ? await db.findTeamById(registration.team_id) : null;
+  const renamesTeam = value.teamName !== null && value.teamName !== currentTeam?.name;
+  // Removing Day 4 (the hackathon) leaves the team. The checked-in
+  // lock below runs before any write, so a checked-in Day 4 keeps the
+  // membership untouched. The condition is enforced, not assumed: a
+  // team-linked registration whose stored days already lack Day 4
+  // (manual edit, future path) still clears the link on save.
+  const leavesTeam =
+    Boolean(registration.team_id) && !value.days.includes(HACKATHON_DAY);
+
   // A day with a check-in is locked: the attendee was physically there.
   const removedDays = currentDays.filter((day) => !value.days.includes(day));
   for (const day of removedDays) {
@@ -183,13 +243,20 @@ export async function manageUpdateHandler(req, deps, params) {
   }
 
   // Apply, rolling back to the captured state if a write fails midway so
-  // the registration is never left half-updated.
+  // the registration is never left half-updated. Team writes ride in
+  // the same write set: rename first (still leader), then leaving.
   try {
     if (Object.keys(value.attendeePatch).length > 0) {
       await db.updateAttendee(attendee.id, value.attendeePatch);
     }
     await db.setRegistrationDays(registration.id, value.days);
     await db.setWorkshopChoices(registration.id, value.choices);
+    if (renamesTeam) {
+      await db.updateTeam(registration.team_id, { name: value.teamName });
+    }
+    if (leavesTeam) {
+      await db.updateRegistration(registration.id, { team_id: null, is_team_leader: false });
+    }
   } catch (err) {
     console.error('manage update write failed, rolling back:', err);
     try {
@@ -201,6 +268,15 @@ export async function manageUpdateHandler(req, deps, params) {
       });
       await db.setRegistrationDays(registration.id, currentDays);
       await db.setWorkshopChoices(registration.id, currentChoices);
+      if (renamesTeam && currentTeam) {
+        await db.updateTeam(registration.team_id, { name: currentTeam.name });
+      }
+      if (leavesTeam) {
+        await db.updateRegistration(registration.id, {
+          team_id: registration.team_id,
+          is_team_leader: registration.is_team_leader,
+        });
+      }
     } catch {
       // Best effort only; the original error is the one that matters.
     }

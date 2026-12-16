@@ -32,6 +32,16 @@ heads — never in chat, git, screenshots, or this file.
       `004_record_pin_failure.sql`,
       `005_batch_send_uniques.sql`,
       `006_outbox_last_error.sql`.
+- [ ] SQL editor: run `supabase/migrations/007_teams.sql` (hackathon
+      teams table + registration team columns) **before pushing the
+      team-registration code** — added 2026-12-16 with that feature.
+      Every registration insert writes `team_id`/`is_team_leader` and
+      the admin export selects them, so if the Vercel deploy lands
+      first, public registration and the admin endpoints return 500
+      until the SQL runs. Apply 007, run both verify queries, then
+      push. Verify: `select count(*) from teams;` returns 0 and
+      `select team_id, is_team_leader from registrations limit 1;`
+      runs without error.
 - [x] SQL editor: run `supabase/seed.sql`.
 - [x] Verify: `select slug, slot, sort_order from workshops order by sort_order;`
       returns exactly 6 rows with the provisional slots
@@ -93,6 +103,22 @@ test registrations, and tick each one off:
       gone; stats return to zero.
 - [ ] Door manual search with two tokens ("First Last") finds the
       attendee.
+- [ ] Hackathon team (test mode): register a 3-member team (Day 4) →
+      3 confirmation emails arrive (each with its own QR + team
+      line); the confirmation panel lists all 3 outcomes.
+- [ ] Hackathon team duplicate member: a member email that is
+      already registered → "already registered" outcome + manage-link
+      email, no second active row.
+- [ ] Hackathon team manage: leader renames the team → every
+      member's manage page shows the new name; a member removing
+      Day 4 leaves the team; Day 4 without a team → 422
+      `team_required`.
+- [ ] Hackathon teams in admin: `/admin` team list matches SQL
+      (leader, members, active counts); stats `hackathon_teams`
+      matches; CSV export carries `team_name`/`team_role`.
+- [ ] Hackathon walk-in team at the door: staff registers a 2-member
+      team in walk-in mode; both QRs scan "welcome" on Day 4
+      (`?day=2027-04-16` rehearsal).
 
 ## 2. Vercel environment variables
 
@@ -393,6 +419,10 @@ In this order:
       organization cleared, registrations cancelled, manage tokens
       nulled). Verify a sample QR is refused and the export shows no
       personal data.
+- [ ] **Same anonymization pass:** delete every `teams` row in
+      Supabase (`delete from teams;` — the FK nulls the team link on
+      the anonymized registrations). Team names are free text that
+      can carry people's names, so they must not outlive the scrub.
 - [ ] **Backup retention:** delete `backups` bucket objects and
       backup emails older than the anonymization date, so no
       pre-anonymization CSV survives the scrub. Keep only the final

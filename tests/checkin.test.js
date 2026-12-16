@@ -682,3 +682,282 @@ test('walk-in during the closed period is test data (purged before opening)', as
   const stored = await db.findRegistrationByReference(body.reference);
   assert.equal(stored.is_test, true);
 });
+
+// --- walk-in hackathon teams (spec 2026-12-16) ---
+
+const DAY4 = new Date('2027-04-16T09:00:00Z');
+
+const teamWalkinBody = (overrides = {}) => walkinBody({
+  days: ['2027-04-16'],
+  workshop_am: null,
+  workshop_pm: null,
+  team: {
+    name: 'Door Team',
+    members: [
+      {
+        first_name: 'Mina',
+        last_name: 'Member',
+        email: 'mina@example.ma',
+        phone: '+212 600 000 002',
+        city: 'Tangier',
+        profile: 'developer',
+        organization: '',
+      },
+    ],
+  },
+  ...overrides,
+});
+
+test('walk-in team of 2: team + members created, outcomes, both checked in', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const res = await handleRequest(post('/api/checkin/walkin', teamWalkinBody(), doorCookie), makeDeps(db, DAY4));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.result, 'registered');
+  assert.equal(body.team.name, 'Door Team');
+  assert.equal(body.team.members.length, 2);
+  assert.equal(body.team.members[0].status, 'registered');
+  assert.equal(body.team.members[0].reference, body.reference);
+  assert.equal(body.team.members[0].checkin.result, 'welcome');
+  assert.equal(body.team.members[1].name, 'Mina Member');
+  assert.equal(body.team.members[1].status, 'registered');
+  assert.match(body.team.members[1].reference, /^SLW-2027-[A-Z2-9]{6}$/);
+  assert.equal(body.team.members[1].checkin.result, 'welcome');
+  assert.equal(body.checkin.result, 'welcome');
+
+  const teams = await db.listTeams();
+  assert.equal(teams.length, 1);
+  const leader = await db.findRegistrationByReference(body.reference);
+  assert.equal(leader.team_id, teams[0].id);
+  assert.equal(leader.is_team_leader, true);
+  const member = await db.findRegistrationByReference(body.team.members[1].reference);
+  assert.equal(member.team_id, teams[0].id);
+  assert.equal(member.is_team_leader, false);
+  assert.deepEqual(await db.listRegistrationDays(member.id), ['2027-04-16']);
+  assert.ok(await db.findCheckin(leader.id, '2027-04-16'));
+  assert.ok(await db.findCheckin(member.id, '2027-04-16'));
+  const emails = [...db.tables.email_outbox.values()];
+  assert.equal(emails.filter((e) => e.kind === 'confirmation').length, 2);
+});
+
+test('walk-in Day 4 without a team: 422 team_required, nothing created', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const res = await handleRequest(
+    post('/api/checkin/walkin', walkinBody({ days: ['2027-04-16'], workshop_am: null, workshop_pm: null }), doorCookie),
+    makeDeps(db, DAY4),
+  );
+  assert.equal(res.status, 422);
+  assert.ok((await res.json()).errors.some((e) => e.field === 'team' && e.code === 'team_required'));
+  assert.equal(db.tables.registrations.size, 0);
+  assert.equal((await db.listTeams()).length, 0);
+});
+
+test('walk-in team with a duplicate member: already_registered outcome, no duplicate row', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  // Seeded WITHOUT Day 4: at the door the duplicate member attaches to
+  // the team (staff-authenticated), gains Day 4, and is admitted.
+  const seeded = await seedRegistration(db, { email: 'mina@example.ma', days: ['2027-04-13'], choices: [] });
+  const res = await handleRequest(post('/api/checkin/walkin', teamWalkinBody(), doorCookie), makeDeps(db, DAY4));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.team.members[1].status, 'already_registered');
+  assert.equal(body.team.members[1].reference, seeded.reference);
+  assert.equal(body.team.members[1].checkin.result, 'welcome');
+  assert.equal((await db.findRegistrationsByAttendeeId(seeded.attendee.id)).length, 1);
+  const member = await db.findRegistrationById(seeded.registration.id);
+  const teams = await db.listTeams();
+  assert.equal(teams.length, 1);
+  assert.equal(member.team_id, teams[0].id);
+  assert.equal(member.is_team_leader, false);
+  assert.deepEqual(await db.listRegistrationDays(member.id), ['2027-04-13', '2027-04-16']);
+  assert.ok(await db.findCheckin(member.id, '2027-04-16'));
+  const emails = [...db.tables.email_outbox.values()];
+  // Leader + attached member each get a confirmation (team line);
+  // no manage-link email at the door.
+  assert.equal(emails.filter((e) => e.kind === 'confirmation').length, 2);
+  assert.equal(emails.filter((e) => e.kind === 'manage_link').length, 0);
+});
+
+test('walk-in team duplicate member already in another team: link untouched', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const seeded = await seedRegistration(db, { email: 'mina@example.ma', days: ['2027-04-16'], choices: [] });
+  const otherTeam = await db.createTeam({ name: 'Other Team', leader_registration_id: seeded.registration.id });
+  await db.updateRegistration(seeded.registration.id, { team_id: otherTeam.id, is_team_leader: true });
+  const res = await handleRequest(post('/api/checkin/walkin', teamWalkinBody(), doorCookie), makeDeps(db, DAY4));
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.team.members[1].status, 'already_registered');
+  assert.equal(body.team.members[1].checkin.result, 'welcome');
+  const member = await db.findRegistrationById(seeded.registration.id);
+  assert.equal(member.team_id, otherTeam.id);
+  assert.equal(member.is_team_leader, true);
+});
+
+test('walk-in team whose leader is already registered (teamless): team attaches, Day 4 added', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedRegistration(db, { email: 'walkin@example.ma', days: ['2027-04-13'], choices: [] });
+  const res = await handleRequest(
+    post('/api/checkin/walkin', teamWalkinBody({ days: ['2027-04-13', '2027-04-16'] }), doorCookie),
+    makeDeps(db),
+  );
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.result, 'registered');
+  assert.equal(body.reference, seeded.reference);
+  assert.equal(body.team.members[0].status, 'already_registered');
+  assert.equal(body.team.members[0].checkin.result, 'welcome');
+  assert.equal(body.team.members[1].status, 'registered');
+  const leader = await db.findRegistrationById(seeded.registration.id);
+  assert.ok(leader.team_id);
+  assert.equal(leader.is_team_leader, true);
+  assert.deepEqual(await db.listRegistrationDays(leader.id), ['2027-04-13', '2027-04-16']);
+  const teams = await db.listTeams();
+  assert.equal(teams.length, 1);
+  assert.equal(teams[0].leader_registration_id, leader.id);
+});
+
+test('walk-in team attach: submitted Day-2 choices replace the leader prior choices', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const seeded = await seedRegistration(db, {
+    email: 'walkin@example.ma',
+    days: ['2027-04-13', '2027-04-14'],
+    choices: [
+      { workshop_id: 'w-am-1', slot: 'am' },
+      { workshop_id: 'w-pm-2', slot: 'pm' },
+    ],
+  });
+  const res = await handleRequest(
+    post(
+      '/api/checkin/walkin',
+      teamWalkinBody({ days: ['2027-04-14', '2027-04-16'], workshop_am: 'w-am-2', workshop_pm: 'w-pm-1' }),
+      doorCookie,
+    ),
+    makeDeps(db, DAY4),
+  );
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.team.members[0].status, 'already_registered');
+  const leaderChoices = (await db.listWorkshopChoices(seeded.registration.id))
+    .map((c) => `${c.slot}:${c.workshop_id}`)
+    .sort();
+  assert.deepEqual(leaderChoices, ['am:w-am-2', 'pm:w-pm-1']);
+  const member = await db.findRegistrationByReference(body.team.members[1].reference);
+  const memberChoices = (await db.listWorkshopChoices(member.id))
+    .map((c) => `${c.slot}:${c.workshop_id}`)
+    .sort();
+  assert.deepEqual(memberChoices, ['am:w-am-2', 'pm:w-pm-1']);
+});
+
+test('walk-in team attach: without Day 2 submitted the leader keeps prior choices', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const seeded = await seedRegistration(db, {
+    email: 'walkin@example.ma',
+    days: ['2027-04-13', '2027-04-14'],
+    choices: [
+      { workshop_id: 'w-am-1', slot: 'am' },
+      { workshop_id: 'w-pm-2', slot: 'pm' },
+    ],
+  });
+  const res = await handleRequest(
+    post(
+      '/api/checkin/walkin',
+      teamWalkinBody({ days: ['2027-04-13', '2027-04-16'], workshop_am: null, workshop_pm: null }),
+      doorCookie,
+    ),
+    makeDeps(db, DAY4),
+  );
+  assert.equal(res.status, 201);
+  const leaderChoices = (await db.listWorkshopChoices(seeded.registration.id))
+    .map((c) => `${c.slot}:${c.workshop_id}`)
+    .sort();
+  assert.deepEqual(leaderChoices, ['am:w-am-1', 'pm:w-pm-2']);
+});
+
+test('walk-in team attach failure rolls back leader choices and member link', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const leader = await seedRegistration(db, {
+    email: 'walkin@example.ma',
+    days: ['2027-04-13', '2027-04-14'],
+    choices: [
+      { workshop_id: 'w-am-1', slot: 'am' },
+      { workshop_id: 'w-pm-2', slot: 'pm' },
+    ],
+  });
+  const mina = await seedRegistration(db, { email: 'mina@example.ma', days: ['2027-04-13'], choices: [] });
+  // Omar (second member) is the first createRegistration call: leader
+  // and Mina are duplicates. Fail it after both attaches happened.
+  const failingDb = {
+    ...db,
+    createRegistration: async () => {
+      throw new Error('db exploded on member 2');
+    },
+  };
+  const body = teamWalkinBody({
+    days: ['2027-04-14', '2027-04-16'],
+    workshop_am: 'w-am-2',
+    workshop_pm: 'w-pm-1',
+    team: {
+      name: 'Door Team',
+      members: [
+        {
+          first_name: 'Mina', last_name: 'Member', email: 'mina@example.ma',
+          phone: '+212 600 000 002', city: 'Tangier', profile: 'developer', organization: '',
+        },
+        {
+          first_name: 'Omar', last_name: 'Haddad', email: 'omar@example.ma',
+          phone: '+212 600 000 003', city: 'Tangier', profile: 'student', organization: '',
+        },
+      ],
+    },
+  });
+  const originalError = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await handleRequest(post('/api/checkin/walkin', body, doorCookie), makeDeps(failingDb, DAY4));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(res.status, 500);
+  assert.equal((await db.listTeams()).length, 0);
+  const leaderAfter = await db.findRegistrationById(leader.registration.id);
+  assert.equal(leaderAfter.team_id ?? null, null);
+  assert.equal(leaderAfter.is_team_leader, false);
+  assert.deepEqual(await db.listRegistrationDays(leaderAfter.id), ['2027-04-13', '2027-04-14']);
+  const leaderChoices = (await db.listWorkshopChoices(leaderAfter.id))
+    .map((c) => `${c.slot}:${c.workshop_id}`)
+    .sort();
+  assert.deepEqual(leaderChoices, ['am:w-am-1', 'pm:w-pm-2']);
+  const minaAfter = await db.findRegistrationById(mina.registration.id);
+  assert.equal(minaAfter.team_id ?? null, null);
+  assert.deepEqual(await db.listRegistrationDays(minaAfter.id), ['2027-04-13']);
+  assert.equal(await db.findAttendeeByEmail('omar@example.ma'), null);
+});
+
+test('walk-in team whose leader already has a team: already_registered, nothing created', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const seeded = await seedRegistration(db, { email: 'walkin@example.ma', days: ['2027-04-16'], choices: [] });
+  const existingTeam = await db.createTeam({ name: 'Old Team', leader_registration_id: seeded.registration.id });
+  await db.updateRegistration(seeded.registration.id, { team_id: existingTeam.id, is_team_leader: true });
+  const res = await handleRequest(post('/api/checkin/walkin', teamWalkinBody(), doorCookie), makeDeps(db, DAY4));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.result, 'already_registered');
+  assert.equal(body.reference, seeded.reference);
+  assert.equal(body.checkin.result, 'welcome');
+  assert.equal((await db.listTeams()).length, 1);
+  assert.equal(await db.findAttendeeByEmail('mina@example.ma'), null);
+});
+
+test('walk-in team during the closed period: every member is test data', async () => {
+  const { db, doorCookie } = await setup(DAY4);
+  const res = await handleRequest(
+    post('/api/checkin/walkin', teamWalkinBody(), doorCookie),
+    makeDeps(db, DAY4, { registrationOpen: false }),
+  );
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.is_test, true);
+  const member = await db.findRegistrationByReference(body.team.members[1].reference);
+  assert.equal(member.is_test, true);
+});

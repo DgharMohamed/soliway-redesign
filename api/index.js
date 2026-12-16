@@ -37,6 +37,7 @@ import {
 } from './_lib/handlers/checkin.js';
 import {
   adminStatsHandler,
+  adminTeamsHandler,
   adminAttendeesHandler,
   adminCheckinsHandler,
   adminExportCsvHandler,
@@ -91,6 +92,7 @@ const routes = [
   ['GET', '/api/checkin/search', checkinSearchHandler],
   ['POST', '/api/checkin/walkin', checkinWalkinHandler],
   ['GET', '/api/admin/stats', adminStatsHandler],
+  ['GET', '/api/admin/teams', adminTeamsHandler],
   ['GET', '/api/admin/attendees', adminAttendeesHandler],
   ['GET', '/api/admin/checkins', adminCheckinsHandler],
   ['GET', '/api/admin/export.csv', adminExportCsvHandler],

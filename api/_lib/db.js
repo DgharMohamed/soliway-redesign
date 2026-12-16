@@ -244,6 +244,8 @@ export function createDb(client, { pageSize = 1000 } = {}) {
             manage_token_hash: r.manage_token_hash ?? null,
             manage_token_expires_at: r.manage_token_expires_at ?? null,
             is_test: r.is_test ?? false,
+            team_id: r.team_id ?? null,
+            is_team_leader: r.is_team_leader ?? false,
           })
           .select()
           .single(),
@@ -278,6 +280,20 @@ export function createDb(client, { pageSize = 1000 } = {}) {
         await client.from('registrations').select('*').eq('manage_token_hash', hash).limit(1),
       );
       return rows[0] ?? null;
+    },
+
+    // Rollback primitives for multi-row creations (team registration):
+    // child rows cascade via FK on delete, as in purgeTestData.
+    async deleteRegistration(id) {
+      unwrap(await client.from('registrations').delete().eq('id', id));
+    },
+
+    async deleteAttendee(id) {
+      unwrap(await client.from('attendees').delete().eq('id', id));
+    },
+
+    async deleteTeam(id) {
+      unwrap(await client.from('teams').delete().eq('id', id));
     },
 
     async updateRegistration(id, patch) {
@@ -326,6 +342,70 @@ export function createDb(client, { pageSize = 1000 } = {}) {
 
     async listRegistrationDays(id) {
       return daysOf(id);
+    },
+
+    // --- teams (hackathon, migration 007) ---
+    async createTeam(t) {
+      return unwrap(
+        await client
+          .from('teams')
+          .insert({
+            name: t.name,
+            leader_registration_id: t.leader_registration_id ?? null,
+          })
+          .select()
+          .single(),
+      );
+    },
+
+    async findTeamById(id) {
+      const rows = unwrap(await client.from('teams').select('*').eq('id', id).limit(1));
+      return rows[0] ?? null;
+    },
+
+    async updateTeam(id, patch) {
+      const rows = unwrap(await client.from('teams').update(patch).eq('id', id).select());
+      if (!rows[0]) throw notFound('team');
+      return rows[0];
+    },
+
+    async listTeams() {
+      return fetchAllPages(() =>
+        client.from('teams').select('*').order('created_at').order('id'),
+      );
+    },
+
+    async listRegistrationsByTeamId(teamId) {
+      return fetchAllPages(() =>
+        client
+          .from('registrations')
+          .select('*')
+          .eq('team_id', teamId)
+          .order('created_at')
+          .order('id'),
+      );
+    },
+
+    async deleteOrphanTeams() {
+      // Teams whose registrations all left (Day-4 removal clears
+      // team_id) or were purged. The registrations FK is on delete
+      // set null, so deleting an orphan touches nothing else.
+      const teams = await fetchAllPages(() =>
+        client.from('teams').select('id').order('id'),
+      );
+      if (!teams.length) return 0;
+      const linked = await fetchAllPages(() =>
+        client
+          .from('registrations')
+          .select('team_id')
+          .not('team_id', 'is', null)
+          .order('id'),
+      );
+      const linkedIds = new Set(linked.map((r) => r.team_id));
+      const orphans = teams.filter((t) => !linkedIds.has(t.id)).map((t) => t.id);
+      if (!orphans.length) return 0;
+      unwrap(await client.from('teams').delete().in('id', orphans));
+      return orphans.length;
     },
 
     // --- workshops & choices ---
@@ -654,7 +734,7 @@ export function createDb(client, { pageSize = 1000 } = {}) {
         let query = client
           .from('registrations')
           .select(
-            'id, attendee_id, reference, status, is_test, created_at, attendees(first_name, last_name, email, phone, city, profile, organization, locale, consent_at), registration_days(day), workshop_choices(workshop_id, slot)',
+            'id, attendee_id, reference, status, is_test, created_at, team_id, is_team_leader, teams(name), attendees(first_name, last_name, email, phone, city, profile, organization, locale, consent_at), registration_days(day), workshop_choices(workshop_id, slot)',
           );
         if (!includeTest) query = query.eq('is_test', false);
         return query.order('reference').order('id');
@@ -678,6 +758,9 @@ export function createDb(client, { pageSize = 1000 } = {}) {
         workshops: (reg.workshop_choices ?? [])
           .map((c) => ({ workshop_id: c.workshop_id, slot: c.slot }))
           .sort((x, y) => x.slot.localeCompare(y.slot)),
+        team_id: reg.team_id ?? null,
+        is_team_leader: reg.is_team_leader === true,
+        team_name: reg.teams?.name ?? null,
         created_at: reg.created_at,
       }));
     },
@@ -690,7 +773,10 @@ export function createDb(client, { pageSize = 1000 } = {}) {
           .eq('is_test', true)
           .order('id'),
       );
-      if (!testRegs.length) return 0;
+      if (!testRegs.length) {
+        await this.deleteOrphanTeams();
+        return 0;
+      }
       const regIds = testRegs.map((r) => r.id);
       // Child rows cascade via FK on delete; delete registrations, then drop
       // attendees left without any registration.
@@ -709,6 +795,9 @@ export function createDb(client, { pageSize = 1000 } = {}) {
       if (orphaned.length) {
         unwrap(await client.from('attendees').delete().in('id', orphaned));
       }
+      // Test teams lose their registrations above; drop the team rows
+      // left behind (real teams with surviving members are untouched).
+      await this.deleteOrphanTeams();
       return testRegs.length;
     },
 

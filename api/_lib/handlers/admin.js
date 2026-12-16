@@ -1,6 +1,7 @@
 // Organizer admin endpoints (role `admin` only) and the daily cron.
 //
 //   GET  /api/admin/stats          totals, per-day and per-workshop counts
+//   GET  /api/admin/teams          hackathon teams with members and flags
 //   GET  /api/admin/attendees      searchable, filterable registration rows
 //   GET  /api/admin/checkins       per-entry door log for one day
 //   GET  /api/admin/export.csv     spreadsheet download (also the door-list source)
@@ -115,10 +116,12 @@ export async function adminStatsHandler(req, deps) {
     const workshopCounts = new Map(workshops.map((w) => [String(w.id), 0]));
     let totalActive = 0;
     let totalCancelled = 0;
+    const activeTeamIds = new Set();
 
     for (const row of rows) {
       if (row.status === 'active') {
         totalActive += 1;
+        if (row.team_id) activeTeamIds.add(String(row.team_id));
         for (const day of row.days) {
           if (day in byDay) byDay[day] += 1;
         }
@@ -139,6 +142,9 @@ export async function adminStatsHandler(req, deps) {
     return json({
       total_active: totalActive,
       total_cancelled: totalCancelled,
+      // Teams with at least one active member (test teams follow the
+      // same include_test rule as every other stat).
+      hackathon_teams: activeTeamIds.size,
       by_day: byDay,
       workshops: workshops.map((w) => ({
         id: w.id,
@@ -152,6 +158,72 @@ export async function adminStatsHandler(req, deps) {
       emails,
       include_test: includeTest,
     });
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}
+
+// Anonymize scrubs both name parts to 'Anonymized'; collapse the
+// duplicate so listings read "Anonymized", not twice.
+function displayName(row) {
+  if (!row) return '';
+  return row.first_name === 'Anonymized' && row.last_name === 'Anonymized'
+    ? 'Anonymized'
+    : [row.first_name, row.last_name].filter(Boolean).join(' ');
+}
+
+// GET /api/admin/teams — hackathon teams for organizer follow-up.
+// Built from the same export rows as stats/CSV so the include_test
+// rule matches: without ?include_test=1, test registrations (and
+// therefore test teams) never appear. Cancelled members stay listed
+// with their status; a team under 2 active members is flagged
+// below_minimum (nothing auto-cancels — organizers follow up).
+export async function adminTeamsHandler(req, deps) {
+  try {
+    await requireAdmin(req, deps);
+    const includeTest = includeTestFromQuery(req);
+    const [teams, rows] = await Promise.all([
+      deps.db.listTeams(),
+      deps.db.exportRows({ includeTest }),
+    ]);
+    const membersByTeam = new Map();
+    for (const row of rows) {
+      if (!row.team_id) continue;
+      const members = membersByTeam.get(String(row.team_id)) ?? [];
+      members.push(row);
+      membersByTeam.set(String(row.team_id), members);
+    }
+    const listed = [];
+    for (const team of teams) {
+      const memberRows = membersByTeam.get(String(team.id)) ?? [];
+      // A team with no visible members is a test team (excluded) or
+      // an orphan awaiting purge; neither belongs on this list.
+      if (!memberRows.length) continue;
+      const members = memberRows
+        .map((row) => ({
+          name: displayName(row),
+          reference: row.reference,
+          status: row.status,
+          is_leader: row.is_team_leader === true,
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.is_leader) - Number(a.is_leader) || a.reference.localeCompare(b.reference),
+        );
+      const leader = members.find((m) => m.is_leader) ?? null;
+      const activeCount = members.filter((m) => m.status === 'active').length;
+      listed.push({
+        id: team.id,
+        name: team.name,
+        leader: leader
+          ? { name: leader.name, reference: leader.reference, status: leader.status }
+          : null,
+        members,
+        active_count: activeCount,
+        below_minimum: activeCount < 2,
+      });
+    }
+    return json({ teams: listed });
   } catch (err) {
     return mapAuthError(err);
   }
@@ -345,13 +417,7 @@ export async function adminCheckinsHandler(req, deps) {
       .sort((a, b) => String(a.checked_in_at).localeCompare(String(b.checked_in_at)))
       .map((c) => {
         const row = rowByRegistration.get(c.registration_id);
-        // Anonymize scrubs both name parts to 'Anonymized'; collapse
-        // the duplicate so the log reads "Anonymized", not twice.
-        const name = !row
-          ? ''
-          : row.first_name === 'Anonymized' && row.last_name === 'Anonymized'
-            ? 'Anonymized'
-            : [row.first_name, row.last_name].filter(Boolean).join(' ');
+        const name = displayName(row);
         return {
           reference: row?.reference ?? null,
           name,
