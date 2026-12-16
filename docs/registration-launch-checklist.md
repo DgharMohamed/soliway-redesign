@@ -125,10 +125,10 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
       (agent Kanishaw K.; triggered by failed logins from the IP),
       all 4 records added, Zoho MX/SPF/DKIM untouched, and all 4
       confirmed live in public DNS the same day.
-- [ ] Wait for Resend to mark the domain **Verified** (DNS can take
-      up to a few hours). 2026-12-16 10:55 UTC: `send` CNAME
-      Verified; DKIM TXT and `rsend` CNAME still Pending in
-      Resend despite being live in public DNS — recheck pending.
+- [x] Wait for Resend to mark the domain **Verified** (DNS can take
+      up to a few hours). Verified 2026-12-16 10:58 UTC: DKIM TXT
+      and both CNAMEs (`rsend`, `send`) Verified; "Domain verified:
+      Your domain is ready to send emails."
 - [x] Put the API key in Vercel (`RESEND_API_KEY`, section 2) —
       key "soliways-registration" (Sending access) created and
       stored in Vercel 2026-12-16; redeploy happens in section 4.

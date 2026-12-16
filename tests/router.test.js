@@ -23,7 +23,8 @@ test('matchPattern parses :param segments', () => {
 });
 
 test('default handler with malformed Supabase env fails closed as server_config, never throws', async () => {
-  const { default: handler } = await import('../api/[...path].js');
+  const { default: entry } = await import('../api/[...path].js');
+  const handler = entry.fetch;
   const saved = {
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,

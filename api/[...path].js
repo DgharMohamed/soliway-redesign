@@ -155,6 +155,12 @@ function realDeps() {
   };
 }
 
-export default function handler(req) {
-  return handleRequest(req, realDeps());
-}
+// Web-handler form: a bare default-exported function is invoked by
+// @vercel/node with a Node-style req (relative url, no Web Request API),
+// which crashed production on 2026-12-16. `{ fetch }` guarantees a Web
+// Request, which every handler in _lib expects.
+export default {
+  fetch(req) {
+    return handleRequest(req, realDeps());
+  },
+};
