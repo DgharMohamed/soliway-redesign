@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest } from '../api/[...path].js';
+import { handleRequest } from '../api/index.js';
 import { createFakeDb } from './helpers/fake-db.js';
 import { issueManageToken, hashManageToken } from '../api/_lib/tokens.js';
 import { resetManageRateLimits, FREEZE_AT } from '../api/_lib/handlers/manage.js';

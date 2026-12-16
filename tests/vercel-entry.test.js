@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import entry from '../api/[...path].js';
+import entry from '../api/index.js';
 
 test('vercel entry default-exports a Web handler object with fetch', () => {
   assert.equal(typeof entry, 'object');

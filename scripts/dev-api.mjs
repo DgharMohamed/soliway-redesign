@@ -15,7 +15,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleRequest } from '../api/[...path].js';
+import { handleRequest } from '../api/index.js';
 import { createFakeDb } from '../tests/helpers/fake-db.js';
 import { hashPin } from '../api/_lib/auth.js';
 import { signQrToken, hashManageToken } from '../api/_lib/tokens.js';

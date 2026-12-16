@@ -1,11 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest, matchPattern } from '../api/[...path].js';
+import { handleRequest, matchPattern } from '../api/index.js';
 
 test('GET /api/health returns ok', async () => {
   const res = await handleRequest(new Request('http://x/api/health'), { db: {}, now: () => new Date() });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { ok: true });
+});
+
+test('rewritten multi-segment path routes via ?path= (Vercel /api/index rewrite)', async () => {
+  const res = await handleRequest(new Request('http://x/api/index?path=staff%2Fme'), {
+    db: {},
+    now: () => new Date(),
+    staffSessionSecret: 'test-secret',
+  });
+  assert.equal(res.status, 401);
 });
 
 test('unknown route returns 404 json', async () => {
@@ -23,7 +32,7 @@ test('matchPattern parses :param segments', () => {
 });
 
 test('default handler with malformed Supabase env fails closed as server_config, never throws', async () => {
-  const { default: entry } = await import('../api/[...path].js');
+  const { default: entry } = await import('../api/index.js');
   const handler = entry.fetch;
   const saved = {
     SUPABASE_URL: process.env.SUPABASE_URL,

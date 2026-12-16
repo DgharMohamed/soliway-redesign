@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest } from '../api/[...path].js';
+import { handleRequest } from '../api/index.js';
 import { createFakeDb } from './helpers/fake-db.js';
 import { validateRegistration } from '../api/_lib/validate.js';
 import { resetRateLimits } from '../api/_lib/handlers/register.js';

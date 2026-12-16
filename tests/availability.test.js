@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest } from '../api/[...path].js';
+import { handleRequest } from '../api/index.js';
 import { createFakeDb } from './helpers/fake-db.js';
 
 // Seed six workshops with sort_order interleaved across slots so the

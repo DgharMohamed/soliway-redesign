@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest } from '../api/[...path].js';
+import { handleRequest } from '../api/index.js';
 import { createFakeDb } from './helpers/fake-db.js';
 import { signQrToken, verifyQrToken, hashManageToken } from '../api/_lib/tokens.js';
 import { issueSession, SESSION_COOKIE } from '../api/_lib/auth.js';
