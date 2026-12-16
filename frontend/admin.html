@@ -9,8 +9,9 @@
   <link rel="icon" type="image/png" href="/assets/img/logo-s.png">
   <link rel="stylesheet" href="/assets/css/app.css">
   <style>
-    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf}
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c}
     *{box-sizing:border-box}
+    [hidden]{display:none!important}
     body{margin:0;min-height:100vh;background:linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,system-ui,sans-serif}
     a{color:var(--teal)}
     .wrap{width:min(1080px,calc(100% - 32px));margin:0 auto;padding:16px 0 56px}
@@ -50,12 +51,50 @@
     table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
     th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(32,51,74,.7);vertical-align:top}
     th{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-    .chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin-left:8px}
-    .chip-active{background:rgba(29,122,79,.3);color:#9fe8c0}
-    .chip-cancelled{background:rgba(160,32,32,.3);color:#ffb3b3}
-    .chip-test{background:#e0b46c;color:#3a2a00}
-    .toggle{display:flex;align-items:center;gap:8px;color:#c7d2e2}
+    .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin:0 6px 4px 0;color:#c7d2e2;background:rgba(10,20,36,.7)}
+    .chip-active{color:var(--teal);border-color:#24586a;background:rgba(66,213,207,.12)}
+    .chip-cancelled{color:var(--error);border-color:#6a2424;background:rgba(255,156,156,.08)}
+    .chip-test{color:var(--amber);border-style:dashed}
+    .chip-team{color:#c7d2e2}
+    .chip-team-leader{color:var(--teal);border-color:#24586a;background:rgba(66,213,207,.12)}
+    .chip-none{color:var(--muted)}
+    .status-ok{color:var(--teal);border-color:#24586a}
+    .status-warn{color:var(--amber);border-color:#6a5a24}
+    .status-bad{color:var(--error);border-color:#6a2424;background:rgba(255,156,156,.08)}
+    .ref-chip{font-family:ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:2px 10px;background:#0d182a;white-space:nowrap}
+    .att-name{display:block;font-weight:700}
+    .att-email{display:block;color:var(--muted);font-size:13px}
+    .day-mini{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid var(--line);border-radius:9px;margin:0 4px 4px 0;color:var(--muted);font-size:13px;font-weight:700;background:rgba(10,20,36,.7)}
+    .day-mini.is-on{border-color:var(--teal);background:rgba(66,213,207,.16);color:var(--white)}
+    .team-name{font-weight:700}
+    .member-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;margin:0 6px 4px 0;color:#c7d2e2;background:rgba(10,20,36,.7)}
+    .member-pill .member-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);flex:0 0 auto}
+    .member-pill.is-cancelled{color:var(--muted);text-decoration:line-through}
+    .member-pill.is-cancelled .member-dot{background:#5a6b80}
+    .card .sub{display:block;color:var(--amber);font-size:13px;font-weight:700;margin-top:2px}
+    .card-alert{border-color:#6a2424;background:rgba(255,156,156,.07)}
+    .card-alert .value{color:var(--error)}
+    .pill-row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+    .pill{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(10,20,36,.7);color:#c7d2e2;font:inherit;font-weight:600;cursor:pointer}
+    .pill:hover{border-color:var(--teal);color:var(--white)}
+    .pill:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .pill[aria-pressed="true"]{border-color:var(--teal);background:rgba(66,213,207,.15);color:var(--white)}
+    .empty-state{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--muted);text-align:center}
+    .toggle{display:flex;align-items:center;gap:10px;color:#c7d2e2;cursor:pointer;min-height:44px}
+    .toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:52px;height:30px;border-radius:999px;border:1px solid var(--line);background:#0d182a;position:relative;cursor:pointer;flex:0 0 auto;margin:0}
+    .toggle input[type="checkbox"]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#c7d2e2;transition:left .15s ease,background .15s ease}
+    .toggle input[type="checkbox"]:checked{background:rgba(66,213,207,.25);border-color:var(--teal)}
+    .toggle input[type="checkbox"]:checked::after{left:25px;background:var(--teal)}
+    .toggle input[type="checkbox"]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
     .result-line{color:#c7d2e2;min-height:1.2em}
+    @media(max-width:720px){
+      .table-wrap{overflow-x:visible}
+      table{min-width:0}
+      thead{display:none}
+      tbody tr{display:block;border-bottom:1px solid var(--line);padding:10px 12px}
+      tbody td{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:0;padding:6px 0;text-align:right}
+      tbody td::before{content:attr(data-label);color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding-top:4px}
+    }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
   </style>
 </head>
@@ -99,15 +138,20 @@
         <h1>Administration</h1>
         <p id="admin-error" role="alert" hidden></p>
         <div class="actions">
-          <label class="toggle"><input id="include-test" type="checkbox"> Inclure les inscriptions de test</label>
+          <label class="toggle"><input id="include-test" type="checkbox"> Inclure les tests</label>
           <button class="btn btn-ghost" id="stats-refresh" type="button">Actualiser</button>
         </div>
 
         <div class="cards">
           <div class="card"><span class="value" id="stat-active">0</span><span class="label">Inscrits actifs</span></div>
           <div class="card"><span class="value" id="stat-cancelled">0</span><span class="label">Inscrits annulés</span></div>
-          <div class="card"><span class="value" id="stat-teams">0</span><span class="label">Équipes hackathon</span></div>
+          <div class="card"><span class="value" id="stat-teams">0</span><span class="label">Équipes hackathon</span><span class="sub" id="stat-teams-sub"></span></div>
+          <div class="card"><span class="value" id="stat-checkins">0</span><span class="label" id="stat-checkins-label">Entrées (toutes journées)</span></div>
+          <div class="card" id="stat-emails-card"><span class="value" id="stat-emails-failed">0</span><span class="label">E-mails en échec</span></div>
         </div>
+
+        <div class="pill-row" id="day-pills" role="group" aria-label="Filtrer par journée"></div>
+        <p class="hint" id="day-note" role="status" aria-live="polite"></p>
 
         <div class="stat-grid">
           <div class="stat-box"><h3>Inscrits par journée</h3><ul id="stats-by-day"></ul></div>
@@ -116,31 +160,34 @@
           <div class="stat-box"><h3>Emails</h3><ul id="stats-emails"></ul></div>
         </div>
 
-        <h2>Actions</h2>
-        <div class="actions">
-          <button class="btn" id="export-btn" type="button">Exporter les inscrits (CSV)</button>
-          <button class="btn btn-ghost" id="outbox-btn" type="button">Envoyer les emails en attente</button>
-          <button class="btn btn-danger" id="purge-btn" type="button">Purger les inscriptions test</button>
+        <h2>Équipes du hackathon</h2>
+        <p class="hint" id="teams-count-line" role="status" aria-live="polite"></p>
+        <div class="filters">
+          <div class="field">
+            <label for="teams-search">Rechercher une équipe</label>
+            <input id="teams-search" type="search" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>&nbsp;</label>
+            <button class="btn btn-ghost" id="teams-refresh" type="button">Actualiser les équipes</button>
+          </div>
         </div>
-        <p class="result-line" id="outbox-result" role="status" aria-live="polite"></p>
-        <p class="result-line" id="purge-result" role="status" aria-live="polite"></p>
-        <p class="hint">L’export CSV sert aussi à imprimer les listes de secours par journée (filtrer la colonne des journées dans le tableur).</p>
-
-        <h2>Envois du lancement</h2>
-        <div class="actions">
-          <button class="btn" id="reminders-btn" type="button">Envoyer les rappels (badge + QR)</button>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Équipe</th>
+                <th>Chef d’équipe</th>
+                <th>Membres</th>
+                <th>Actifs</th>
+                <th>État</th>
+              </tr>
+            </thead>
+            <tbody id="teams-body"></tbody>
+          </table>
         </div>
-        <p class="result-line" id="reminders-result" role="status" aria-live="polite"></p>
-        <p class="hint">À envoyer le 10 avril 2027 : chaque inscrit actif (hors tests) reçoit son badge QR par e-mail. Sans doublon — relancer n’envoie rien aux personnes déjà servies ; un échec définitif est signalé et demande un coup d’œil.</p>
-        <div class="field">
-          <label for="announcement-file">Annonce d’ouverture — fichier CSV des adresses « prévenez-moi »</label>
-          <input id="announcement-file" type="file" accept=".csv,text/csv">
-          <p class="hint">CSV exporté de la boîte Zoho, colonnes email,locale (en-tête facultatif). Le fichier est lu dans le navigateur et n’est jamais conservé par le serveur.</p>
-        </div>
-        <div class="actions">
-          <button class="btn" id="announcement-btn" type="button">Envoyer l’annonce d’ouverture</button>
-        </div>
-        <p class="result-line" id="announcement-result" role="status" aria-live="polite"></p>
+        <p class="hint" id="teams-count"></p>
+        <p class="hint">Une équipe de moins de 2 membres actifs est signalée « Sous le minimum » : à relancer avant le Jour 4 (16 avril). Une équipe de 2 actifs est « À surveiller ».</p>
 
         <h2>Inscrits</h2>
         <div class="filters">
@@ -173,8 +220,8 @@
               <tr>
                 <th>Référence</th>
                 <th>Nom</th>
-                <th>E-mail</th>
                 <th>Journées</th>
+                <th>Équipe</th>
                 <th>Ateliers (matin / après-midi)</th>
                 <th>Entrées</th>
                 <th>Statut</th>
@@ -184,6 +231,7 @@
             <tbody id="attendees-body"></tbody>
           </table>
         </div>
+        <p class="empty-state" id="att-empty" hidden>Aucun inscrit ne correspond à cette recherche.</p>
         <p class="hint" id="attendees-count"></p>
         <div class="actions"><button class="btn btn-ghost" id="att-more" type="button" hidden>Charger plus</button></div>
 
@@ -219,29 +267,34 @@
         </div>
         <p class="hint" id="checkins-count"></p>
 
-        <h2>Équipes du hackathon</h2>
+        <h2>Actions</h2>
         <div class="actions">
-          <button class="btn btn-ghost" id="teams-refresh" type="button">Actualiser les équipes</button>
+          <button class="btn" id="export-btn" type="button">Exporter les inscrits (CSV)</button>
+          <button class="btn btn-ghost" id="outbox-btn" type="button">Envoyer les emails en attente</button>
+          <button class="btn btn-danger" id="purge-btn" type="button">Purger les inscriptions test</button>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Équipe</th>
-                <th>Chef d’équipe</th>
-                <th>Membres</th>
-                <th>Actifs</th>
-                <th>État</th>
-              </tr>
-            </thead>
-            <tbody id="teams-body"></tbody>
-          </table>
+        <p class="result-line" id="outbox-result" role="status" aria-live="polite"></p>
+        <p class="result-line" id="purge-result" role="status" aria-live="polite"></p>
+        <p class="hint">L’export CSV sert aussi à imprimer les listes de secours par journée (filtrer la colonne des journées dans le tableur).</p>
+
+        <h2>Envois du lancement</h2>
+        <div class="actions">
+          <button class="btn" id="reminders-btn" type="button">Envoyer les rappels (badge + QR)</button>
         </div>
-        <p class="hint" id="teams-count"></p>
-        <p class="hint">Une équipe de moins de 2 membres actifs est signalée « incomplète » : à relancer avant le Jour 4 (16 avril).</p>
+        <p class="result-line" id="reminders-result" role="status" aria-live="polite"></p>
+        <p class="hint">À envoyer le 10 avril 2027 : chaque inscrit actif (hors tests) reçoit son badge QR par e-mail. Sans doublon — relancer n’envoie rien aux personnes déjà servies ; un échec définitif est signalé et demande un coup d’œil.</p>
+        <div class="field">
+          <label for="announcement-file">Annonce d’ouverture — fichier CSV des adresses « prévenez-moi »</label>
+          <input id="announcement-file" type="file" accept=".csv,text/csv">
+          <p class="hint">CSV exporté de la boîte Zoho, colonnes email,locale (en-tête facultatif). Le fichier est lu dans le navigateur et n’est jamais conservé par le serveur.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="announcement-btn" type="button">Envoyer l’annonce d’ouverture</button>
+        </div>
+        <p class="result-line" id="announcement-result" role="status" aria-live="polite"></p>
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js?v=20261216"></script>
+  <script src="/assets/js/admin.js?v=20261216b"></script>
 </body>
 </html>

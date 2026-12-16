@@ -232,7 +232,10 @@ async function writeDaysAndChoices(deps, registration, value) {
   } catch (err) {
     console.error('registration day/choice write failed, cancelling:', err);
     try {
-      await deps.db.updateRegistration(registration.id, { status: 'cancelled' });
+      await deps.db.updateRegistration(registration.id, {
+        status: 'cancelled',
+        cancelled_at: (deps.now ? deps.now() : new Date()).toISOString(),
+      });
     } catch {
       // Best effort only; the original error is the one that matters.
     }

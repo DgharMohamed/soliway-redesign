@@ -40,7 +40,7 @@
 
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"></noscript>
   <style>
-    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf}
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c;--navy:#0b1423}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 3% 56%,#102635 0,transparent 37%),linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,sans-serif}
     a{color:var(--teal)}
@@ -79,6 +79,7 @@
     body.reg-open .pre-opening-copy{display:none}
     .field{margin:0 0 16px}
     .field label{display:block;font-weight:600;margin:0 0 6px;color:var(--white)}
+    .field-label{display:block;font-weight:600;margin:0 0 6px;color:var(--white)}
     .field input,.field select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0d182a;color:var(--white);font:inherit}
     .field input:focus,.field select:focus{outline:2px solid var(--teal);outline-offset:1px}
     .field [aria-invalid="true"]{border-color:#e06c6c}
@@ -101,6 +102,134 @@
     .hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
     @media(max-width:760px){.wrap{width:min(100% - 36px,600px)}.day{padding:24px 20px}.panel{padding:24px 20px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+    .visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+    [hidden]{display:none!important}
+    html{scroll-behavior:smooth}
+    .section-nav{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;margin:0 0 20px;background:rgba(11,20,35,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+    .pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;color:#c7d2e2;text-decoration:none;font-size:14px;font-weight:600}
+    .pill:hover{border-color:var(--teal);color:var(--white)}
+    .pill:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .pill.is-active{border-color:var(--teal);color:var(--white);background:rgba(66,213,207,.12)}
+    .pill.is-complete::before{content:"\2713";color:var(--teal);font-weight:800}
+    form:has(#day-2027-04-14:not(:checked)) #pill-workshops,form:has(#day-2027-04-14:not(:checked)) #rail-workshops{display:none}
+    form:has(#day-2027-04-16:not(:checked)) #pill-team,form:has(#day-2027-04-16:not(:checked)) #rail-team{display:none}
+    .reg-layout{display:grid;grid-template-columns:178px minmax(0,1fr);gap:24px;align-items:start}
+    .progress-rail{position:sticky;top:76px;border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:16px}
+    .progress-rail h3{margin:0 0 12px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+    .rail-step{display:flex;gap:10px;padding:8px 0;color:var(--muted);font-size:14px}
+    .rail-step .rail-dot{flex:0 0 auto;width:25px;height:25px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+    .rail-step.is-now{color:var(--white)}
+    .rail-step.is-now .rail-dot{border-color:var(--teal);color:var(--teal)}
+    .rail-step.is-done{color:#c7d2e2}
+    .rail-step.is-done .rail-dot{background:var(--teal);border-color:var(--teal);color:#06222a}
+    .rail-step .rail-sub{display:block;font-size:12px;color:var(--muted)}
+    .reg-section{scroll-margin-top:84px;margin:0 0 20px}
+    .reg-section fieldset{margin:0}
+    .coords-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+    .coords-grid .field-wide{grid-column:1/-1}
+    .coords-summary{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:16px 20px;margin:0 0 12px}
+    .coords-summary .coords-summary-text{flex:1 1 auto;min-width:0}
+    .coords-summary .coords-summary-name{display:block;font-weight:700;color:var(--white)}
+    .coords-summary .coords-summary-line{display:block;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .avatar{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#42d5cf,#2a8f9e);color:#06222a;font-weight:800;display:flex;align-items:center;justify-content:center;font-family:Inter,sans-serif}
+    .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:#c7d2e2;background:rgba(10,20,36,.7)}
+    button.chip{min-height:44px;padding:8px 16px;cursor:pointer;font:inherit;font-weight:600}
+    button.chip:hover{border-color:var(--teal);color:var(--white)}
+    button.chip:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    button.chip[aria-pressed="true"],button.chip.is-selected{border-color:var(--teal);background:rgba(66,213,207,.15);color:var(--white)}
+    .profile-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+    .ref-chip{font-family:ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:2px 10px;background:#0d182a}
+    .status-ok{color:var(--teal);border-color:#24586a}
+    .status-warn{color:var(--amber);border-color:#6a5a24}
+    .status-bad{color:var(--error);border-color:#6a2424}
+    .status-neutral{color:var(--muted)}
+    .status-test{color:var(--amber);border-style:dashed}
+    .day-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .day-card{position:relative;display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:16px;background:rgba(10,20,36,.7);cursor:pointer;min-height:44px}
+    .day-card input{position:absolute;opacity:0;width:1px;height:1px}
+    .day-card:hover{border-color:#2c4a6e}
+    .day-card:has(input:checked),.day-card.is-selected{border-color:var(--teal);background:linear-gradient(120deg,rgba(66,213,207,.16),rgba(10,20,36,.7))}
+    .day-card:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}
+    .day-badge{flex:0 0 auto;width:52px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:6px 0;font-family:Inter,sans-serif;font-weight:800;line-height:1.15}
+    .day-badge small{display:block;font-size:10px;letter-spacing:.12em;color:var(--muted)}
+    .day-card:has(input:checked) .day-badge,.day-card.is-selected .day-badge{border-color:var(--teal);color:var(--teal)}
+    .day-texts{flex:1 1 auto}
+    .day-title{display:block;font-weight:700;color:var(--white)}
+    .day-sub{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+    .day-check{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:transparent;font-weight:800;font-size:14px}
+    .day-card:has(input:checked) .day-check,.day-card.is-selected .day-check{background:var(--teal);border-color:var(--teal);color:#06222a}
+    .ws-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .ws-card{position:relative;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:rgba(10,20,36,.7);cursor:pointer;min-height:44px}
+    .ws-card input{position:absolute;opacity:0;width:1px;height:1px}
+    .ws-card:hover{border-color:#2c4a6e}
+    .ws-card:has(input:checked),.ws-card.is-selected{border-color:var(--teal);background:linear-gradient(120deg,rgba(66,213,207,.16),rgba(10,20,36,.7))}
+    .ws-card:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}
+    .ws-card .ws-title{flex:1 1 auto;font-weight:600;color:var(--white)}
+    .ws-card .count{color:var(--muted);font-size:13px;white-space:nowrap}
+    .roster-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .roster-card{border:1px solid var(--line);border-radius:14px;background:rgba(10,20,36,.7);padding:16px}
+    .roster-card.is-leader{border-color:var(--teal)}
+    .roster-head{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+    .roster-head .roster-name{font-weight:700;color:var(--white)}
+    .roster-head .roster-status{display:block;font-size:13px;color:var(--muted)}
+    .roster-head .roster-actions{margin-left:auto}
+    .ghost-btn{background:transparent;border:1px solid var(--line);border-radius:999px;color:#c7d2e2;padding:8px 16px;min-height:44px;cursor:pointer;font:inherit;font-weight:600}
+    .ghost-btn:hover{border-color:var(--teal);color:var(--white)}
+    .ghost-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .add-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:44px;border:2px dashed var(--line);border-radius:14px;background:transparent;color:#c7d2e2;font:inherit;font-weight:700;cursor:pointer;padding:16px}
+    .add-slot:hover{border-color:var(--teal);color:var(--white)}
+    .add-slot:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .add-slot small{color:var(--muted);font-weight:400}
+    #team-section:has(input[name="team_size"][value="3"]:checked) #team-add-member{display:none}
+    #team-section:has(input[name="team_size"][value="2"]:checked) #member-2-card{display:none}
+    .team-name-row{display:flex;align-items:flex-start;gap:12px}
+    .team-name-row .field{flex:1 1 auto}
+    .char-count{color:var(--muted);font-size:13px;white-space:nowrap;padding-top:38px}
+    .recap-card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px}
+    .recap-row{display:flex;gap:16px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+    .recap-row:last-of-type{border-bottom:0}
+    .recap-label{flex:0 0 130px;font-weight:700;color:var(--white)}
+    .recap-value{flex:1 1 auto;color:#d2d9e5}
+    .recap-edit{flex:0 0 auto;font-size:14px;font-weight:600}
+    .recap-blocker{color:var(--amber);font-size:14px;margin:12px 0 0}
+    #sec-recap #submit-btn{width:100%;margin-top:16px}
+    .conf-icon{display:inline-flex;width:56px;height:56px;border-radius:50%;background:rgba(66,213,207,.15);border:2px solid var(--teal);color:var(--teal);align-items:center;justify-content:center;font-size:28px;font-weight:800;margin:0 0 12px}
+    .reg-layout:has(>#progress-rail[hidden]){grid-template-columns:1fr}
+    .manage-card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px;margin:0 0 20px}
+    .manage-identity-head{display:flex;align-items:center;gap:14px;margin:0 0 12px}
+    .manage-avatar{width:50px;height:50px;font-size:18px}
+    .manage-identity-name{display:block;font-weight:700;color:var(--white);font-size:18px}
+    .manage-identity-email{display:block;color:var(--muted);font-size:14px}
+    .manage-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+    .manage-team-line{font-weight:700;color:var(--white);margin:0 0 12px}
+    .manage-members{list-style:none;margin:0 0 12px;padding:0}
+    .manage-members li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+    .manage-members li:first-child{border-top:0}
+    .manage-members .member-name{flex:1 1 auto;color:var(--white);font-weight:600}
+    .manage-members li.is-cancelled .member-name{color:var(--muted);text-decoration:line-through}
+    .manage-members .avatar{width:38px;height:38px;font-size:13px}
+    .manage-team-warning{border:1px solid #6a5a24;background:rgba(255,217,138,.08);color:var(--amber);border-radius:12px;padding:12px 16px;margin:0 0 12px;line-height:1.6}
+    .manage-team-warning.is-below{border-color:#6a2424;background:rgba(255,156,156,.08);color:var(--error)}
+    .manage-days-state{color:#d2d9e5;font-weight:600;margin:12px 0 0}
+    .leave-gate{border:1px solid #6a5a24;background:rgba(255,217,138,.08);border-radius:12px;padding:16px;margin:14px 0 0}
+    .leave-gate-text{color:#ffe9b8;line-height:1.6;margin:0 0 12px}
+    .leave-gate-confirm-btn{background:transparent;border:1px solid #e06c6c;color:#ff9c9c;border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer;font:inherit;font-weight:600}
+    .leave-gate-confirm-btn:hover{border-color:#ff9c9c}
+    .leave-gate-confirm-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .manage-save-bar{position:sticky;bottom:0;z-index:20;display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);background:rgba(11,20,35,.95);backdrop-filter:blur(6px);padding:14px 4px;margin:20px 0 0}
+    #manage-changes{flex:1 1 240px;color:#d2d9e5}
+    #manage-changes-summary{font-weight:700;color:var(--white)}
+    #manage-changes-list{margin:4px 0 0;padding-left:18px;color:var(--amber);font-size:14px}
+    #manage-changes-list:empty{display:none}
+    .manage-save-bar #submit-btn{flex:0 0 auto}
+    .manage-save-bar #submit-btn[disabled]{cursor:not-allowed}
+    .manage-danger{border:1px solid #6a2424;border-radius:16px;padding:20px 24px;margin:24px 0 0;background:rgba(224,108,108,.05)}
+    .manage-danger h3{color:#ff9c9c;margin:0 0 8px}
+    .choice.consent-choice{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:10px 0;margin:0;cursor:pointer}
+    .choice.consent-choice input{flex:0 0 auto;width:22px;height:22px;margin:1px 0 0;accent-color:var(--teal)}
+    @media(max-width:860px){.day-grid,.ws-grid,.roster-grid{grid-template-columns:1fr}}
+    @media(max-width:680px){.reg-layout{grid-template-columns:1fr}.progress-rail{display:none}.day-grid,.roster-grid,.ws-grid{grid-template-columns:1fr}.recap-row{flex-direction:column;gap:4px}}
+    @media(max-width:560px){.coords-grid{grid-template-columns:1fr}}
   </style>
   <script type="application/ld+json">
 {
@@ -249,102 +378,70 @@
         <div id="registration-form-wrap" hidden>
           <p id="form-intro" class="body-text">Choisissez les journées auxquelles vous participerez. Le Jour 2 (14 avril), vous pouvez indiquer un atelier préféré le matin et un l’après-midi : ce sont des préférences qui nous aident à préparer les salles, elles ne bloquent jamais votre inscription. Vous recevrez un e-mail de confirmation avec votre QR code d’entrée.</p>
           <div id="form-error-summary" class="error-summary" role="alert" tabindex="-1" hidden></div>
-          <form id="registration-form" novalidate>
-            <div id="manage-identity" hidden>
-              <p class="body-text">Inscription de <strong id="manage-identity-name"></strong> (<span id="manage-identity-email"></span>) — référence <strong id="manage-reference"></strong>. Le nom et l’adresse e-mail ne peuvent pas être modifiés ; pour toute correction, écrivez à <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>.</p>
+          <form id="registration-form" novalidate><div id="manage-identity" class="manage-card" hidden>
+              <div class="manage-identity-head"><span class="avatar manage-avatar" id="manage-avatar" aria-hidden="true"></span><span><span class="manage-identity-name" id="manage-identity-name"></span><span class="manage-identity-email" id="manage-identity-email"></span></span></div>
+              <div class="manage-chips"><span class="chip ref-chip" id="manage-reference"></span><span class="chip status-ok" id="manage-status-chip"></span><span class="chip" id="manage-qr-chip">QR envoyé par e-mail</span></div>
+              <p class="hint">Le nom et l’adresse e-mail ne peuvent pas être modifiés ; pour toute correction, écrivez à <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a>. Modifications possibles jusqu’au 11 avril 2027 à 23 h 59.</p>
             </div>
-            <div id="manage-team" hidden>
-              <p class="body-text" id="manage-team-line"></p>
-              <ul id="manage-team-members"></ul>
+            <div id="manage-team" class="manage-card" hidden>
+              <p class="manage-team-line" id="manage-team-line"></p>
+              <ul class="manage-members" id="manage-team-members"></ul>
+              <p class="manage-team-warning" id="manage-team-warning" hidden></p>
               <div class="field" id="team-rename-row" hidden>
                 <label for="f-team-name-manage">Nom de l'équipe</label>
                 <input id="f-team-name-manage" name="team_name_manage" type="text" maxlength="60" aria-describedby="err-team_name_manage">
                 <p class="field-error" id="err-team_name_manage" hidden></p>
+                <p class="hint">Le nouveau nom sera enregistré avec le bouton « Enregistrer les modifications » ci-dessous.</p>
               </div>
-              <p class="hint" id="leave-team-hint" hidden>Attention : si vous retirez le Jour 4, vous quitterez votre équipe de hackathon.</p>
             </div>
-            <fieldset id="identity-fields">
-              <legend>Vos coordonnées</legend>
-              <div class="field">
+            <nav class="section-nav" id="section-nav" aria-label="Sections du formulaire"><a class="pill" id="pill-coords" href="#sec-coords">Coordonnées</a><a class="pill" id="pill-days" href="#sec-days">Journées</a><a class="pill" id="pill-workshops" href="#sec-workshops">Ateliers</a><a class="pill" id="pill-team" href="#sec-team">Équipe</a><a class="pill" id="pill-recap" href="#sec-recap">Récap</a></nav><div class="reg-layout"><aside class="progress-rail" id="progress-rail"><h3>Votre inscription</h3><div class="rail-step" id="rail-coords"><span class="rail-dot" aria-hidden="true">1</span><span>Coordonnées<span class="rail-sub" id="rail-coords-sub">Vos informations</span></span></div><div class="rail-step" id="rail-days"><span class="rail-dot" aria-hidden="true">2</span><span>Journées<span class="rail-sub" id="rail-days-sub">Choisissez vos journées</span></span></div><div class="rail-step" id="rail-workshops"><span class="rail-dot" aria-hidden="true">3</span><span>Ateliers<span class="rail-sub" id="rail-workshops-sub">Préférences du Jour 2</span></span></div><div class="rail-step" id="rail-team"><span class="rail-dot" aria-hidden="true">4</span><span>Équipe<span class="rail-sub" id="rail-team-sub">Hackathon, 2–3 pers.</span></span></div><div class="rail-step" id="rail-recap"><span class="rail-dot" aria-hidden="true">5</span><span>Récap<span class="rail-sub" id="rail-recap-sub">Avant l'envoi</span></span></div></aside><div class="reg-sections"><div class="reg-section" id="sec-coords"><div class="coords-summary" id="coords-summary" hidden><span class="avatar" id="coords-summary-avatar" aria-hidden="true"></span><span class="coords-summary-text"><span class="coords-summary-name" id="coords-summary-name"></span><span class="coords-summary-line" id="coords-summary-line"></span></span><button type="button" class="ghost-btn" id="coords-edit-btn">Modifier</button></div><fieldset id="identity-fields"><legend>Vos coordonnées</legend><div class="coords-grid"><div class="field">
                 <label for="f-first_name">Prénom</label>
                 <input id="f-first_name" name="first_name" type="text" autocomplete="given-name" maxlength="100" required aria-describedby="err-first_name">
                 <p class="field-error" id="err-first_name" hidden></p>
-              </div>
-              <div class="field">
+              </div><div class="field">
                 <label for="f-last_name">Nom</label>
                 <input id="f-last_name" name="last_name" type="text" autocomplete="family-name" maxlength="100" required aria-describedby="err-last_name">
                 <p class="field-error" id="err-last_name" hidden></p>
-              </div>
-              <div class="field">
+              </div><div class="field field-wide">
                 <label for="f-email">Adresse e-mail</label>
                 <input id="f-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="hint-email err-email">
                 <p class="hint" id="hint-email">Votre confirmation et votre QR code seront envoyés à cette adresse.</p>
                 <p class="field-error" id="err-email" hidden></p>
-              </div>
-            </fieldset>
-            <div class="field">
+              </div><div class="field">
               <label for="f-phone">Téléphone / WhatsApp</label>
               <input id="f-phone" name="phone" type="tel" autocomplete="tel" required aria-describedby="err-phone">
               <p class="field-error" id="err-phone" hidden></p>
-            </div>
-            <div class="field">
+            </div><div class="field">
               <label for="f-city">Ville</label>
               <input id="f-city" name="city" type="text" autocomplete="address-level2" maxlength="100" required aria-describedby="err-city">
               <p class="field-error" id="err-city" hidden></p>
-            </div>
-            <div class="field">
-              <label for="f-profile">Profil</label>
-              <select id="f-profile" name="profile" required aria-describedby="err-profile">
+            </div><div class="field field-wide"><span class="field-label" id="profile-label">Profil</span><div class="profile-chips" id="profile-chips" role="group" aria-labelledby="profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" id="f-profile" name="profile" required aria-label="Profil" aria-describedby="err-profile">
                 <option value="">Choisissez votre profil</option>
                 <option value="student">Étudiant·e</option>
                 <option value="developer">Développeur·se</option>
                 <option value="designer">Designer</option>
                 <option value="startup">Startup / entrepreneur·e</option>
                 <option value="other">Autre</option>
-              </select>
-              <p class="field-error" id="err-profile" hidden></p>
-            </div>
-            <div class="field">
+              </select><p class="field-error" id="err-profile" hidden></p></div><div class="field">
               <label for="f-organization">Organisation (facultatif)</label>
               <input id="f-organization" name="organization" type="text" autocomplete="organization" maxlength="200" aria-describedby="err-organization">
               <p class="field-error" id="err-organization" hidden></p>
-            </div>
-            <fieldset>
-              <legend>Journées</legend>
-              <label class="choice"><input id="day-2027-04-13" type="checkbox" name="days[]" value="2027-04-13" data-label="Jour 1 — mardi 13 avril : ouverture et networking"> Jour 1 — mardi 13 avril : ouverture et networking</label>
-              <label class="choice"><input id="day-2027-04-14" type="checkbox" name="days[]" value="2027-04-14" data-label="Jour 2 — mercredi 14 avril : ateliers et forum emploi et stages"> Jour 2 — mercredi 14 avril : ateliers et forum emploi et stages</label>
-              <label class="choice"><input id="day-2027-04-15" type="checkbox" name="days[]" value="2027-04-15" data-label="Jour 3 — jeudi 15 avril : meetups, intervenants et conférences"> Jour 3 — jeudi 15 avril : meetups, intervenants et conférences</label>
-              <label class="choice"><input id="day-2027-04-16" type="checkbox" name="days[]" value="2027-04-16" data-label="Jour 4 — vendredi 16 avril : hackathon web"> Jour 4 — vendredi 16 avril : hackathon web</label>
-              <p class="field-error" id="err-days" hidden></p>
+            </div></div><button type="button" class="ghost-btn" id="coords-collapse-btn">Replier</button></fieldset></div><div class="reg-section" id="sec-days"><fieldset><legend>Journées</legend><div class="day-grid"><label class="day-card"><input id="day-2027-04-13" type="checkbox" name="days[]" value="2027-04-13" data-label="Jour 1 — mardi 13 avril : ouverture et networking"><span class="day-badge" aria-hidden="true">13<small>AVR</small></span><span class="day-texts"><span class="day-title">Jour 1 — mardi 13 avril</span><span class="day-sub">Ouverture et networking</span></span><span class="day-check" aria-hidden="true">✓</span></label><label class="day-card"><input id="day-2027-04-14" type="checkbox" name="days[]" value="2027-04-14" data-label="Jour 2 — mercredi 14 avril : ateliers et forum emploi et stages"><span class="day-badge" aria-hidden="true">14<small>AVR</small></span><span class="day-texts"><span class="day-title">Jour 2 — mercredi 14 avril</span><span class="day-sub">Ateliers et forum emploi et stages</span></span><span class="day-check" aria-hidden="true">✓</span></label><label class="day-card"><input id="day-2027-04-15" type="checkbox" name="days[]" value="2027-04-15" data-label="Jour 3 — jeudi 15 avril : meetups, intervenants et conférences"><span class="day-badge" aria-hidden="true">15<small>AVR</small></span><span class="day-texts"><span class="day-title">Jour 3 — jeudi 15 avril</span><span class="day-sub">Meetups, intervenants et conférences</span></span><span class="day-check" aria-hidden="true">✓</span></label><label class="day-card"><input id="day-2027-04-16" type="checkbox" name="days[]" value="2027-04-16" data-label="Jour 4 — vendredi 16 avril : hackathon web"><span class="day-badge" aria-hidden="true">16<small>AVR</small></span><span class="day-texts"><span class="day-title">Jour 4 — vendredi 16 avril</span><span class="day-sub">Hackathon web <span class="chip status-warn">Équipe 2–3</span></span></span><span class="day-check" aria-hidden="true">✓</span></label></div><p class="manage-days-state" id="manage-days-state" hidden></p><div class="leave-gate" id="leave-team-hint" hidden><p class="leave-gate-text" id="leave-gate-text"></p><div class="form-actions"><button type="button" class="ghost-btn" id="leave-gate-keep">Garder le Jour 4</button><button type="button" class="leave-gate-confirm-btn" id="leave-gate-confirm">Oui, quitter l'équipe</button></div></div><p class="field-error" id="err-days" hidden></p>
               <p class="field-error" id="err-team" hidden></p>
               <p class="hint" id="day4-hint">Le Jour 4 est le hackathon web : la participation se fait en équipe de 2 à 3 personnes, inscrite par le chef d'équipe.</p>
-            </fieldset>
-            <fieldset id="workshops-fieldset" disabled>
+            </fieldset></div><div class="reg-section" id="sec-workshops"><fieldset id="workshops-fieldset" disabled>
               <legend>Ateliers du Jour 2 — mercredi 14 avril</legend>
               <p class="hint">Indiquez au plus un atelier le matin et un l’après-midi. Ce sont des préférences : elles nous aident à dimensionner les salles et ne bloquent jamais votre inscription. Le nombre indiqué est le nombre d’inscrits ayant déjà choisi l’atelier.</p>
               <h3>Matin</h3>
-              <div id="workshop-am-options"><p class="hint">Chargement des ateliers…</p></div>
+              <div id="workshop-am-options" class="ws-grid"><p class="hint">Chargement des ateliers…</p></div>
               <h3>Après-midi</h3>
-              <div id="workshop-pm-options"><p class="hint">Chargement des ateliers…</p></div>
+              <div id="workshop-pm-options" class="ws-grid"><p class="hint">Chargement des ateliers…</p></div>
               <p class="field-error" id="err-workshops" hidden></p>
-            </fieldset>
-            <fieldset id="team-section" hidden>
-              <legend>Équipe du hackathon — Jour 4 (16 avril)</legend>
-              <p class="hint">Le hackathon se joue en équipe de 2 à 3 personnes. Vous êtes le chef d'équipe : inscrivez toute votre équipe ci-dessous. Chaque membre recevra son propre e-mail de confirmation avec son QR code et pourra modifier ses journées et ateliers via son lien de gestion. En inscrivant votre équipe, vous confirmez que chaque membre accepte d'être inscrit.</p>
-              <div class="field">
+            </fieldset></div><div class="reg-section" id="sec-team"><fieldset id="team-section" hidden><legend>Équipe du hackathon — Jour 4 (16 avril)</legend><p class="hint">Le hackathon se joue en équipe de 2 à 3 personnes. Vous êtes le chef d'équipe : inscrivez toute votre équipe ci-dessous. Chaque membre recevra son propre e-mail de confirmation avec son QR code et pourra modifier ses journées et ateliers via son lien de gestion. En inscrivant votre équipe, vous confirmez que chaque membre accepte d'être inscrit.</p><div class="team-name-row"><div class="field">
                 <label for="f-team-name">Nom de l'équipe</label>
                 <input id="f-team-name" name="team_name" type="text" maxlength="60" aria-describedby="err-team_name">
                 <p class="field-error" id="err-team_name" hidden></p>
-              </div>
-              <div class="field">
-                <span class="hint" id="team-size-label">Nombre de membres, vous inclus</span>
-                <label class="choice"><input type="radio" name="team_size" value="2" checked> 2 membres</label>
-                <label class="choice"><input type="radio" name="team_size" value="3"> 3 membres</label>
-                <p class="field-error" id="err-team_size" hidden></p>
-              </div>
-              <div id="member-1">
-                <h3>Membre 2</h3>
-                <div class="field">
+              </div><span class="char-count" id="team-name-count" aria-hidden="true">0/60</span></div><div class="visually-hidden"><span class="hint" id="team-size-label">Nombre de membres, vous inclus</span><label class="choice"><input type="radio" name="team_size" value="2" checked tabindex="-1"> 2 membres</label><label class="choice"><input type="radio" name="team_size" value="3" tabindex="-1"> 3 membres</label></div><p class="field-error" id="err-team_size" hidden></p><div class="roster-grid"><div class="roster-card is-leader" id="leader-card"><div class="roster-head"><span class="avatar" id="leader-avatar" aria-hidden="true"></span><span><span class="roster-name" id="leader-name">Vous</span><span class="roster-status" id="leader-email"></span></span><span class="chip status-ok">Chef d'équipe · vous</span></div></div><div class="roster-card" id="member-1-card"><div class="roster-head"><span class="avatar" id="m1-avatar" aria-hidden="true">2</span><span><span class="roster-name" id="m1-card-name">Membre 2</span><span class="roster-status" id="m1-card-status">À compléter</span></span></div><div id="member-1"><div class="field">
                   <label for="m1-first_name">Prénom</label>
                   <input id="m1-first_name" name="m1_first_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m1-first_name">
                   <p class="field-error" id="err-m1-first_name" hidden></p>
@@ -385,11 +482,7 @@
                   <label for="m1-organization">Organisation (facultatif)</label>
                   <input id="m1-organization" name="m1_organization" type="text" autocomplete="off" maxlength="200" aria-describedby="err-m1-organization">
                   <p class="field-error" id="err-m1-organization" hidden></p>
-                </div>
-              </div>
-              <div id="member-2" hidden>
-                <h3>Membre 3</h3>
-                <div class="field">
+                </div></div></div><div class="roster-card" id="member-2-card"><div class="roster-head"><span class="avatar" id="m2-avatar" aria-hidden="true">3</span><span><span class="roster-name" id="m2-card-name">Membre 3</span><span class="roster-status" id="m2-card-status">À compléter</span></span><span class="roster-actions"><button type="button" class="ghost-btn" id="m2-remove-btn">Retirer</button></span></div><div id="member-2" hidden><div class="field">
                   <label for="m2-first_name">Prénom</label>
                   <input id="m2-first_name" name="m2_first_name" type="text" autocomplete="off" maxlength="100" aria-describedby="err-m2-first_name">
                   <p class="field-error" id="err-m2-first_name" hidden></p>
@@ -430,14 +523,11 @@
                   <label for="m2-organization">Organisation (facultatif)</label>
                   <input id="m2-organization" name="m2_organization" type="text" autocomplete="off" maxlength="200" aria-describedby="err-m2-organization">
                   <p class="field-error" id="err-m2-organization" hidden></p>
-                </div>
-              </div>
-            </fieldset>
-            <div class="field" id="consent-row">
-              <label class="choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour l’organisation de SOLIWAYS 2027 : gestion de mon inscription, envoi de ma confirmation et de mon QR code par e-mail, et contrôle d’entrée le jour de l’événement.</label>
+                </div></div></div><button type="button" class="add-slot" id="team-add-member">+ Ajouter un membre<small>3 maximum, vous inclus</small></button></div></fieldset></div><div class="field" id="consent-row">
+              <label class="choice consent-choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour l’organisation de SOLIWAYS 2027 : gestion de mon inscription, envoi de ma confirmation et de mon QR code par e-mail, et contrôle d’entrée le jour de l’événement.</label>
               <p class="field-error" id="err-consent" hidden></p>
             </div>
-            <div class="field" id="test-pin-row" hidden>
+            <div class="reg-section" id="sec-recap"><h3>Récapitulatif</h3><div class="recap-card"><div class="recap-row"><span class="recap-label">Coordonnées</span><span class="recap-value"><span id="recap-identity">—</span></span><a class="recap-edit" href="#sec-coords">Modifier</a></div><div class="recap-row"><span class="recap-label">Journées</span><span class="recap-value"><span id="recap-days">—</span></span><a class="recap-edit" href="#sec-days">Modifier</a></div><div class="recap-row"><span class="recap-label">Ateliers</span><span class="recap-value"><span id="recap-workshops">—</span></span><a class="recap-edit" href="#sec-workshops">Modifier</a></div><div class="recap-row"><span class="recap-label">Équipe</span><span class="recap-value"><span id="recap-team">—</span></span><a class="recap-edit" href="#sec-team">Modifier</a></div><div class="recap-row"><span class="recap-label">Confirmation</span><span class="recap-value">QR code par e-mail pour chaque personne</span></div></div><p class="recap-blocker" id="recap-blocker" hidden></p><button id="submit-btn" type="submit">Je m’inscris</button></div></div></div><div id="manage-save-bar" class="manage-save-bar" hidden><div id="manage-changes" role="status" aria-live="polite"><span id="manage-changes-summary"></span><ul id="manage-changes-list"></ul></div></div><div class="field" id="test-pin-row" hidden>
               <label for="f-test-pin">Code PIN du mode test (équipe)</label>
               <input id="f-test-pin" type="password" inputmode="numeric" autocomplete="off">
               <p class="hint">Champ visible uniquement en mode test : saisissez le code PIN de l’équipe pour créer une inscription de test.</p>
@@ -445,22 +535,20 @@
             <div class="hp" aria-hidden="true">
               <label>Site web<input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></label>
             </div>
-            <input type="hidden" name="locale" value="fr">
-            <p id="frozen-note" class="hint" hidden>Les modifications en ligne ont fermé le 11 avril 2027 à 23 h 59. Pour tout changement, présentez-vous à l’accueil le jour de l’événement : l’équipe pourra vous aider sur place.</p>
-            <div class="form-actions">
-              <button id="submit-btn" type="submit">Je m’inscris</button>
-              <button id="cancel-btn" type="button" hidden>Annuler mon inscription</button>
-            </div>
-            <div id="cancel-confirm" class="panel" hidden>
+            <input type="hidden" name="locale" value="fr"><p id="frozen-note" class="hint" hidden>Les modifications en ligne ont fermé le 11 avril 2027 à 23 h 59. Pour tout changement, présentez-vous à l’accueil le jour de l’événement : l’équipe pourra vous aider sur place.</p><div id="manage-danger" class="manage-danger" hidden>
+              <h3>Annuler mon inscription</h3>
+              <p class="hint">L’annulation est définitive : votre QR code ne donnera plus accès à l’événement et, si vous faites partie d’une équipe de hackathon, votre place dans l’équipe sera libérée.</p>
+              <div class="form-actions"><button id="cancel-btn" type="button" hidden>Annuler mon inscription</button></div><div id="cancel-confirm" class="panel" hidden>
               <p class="body-text">Annuler définitivement cette inscription ? Votre QR code ne donnera plus accès à l’événement.</p>
               <div class="form-actions">
                 <button id="cancel-yes-btn" type="button">Oui, annuler définitivement</button>
                 <button id="cancel-no-btn" type="button">Non, garder mon inscription</button>
               </div>
-            </div>
+            </div></div>
           </form>
         </div>
         <section id="confirmation-panel" class="panel" hidden aria-labelledby="confirmation-title">
+          <span class="conf-icon" aria-hidden="true">✓</span>
           <h2 id="confirmation-title">Inscription confirmée</h2>
           <p>Votre référence : <strong class="ref" id="conf-reference"></strong></p>
           <p id="conf-qr-note">Votre QR code d’entrée vous a été envoyé par e-mail : présentez-le à l’entrée, sur votre téléphone ou imprimé. Pensez à vérifier vos courriers indésirables. Si l’e-mail n’arrive pas, utilisez le formulaire « Vous avez perdu votre e-mail de confirmation ? » ci-dessous avec votre référence.</p>
@@ -472,6 +560,7 @@
             <p id="conf-team-name"></p>
             <ul id="conf-team-list"></ul>
           </div>
+          <div id="conf-next-steps"><h3>Et ensuite ?</h3><ul><li>Vérifiez votre boîte e-mail (et vos courriers indésirables) : votre QR code d'entrée s'y trouve.</li><li>Gardez le lien de gestion reçu dans cet e-mail : il permet de modifier vos journées et ateliers jusqu'au 11 avril 2027 à 23 h 59.</li><li>Bloquez les dates dans votre agenda et consultez le <a href="/programme">programme des quatre jours</a>.</li></ul></div>
         </section>
         <section id="neutral-panel" class="panel" hidden aria-labelledby="neutral-title">
           <h2 id="neutral-title">Vérifiez votre boîte e-mail</h2>
@@ -546,6 +635,7 @@
       submitting: 'Envoi en cours…',
       noPreference: 'Sans préférence',
       registeredCount: '{count} inscrits',
+      registeredCountOne: '{count} inscrit',
       workshopsUnavailable: 'La liste des ateliers n’a pas pu être chargée. Vous pouvez terminer votre inscription sans choisir d’atelier, puis indiquer vos préférences plus tard via le lien de gestion reçu par e-mail.',
       morningWorkshop: 'Atelier du matin',
       afternoonWorkshop: 'Atelier de l’après-midi',
@@ -567,8 +657,41 @@
       teamLeaderLabel: 'chef d’équipe',
       teamMemberLabel: 'membre',
       teamLineManage: 'Équipe : {name} — vous êtes {role}.',
-      teamAlreadyRegistered: 'déjà inscrit·e — un lien de gestion vient de lui être envoyé',
+      teamAlreadyRegistered: 'Déjà inscrit — lien de gestion envoyé par e-mail',
+      qrSent: 'QR envoyé ✓',
+      memberComplete: 'Membre · complet ✓',
+      memberIncomplete: 'À compléter',
+      memberCollapse: 'Replier',
+      memberExpand: 'Déplier',
+      recapTeam: 'Équipe {name} — {count} personnes',
+      recapNoTeam: 'Sans équipe',
+      recapMorning: 'Matin',
+      recapAfternoon: 'Après-midi',
+      dayShort: '{day} avril',
+      andWord: 'et',
+      recapReady: 'Prêt à envoyer',
+      railTeamSize: 'Équipe de {count}',
       teamMemberCancelled: 'inscription annulée',
+      manageRegistered: '● Inscrit',
+      manageCancelledChip: 'Annulé',
+      manageQrSent: 'QR envoyé par e-mail',
+      manageNoChanges: 'Aucune modification',
+      manageSaved: 'Modifications enregistrées ✓ — nouvel e-mail envoyé',
+      manageChangesCount: '{count} modification(s) en attente',
+      changeDayAdded: 'Jour {n} ajouté',
+      changeDayRemoved: 'Jour {n} retiré',
+      changeDay4Leave: 'Jour 4 retiré (départ de l’équipe)',
+      changeWorkshopAm: 'Atelier du matin changé',
+      changeWorkshopPm: 'Atelier de l’après-midi changé',
+      changeTeamRenamed: 'Équipe renommée',
+      changeContact: 'Coordonnées modifiées',
+      teamMinWarning: 'Votre équipe compte {count} membres actifs — c’est le minimum pour participer au hackathon. Si un autre membre annule, l’équipe ne pourra pas participer.',
+      teamBelowMinWarning: 'Votre équipe ne compte plus que {count} membre(s) actif(s) : elle est sous le minimum de 2 et ne pourra pas participer au hackathon.',
+      leaveGateLead: 'Quitter l’équipe {name} ? Retirer le Jour 4 vous retire du hackathon et de votre équipe.',
+      leaveGateAlone: '{name} resterait seul — l’équipe passerait sous le minimum de 2 membres et ne pourra pas participer.',
+      leaveGateContinues: 'L’équipe continuerait avec {count} membres actifs.',
+      leaveGateSole: 'Vous êtes le seul membre actif : l’équipe n’aurait plus aucun membre actif et ne pourrait pas participer.',
+      memberActive: 'Inscrit',
       errors: {
         first_name_required: 'Le prénom est requis.',
         first_name_too_long: 'Le prénom est trop long (100 caractères maximum).',
@@ -603,6 +726,6 @@
       }
     };
   </script>
-  <script src="/assets/js/registration.js?v=20261216"></script>
+  <script src="/assets/js/registration.js?v=20261216b"></script>
 </body>
 </html>

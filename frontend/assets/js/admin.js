@@ -66,11 +66,108 @@
   }
 
   function statsCards(stats) {
+    var failed = (stats && stats.emails && stats.emails.failed) || 0;
     return [
       { label: 'Inscrits actifs', value: (stats && stats.total_active) || 0 },
       { label: 'Inscrits annulés', value: (stats && stats.total_cancelled) || 0 },
       { label: 'Équipes hackathon', value: (stats && stats.hackathon_teams) || 0 },
+      // Failed e-mails need organizer action before the event, so
+      // the card carries an alert flag the DOM turns into styling.
+      { label: 'E-mails en échec', value: failed, alert: failed > 0 },
     ];
+  }
+
+  var EVENT_DAYS = ['2027-04-13', '2027-04-14', '2027-04-15', '2027-04-16'];
+
+  // Four mini day chips for an attendee row: teal when registered.
+  function dayMiniChips(days) {
+    var registered = days || [];
+    return EVENT_DAYS.map(function (day) {
+      return {
+        day: day,
+        label: String(parseInt(day.slice(8, 10), 10)),
+        on: registered.indexOf(day) !== -1,
+      };
+    });
+  }
+
+  // Join index for the attendees table: registration reference ->
+  // team membership. Built from the include_test=1 teams payload so
+  // chips stay truthful whatever the include-test toggle shows.
+  function teamsByReference(teams) {
+    var byRef = {};
+    (teams || []).forEach(function (team) {
+      (team.members || []).forEach(function (member) {
+        byRef[member.reference] = {
+          teamName: team.name,
+          is_leader: member.is_leader === true,
+          status: member.status,
+        };
+      });
+    });
+    return byRef;
+  }
+
+  function teamChipFor(reference, teamsByRef) {
+    if (!reference || !teamsByRef) return null;
+    var membership = teamsByRef[reference];
+    if (!membership) return null;
+    return membership.is_leader
+      ? { label: membership.teamName + ' · chef', role: 'leader' }
+      : { label: membership.teamName, role: 'member' };
+  }
+
+  function belowMinimumCount(teams) {
+    return (teams || []).filter(function (t) {
+      return t.below_minimum === true;
+    }).length;
+  }
+
+  function teamsCountLine(teams, includeTest) {
+    var list = teams || [];
+    var below = belowMinimumCount(list);
+    return (
+      list.length +
+      ' équipe(s)' +
+      (below > 0 ? ' · ' + below + ' sous le minimum' : '') +
+      (includeTest ? ' (tests inclus).' : ' (tests masqués).')
+    );
+  }
+
+  // Day-pill scope: the check-ins card value + the note line under
+  // the pills. Counts come from the stats payload (already
+  // include_test-scoped server-side); Day 4's note also names the
+  // hackathon team count.
+  function dayPillModel(day, stats, checkinsByDay) {
+    var s = stats || {};
+    var byDay = s.by_day || {};
+    var checkins = checkinsByDay || s.checkins_by_day || {};
+    if (!day) {
+      var totalCheckins = EVENT_DAYS.reduce(function (sum, d) {
+        return sum + (checkins[d] || 0);
+      }, 0);
+      return {
+        checkinsCount: totalCheckins,
+        checkinsLabel: 'Entrées (toutes journées)',
+        note:
+          'Toutes les journées : ' +
+          (s.total_active || 0) +
+          ' inscrit(s) actif(s), ' +
+          totalCheckins +
+          ' entrée(s) au total.',
+      };
+    }
+    var count = checkins[day] || 0;
+    var note =
+      dayLabel(day) + ' : ' + (byDay[day] || 0) + ' inscrit(s), ' + count + ' entrée(s).';
+    if (day === '2027-04-16') {
+      note += ' Hackathon : ' + (s.hackathon_teams || 0) + ' équipe(s).';
+    }
+    return {
+      checkinsCount: count,
+      checkinsLabel: 'Entrées — ' + dayLabel(day),
+      note: note,
+    };
   }
 
   // One row of the teams table, pre-rendered as text so the DOM code
@@ -87,12 +184,23 @@
         return label;
       })
       .join(' · ');
+    var activeCount = t.active_count || 0;
+    var statusChip =
+      t.below_minimum === true
+        ? { label: '⚠ Sous le minimum', tone: 'bad' }
+        : activeCount === 2
+          ? { label: 'À surveiller', tone: 'warn' }
+          : { label: 'Complète', tone: 'ok' };
     return {
       name: t.name || '—',
       leaderText: t.leader ? t.leader.name + ' (' + t.leader.reference + ')' : '—',
+      leaderName: t.leader ? t.leader.name : null,
       membersText: memberText || '—',
-      activeText: (t.active_count || 0) + ' actif(s)',
+      members: members,
+      activeText: activeCount + ' actif(s)',
+      activeCount: activeCount,
       warning: t.below_minimum === true,
+      statusChip: statusChip,
     };
   }
 
@@ -194,13 +302,20 @@
 
   var helpers = {
     DAY_LABELS: DAY_LABELS,
+    EVENT_DAYS: EVENT_DAYS,
     dayLabel: dayLabel,
     formatDayList: formatDayList,
+    dayMiniChips: dayMiniChips,
     visibleAttendees: visibleAttendees,
     visibleCheckins: visibleCheckins,
     formatTime: formatTime,
     statsCards: statsCards,
     teamRowModel: teamRowModel,
+    teamsByReference: teamsByReference,
+    teamChipFor: teamChipFor,
+    belowMinimumCount: belowMinimumCount,
+    teamsCountLine: teamsCountLine,
+    dayPillModel: dayPillModel,
     outboxSummaryText: outboxSummaryText,
     remindersSummaryText: remindersSummaryText,
     announcementSummaryText: announcementSummaryText,
@@ -240,10 +355,15 @@
     staffListFailed: false,
     includeTest: false,
     workshopsById: {},
+    stats: null,
     attendees: [],
     attendeesTotal: 0,
+    attendeesLoaded: false,
     checkinEntries: [],
     teams: [],
+    teamsAll: [],
+    teamsByRef: {},
+    teamsQuery: '',
     offset: 0,
     q: '',
     day: '',
@@ -337,6 +457,7 @@
     show($('logout-btn'));
     $('staff-chip').textContent = staff.name + ' (admin)';
     showAdminError('');
+    buildDayPills();
     loadStats();
     loadAttendees(true);
     loadCheckins();
@@ -442,10 +563,14 @@
   }
 
   function renderStats(stats) {
+    state.stats = stats;
     var cards = statsCards(stats);
     $('stat-active').textContent = String(cards[0].value);
     $('stat-cancelled').textContent = String(cards[1].value);
     $('stat-teams').textContent = String(cards[2].value);
+    $('stat-emails-failed').textContent = String(cards[3].value);
+    $('stat-emails-card').classList.toggle('card-alert', cards[3].alert);
+    renderDayScope();
     state.workshopsById = {};
     (stats.workshops || []).forEach(function (w) {
       state.workshopsById[String(w.id)] = w;
@@ -492,6 +617,56 @@
       });
   }
 
+  // --- day pills ---
+
+  var DAY_PILLS = [
+    { day: '', label: 'Toutes' },
+    { day: '2027-04-13', label: '13 · Ouverture' },
+    { day: '2027-04-14', label: '14 · Ateliers' },
+    { day: '2027-04-15', label: '15 · Conférences' },
+    { day: '2027-04-16', label: '16 · Hackathon' },
+  ];
+
+  function buildDayPills() {
+    var wrap = $('day-pills');
+    if (!wrap || wrap.children.length) return;
+    DAY_PILLS.forEach(function (pill) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pill';
+      btn.textContent = pill.label;
+      btn.setAttribute('data-day', pill.day);
+      btn.setAttribute('aria-pressed', pill.day === state.day ? 'true' : 'false');
+      btn.addEventListener('click', function () {
+        setDayFilter(pill.day);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  // The pills and the #att-day select are two views of state.day;
+  // both scope the attendees fetch (server day filter) and the
+  // check-ins card + note.
+  function setDayFilter(day) {
+    state.day = day;
+    $('att-day').value = day;
+    renderDayScope();
+    loadAttendees(true);
+  }
+
+  function renderDayScope() {
+    var model = dayPillModel(state.day, state.stats, state.stats && state.stats.checkins_by_day);
+    $('stat-checkins').textContent = String(model.checkinsCount);
+    $('stat-checkins-label').textContent = model.checkinsLabel;
+    $('day-note').textContent = model.note;
+    var wrap = $('day-pills');
+    if (wrap) {
+      wrap.querySelectorAll('.pill').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-day') === state.day ? 'true' : 'false');
+      });
+    }
+  }
+
   // --- attendees ---
 
   function attendeesUrl() {
@@ -511,6 +686,7 @@
     }
     return api(attendeesUrl())
       .then(function (body) {
+        state.attendeesLoaded = true;
         state.attendees = state.attendees.concat(body.attendees || []);
         state.attendeesTotal = body.total || 0;
         state.offset = state.attendees.length;
@@ -536,28 +712,60 @@
     tbody.innerHTML = '';
     visible.forEach(function (row) {
       var tr = document.createElement('tr');
-      function cell(text) {
+      function cell(label) {
         var td = document.createElement('td');
-        td.textContent = text;
+        td.setAttribute('data-label', label);
         tr.appendChild(td);
         return td;
       }
-      cell(row.reference);
-      var nameCell = cell(row.first_name + ' ' + row.last_name);
-      if (row.is_test) nameCell.appendChild(chip('TEST', 'chip-test'));
-      cell(row.email);
-      cell(formatDayList(row.days));
-      cell(
+      var refCell = cell('Référence');
+      var refChip = document.createElement('span');
+      refChip.className = 'ref-chip';
+      refChip.textContent = row.reference;
+      refCell.appendChild(refChip);
+
+      var nameCell = cell('Nom');
+      var nameEl = document.createElement('span');
+      nameEl.className = 'att-name';
+      nameEl.textContent = row.first_name + ' ' + row.last_name;
+      nameCell.appendChild(nameEl);
+      var emailEl = document.createElement('span');
+      emailEl.className = 'att-email';
+      emailEl.textContent = row.email;
+      nameCell.appendChild(emailEl);
+
+      var daysCell = cell('Journées');
+      dayMiniChips(row.days).forEach(function (mini) {
+        var el = document.createElement('span');
+        el.className = 'day-mini' + (mini.on ? ' is-on' : '');
+        el.textContent = mini.label;
+        el.title = dayLabel(mini.day);
+        daysCell.appendChild(el);
+      });
+
+      var teamCell = cell('Équipe');
+      var teamChip = teamChipFor(row.reference, state.teamsByRef);
+      if (teamChip) {
+        teamCell.appendChild(
+          chip(teamChip.label, teamChip.role === 'leader' ? 'chip-team-leader' : 'chip-team'),
+        );
+      } else {
+        teamCell.appendChild(chip('Sans équipe', 'chip-none'));
+      }
+
+      cell('Ateliers').textContent =
         workshopLabel(state.workshopsById, row.workshops && row.workshops.am) +
-          ' / ' +
-          workshopLabel(state.workshopsById, row.workshops && row.workshops.pm),
-      );
-      cell(formatDayList(row.checked_in_days));
-      var statusCell = cell('');
+        ' / ' +
+        workshopLabel(state.workshopsById, row.workshops && row.workshops.pm);
+      cell('Entrées').textContent = formatDayList(row.checked_in_days);
+
+      var statusCell = cell('Statut');
       statusCell.appendChild(
         row.status === 'cancelled' ? chip('Annulé', 'chip-cancelled') : chip('Actif', 'chip-active'),
       );
-      var actionCell = cell('');
+      if (row.is_test) statusCell.appendChild(chip('TEST', 'chip-test'));
+
+      var actionCell = cell('Action');
       if (String(row.email || '').indexOf('anon-') === 0) {
         actionCell.textContent = 'Anonymisé';
       } else {
@@ -573,6 +781,10 @@
       }
       tbody.appendChild(tr);
     });
+    // The empty state means "loaded, nothing matches" — never flash
+    // it before the first attendees fetch resolves.
+    if (state.attendeesLoaded && visible.length === 0) show($('att-empty'));
+    else hide($('att-empty'));
     $('attendees-count').textContent =
       visible.length +
       ' inscrit(s) affiché(s) sur ' +
@@ -610,18 +822,27 @@
     tbody.innerHTML = '';
     visible.forEach(function (entry) {
       var tr = document.createElement('tr');
-      function cell(text) {
+      function cell(label, text) {
         var td = document.createElement('td');
+        td.setAttribute('data-label', label);
         td.textContent = text;
         tr.appendChild(td);
         return td;
       }
-      cell(formatTime(entry.first_entry_at));
-      var nameCell = cell(entry.name || '—');
+      cell('Heure', formatTime(entry.first_entry_at));
+      var nameCell = cell('Nom', entry.name || '—');
       if (entry.is_test) nameCell.appendChild(chip('TEST', 'chip-test'));
-      cell(entry.reference || '—');
-      cell(entry.staff_name || '—');
-      cell(String(entry.reentries || 0));
+      var refCell = cell('Référence', '');
+      if (entry.reference) {
+        var refChip = document.createElement('span');
+        refChip.className = 'ref-chip';
+        refChip.textContent = entry.reference;
+        refCell.appendChild(refChip);
+      } else {
+        refCell.textContent = '—';
+      }
+      cell('Contrôlé par', entry.staff_name || '—');
+      cell('Réentrées', String(entry.reentries || 0));
       tbody.appendChild(tr);
     });
     $('checkins-count').textContent =
@@ -634,10 +855,21 @@
   // --- hackathon teams ---
 
   function loadTeams() {
-    return api('/api/admin/teams' + (state.includeTest ? '?include_test=1' : ''))
-      .then(function (body) {
-        state.teams = body.teams || [];
+    // Two views of the same endpoint: the join index always uses
+    // include_test=1 (chips stay truthful whatever the toggle
+    // shows), the teams section follows the toggle (server-scoped
+    // counts stay authoritative).
+    var joinFetch = api('/api/admin/teams?include_test=1');
+    var sectionFetch = state.includeTest
+      ? joinFetch
+      : api('/api/admin/teams');
+    return Promise.all([joinFetch, sectionFetch])
+      .then(function (bodies) {
+        state.teamsAll = bodies[0].teams || [];
+        state.teamsByRef = teamsByReference(state.teamsAll);
+        state.teams = bodies[1].teams || [];
         renderTeams();
+        renderAttendees();
       })
       .catch(function (err) {
         if (err.status !== 401 && err.status !== 403) {
@@ -646,32 +878,73 @@
       });
   }
 
+  function memberPill(member) {
+    var el = document.createElement('span');
+    el.className = 'member-pill' + (member.status === 'cancelled' ? ' is-cancelled' : '');
+    var dot = document.createElement('span');
+    dot.className = 'member-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    el.appendChild(dot);
+    var label = document.createElement('span');
+    label.textContent =
+      member.name +
+      (member.is_leader ? ' · chef' : '') +
+      (member.status === 'cancelled' ? ' · annulé' : '');
+    el.appendChild(label);
+    el.title = member.reference;
+    return el;
+  }
+
   function renderTeams() {
+    var query = state.teamsQuery.trim().toLowerCase();
+    var visible = state.teams.filter(function (team) {
+      return !query || String(team.name || '').toLowerCase().indexOf(query) !== -1;
+    });
     var tbody = $('teams-body');
     tbody.innerHTML = '';
-    state.teams.forEach(function (team) {
+    visible.forEach(function (team) {
       var model = teamRowModel(team);
       var tr = document.createElement('tr');
-      function cell(text) {
+      function cell(label) {
         var td = document.createElement('td');
-        td.textContent = text;
+        td.setAttribute('data-label', label);
         tr.appendChild(td);
         return td;
       }
-      cell(model.name);
-      cell(model.leaderText);
-      cell(model.membersText);
-      cell(model.activeText);
-      var stateCell = cell('');
-      stateCell.appendChild(
-        model.warning ? chip('Incomplète', 'chip-cancelled') : chip('Complète', 'chip-active'),
-      );
+      var nameCell = cell('Équipe');
+      var nameEl = document.createElement('span');
+      nameEl.className = 'team-name';
+      nameEl.textContent = model.name;
+      nameCell.appendChild(nameEl);
+
+      var leaderCell = cell('Chef d’équipe');
+      if (model.leaderName) {
+        leaderCell.appendChild(chip('Chef : ' + model.leaderName, 'chip-team-leader'));
+      } else {
+        leaderCell.textContent = '—';
+      }
+
+      var membersCell = cell('Membres');
+      if (model.members.length) {
+        model.members.forEach(function (member) {
+          membersCell.appendChild(memberPill(member));
+        });
+      } else {
+        membersCell.textContent = '—';
+      }
+
+      cell('Actifs').textContent = model.activeText;
+
+      var stateCell = cell('État');
+      stateCell.appendChild(chip(model.statusChip.label, 'status-' + model.statusChip.tone));
       tbody.appendChild(tr);
     });
-    $('teams-count').textContent =
-      state.teams.length +
-      ' équipe(s)' +
-      (state.includeTest ? ' (tests inclus).' : ' (tests masqués).');
+    $('teams-count-line').textContent = teamsCountLine(state.teams, state.includeTest);
+    $('teams-count').textContent = query
+      ? visible.length + ' équipe(s) affichée(s) sur ' + state.teams.length + '.'
+      : '';
+    var below = belowMinimumCount(state.teams);
+    $('stat-teams-sub').textContent = below > 0 ? '· ' + below + ' sous le minimum' : '';
   }
 
   function anonymize(row, btn) {
@@ -690,6 +963,7 @@
         showAdminError('');
         loadStats();
         loadAttendees(true);
+        loadTeams();
       })
       .catch(function (err) {
         btn.disabled = false;
@@ -766,6 +1040,7 @@
         showAdminError('');
         loadStats();
         loadAttendees(true);
+        loadTeams();
       })
       .catch(function (err) {
         if (err.status !== 401 && err.status !== 403) {
@@ -893,7 +1168,12 @@
   });
   $('att-day').addEventListener('change', function (event) {
     state.day = event.target.value;
+    renderDayScope();
     loadAttendees(true);
+  });
+  $('teams-search').addEventListener('input', function (event) {
+    state.teamsQuery = event.target.value;
+    renderTeams();
   });
   $('att-status').addEventListener('change', function (event) {
     state.status = event.target.value;

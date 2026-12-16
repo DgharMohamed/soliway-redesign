@@ -116,21 +116,75 @@
     return 'Journées : ' + days.map(dayLabel).join(' · ');
   }
 
+  var MONTHS_FR = [
+    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+  ];
+
+  // "2 avril 2027" in event time (UTC, Morocco is GMT year-round).
+  function formatDateFr(iso) {
+    if (typeof iso !== 'string') return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.getUTCDate() + ' ' + MONTHS_FR[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+  }
+
+  // Avatar initials for search rows and roster cards.
+  function initials(name) {
+    var parts = trimOrEmpty(name).split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    var first = parts[0].charAt(0).toUpperCase();
+    var second = parts.length > 1 ? parts[1].charAt(0).toUpperCase() : '';
+    return first + second;
+  }
+
+  // Team line shared by outcome cards and search rows. Null when the
+  // registration has no team (or the team row is gone).
+  function teamLine(team) {
+    if (!team || !team.name) return null;
+    return 'Équipe ' + team.name + (team.is_leader ? ' · chef d’équipe' : ' · membre');
+  }
+
+  // Door day heading: the rehearsal override wins, then today when
+  // it is an event day, else the generic title.
+  function doorDayTitle(dayOverride, todayIso) {
+    if (dayOverride) return dayLabel(dayOverride);
+    if (EVENT_DAYS.indexOf(todayIso) !== -1) return dayLabel(todayIso);
+    return 'Contrôle d’entrée';
+  }
+
   // Maps a door outcome to its display model. Every outcome renders
   // through this so scan, manual, and walk-in answers look identical.
+  // `kind` drives the outcome card; `tone`/`showReentry` are kept
+  // for the existing panel classes and wiring.
   function resultView(outcome) {
     var o = outcome && typeof outcome === 'object' ? outcome : { result: 'invalid' };
     var name = (o.attendee && o.attendee.name) || '';
     var view = {
+      kind: 'invalid',
       tone: 'invalid',
       title: 'Code invalide',
       name: name,
       lines: ['Ce code n’est pas reconnu. Vérifiez le QR code ou recherchez le participant par son nom.'],
+      teamLine: null,
+      actions: ['next'],
       showReentry: false,
       isTest: o.is_test === true,
       registrationId: o.registration_id || null,
     };
+    if (o.result === 'loading') {
+      view.kind = 'loading';
+      view.tone = 'loading';
+      view.title = 'Vérification…';
+      view.name = '';
+      view.lines = [];
+      view.actions = [];
+      view.isTest = false;
+      return view;
+    }
+    view.teamLine = teamLine(o.team);
     if (o.result === 'welcome') {
+      view.kind = 'welcome';
       view.tone = 'welcome';
       view.title = 'Bienvenue !';
       view.lines = [daysLine(o.days)].filter(Boolean);
@@ -143,23 +197,109 @@
         );
       }
     } else if (o.result === 'already_in') {
+      view.kind = 'already_in';
       view.tone = 'already';
       view.title = 'Déjà entré';
       view.showReentry = true;
+      view.actions = ['refuse', 'reentry'];
       view.lines = [
         'Première entrée à ' + formatTime(o.first_entry_at) + '.',
         'Réentrées enregistrées : ' + (o.reentries || 0) + '.',
       ];
     } else if (o.result === 'wrong_day') {
+      view.kind = 'wrong_day';
       view.tone = 'wrong';
       view.title = 'Pas inscrit pour aujourd’hui';
+      view.actions = ['close', 'walkin'];
       view.lines = [daysLine(o.days) || 'Aucune journée réservée.'];
     } else if (o.result === 'cancelled') {
+      view.kind = 'cancelled';
       view.tone = 'cancelled';
       view.title = 'Inscription annulée';
       view.lines = ['Ce QR code ne donne pas accès à l’événement.'];
+      var cancelledOn = formatDateFr(o.cancelled_at);
+      if (cancelledOn) view.lines.push('Annulée le ' + cancelledOn + '.');
+    }
+    if (o.reference && view.kind !== 'invalid') {
+      view.lines.push('Référence ' + o.reference);
     }
     return view;
+  }
+
+  // One walk-in result line per person. Labels are the spec's door
+  // mapping (resolution 3): door e-mails are confirmations, so no
+  // "lien envoyé" wording anywhere. `context` carries what the
+  // response alone cannot say: the leader's name and whether a team
+  // was submitted (a team-less already_registered answer to a team
+  // submission means the leader already belongs to a team).
+  function walkinPersonLine(name, status, checkin) {
+    var result = checkin ? checkin.result : null;
+    if (result === 'cancelled') return { name: name, label: 'Inscription annulée', tone: 'bad' };
+    if (status === 'already_registered') {
+      if (result === 'welcome') return { name: name, label: 'Déjà inscrit — entré ✓', tone: 'ok' };
+      if (result === 'already_in') {
+        return { name: name, label: 'Déjà entré à ' + formatTime(checkin.first_entry_at), tone: 'warn' };
+      }
+      return { name: name, label: 'Déjà inscrit — pas aujourd’hui', tone: 'warn' };
+    }
+    if (result === 'welcome') return { name: name, label: 'Entré ✓', tone: 'ok' };
+    if (result === 'already_in') {
+      return { name: name, label: 'Déjà entré à ' + formatTime(checkin.first_entry_at), tone: 'warn' };
+    }
+    return { name: name, label: 'Inscrit — pas d’entrée aujourd’hui', tone: 'warn' };
+  }
+
+  function walkinResultLines(response, context) {
+    var body = response && typeof response === 'object' ? response : {};
+    var ctx = context || {};
+    if (body.team && body.team.members) {
+      return body.team.members.map(function (member) {
+        return walkinPersonLine(member.name, member.status, member.checkin);
+      });
+    }
+    if (ctx.teamSubmitted && body.result === 'already_registered') {
+      return [
+        { name: ctx.leaderName || '', label: 'Déjà inscrit — équipe existante', tone: 'warn' },
+        {
+          name: '',
+          label: 'Équipe existante : admettez les coéquipiers présents via la recherche.',
+          tone: 'neutral',
+        },
+      ];
+    }
+    return [walkinPersonLine(ctx.leaderName || '', body.result, body.checkin)];
+  }
+
+  // The confirmation e-mail promise under a walk-in result. The
+  // door only sends confirmations: a duplicate member who already
+  // belongs to another team receives NO e-mail from this walk-in
+  // (their manage link is never sent at the door), while new and
+  // attached people do. The note therefore promises "chaque
+  // personne" only when every person was newly registered.
+  function walkinMailNote(body) {
+    var b = body && typeof body === 'object' ? body : {};
+    if (b.result !== 'registered') return null;
+    var members = b.team && Array.isArray(b.team.members) ? b.team.members : null;
+    var hasDuplicate =
+      !!members &&
+      members.some(function (m) {
+        return m && m.status === 'already_registered';
+      });
+    return hasDuplicate
+      ? 'Confirmation et QR code envoyés par e-mail aux personnes nouvellement inscrites ou rattachées à l’équipe.'
+      : 'Confirmation et QR code envoyés par e-mail à chaque personne.';
+  }
+
+  // Title of the no-entry walk-in card (registered for other days,
+  // no check-in today). A leader who was already registered — solo
+  // duplicate, or a teamless duplicate attached to the new team —
+  // reads "Déjà inscrit", matching their per-person line.
+  function walkinNoEntryTitle(body) {
+    var b = body && typeof body === 'object' ? body : {};
+    if (b.result === 'already_registered') return 'Déjà inscrit';
+    var members = b.team && Array.isArray(b.team.members) ? b.team.members : null;
+    if (members && members[0] && members[0].status === 'already_registered') return 'Déjà inscrit';
+    return 'Inscription créée';
   }
 
   function sortedDays(days) {
@@ -324,6 +464,11 @@
     member_email_duplicate: 'Cette adresse e-mail est déjà utilisée dans cette inscription.',
   };
 
+  // Door workshop count label: singular for exactly 1.
+  function walkinCountText(count) {
+    return count === 1 ? '1 inscrit' : count + ' inscrits';
+  }
+
   var helpers = {
     EVENT_DAYS: EVENT_DAYS,
     WORKSHOP_DAY: WORKSHOP_DAY,
@@ -333,8 +478,16 @@
     scanSourceAction: scanSourceAction,
     shouldAcceptScan: shouldAcceptScan,
     formatTime: formatTime,
+    formatDateFr: formatDateFr,
+    initials: initials,
+    teamLine: teamLine,
+    doorDayTitle: doorDayTitle,
     loginErrorMessage: loginErrorMessage,
     resultView: resultView,
+    walkinResultLines: walkinResultLines,
+    walkinMailNote: walkinMailNote,
+    walkinNoEntryTitle: walkinNoEntryTitle,
+    walkinCountText: walkinCountText,
     buildWalkinPayload: buildWalkinPayload,
     validateWalkin: validateWalkin,
   };
@@ -416,6 +569,29 @@
 
   function dayParam() {
     return state.dayOverride ? '?day=' + encodeURIComponent(state.dayOverride) : '';
+  }
+
+  // Event time is UTC, so the UTC date is the door's "today".
+  function todayIso() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function effectiveDay() {
+    return state.dayOverride || todayIso();
+  }
+
+  // Day heading + rehearsal chip: the chip is visible whenever a
+  // ?day= override is active, naming the simulated day.
+  function updateDoorDay() {
+    $('door-day-title').textContent = doorDayTitle(state.dayOverride, todayIso());
+    var chipEl = $('rehearsal-chip');
+    if (state.dayOverride) {
+      chipEl.textContent = 'Répétition · ' + dayLabel(state.dayOverride);
+      show(chipEl);
+    } else {
+      chipEl.textContent = '';
+      hide(chipEl);
+    }
   }
 
   function sessionExpired() {
@@ -551,6 +727,7 @@
       hide($('day-override-wrap'));
       state.dayOverride = '';
     }
+    updateDoorDay();
     startCamera();
     loadWalkinWorkshops();
   }
@@ -565,42 +742,108 @@
 
   // --- result panel ---
 
+  var OUTCOME_ICONS = {
+    welcome: '✓',
+    already_in: '!',
+    wrong_day: '✕',
+    cancelled: '✕',
+    invalid: '?',
+    loading: '',
+    network: '!',
+  };
+  var NEXT_LABELS = {
+    welcome: 'Entrée enregistrée — suivant',
+    cancelled: 'Compris — suivant',
+    invalid: 'Compris — suivant',
+    close: 'Fermer',
+  };
+
   function renderOutcome(outcome) {
     var view = resultView(outcome);
     state.currentRegistrationId = view.registrationId;
     var panel = $('result-panel');
-    panel.className = 'result tone-' + view.tone;
+    panel.className = 'result tone-' + view.tone + ' kind-' + view.kind;
+    $('result-icon').textContent = OUTCOME_ICONS[view.kind] || '';
     $('result-title').textContent = view.title;
     $('result-name').textContent = view.name;
+    var teamEl = $('result-team');
+    if (view.teamLine) {
+      teamEl.textContent = view.teamLine;
+      show(teamEl);
+    } else {
+      teamEl.textContent = '';
+      hide(teamEl);
+    }
     var list = $('result-lines');
     list.innerHTML = '';
-    view.lines.forEach(function (line) {
+    view.lines.forEach(function (line, index) {
       var li = document.createElement('li');
       li.textContent = line;
+      if (view.kind === 'already_in' && index === 1) li.setAttribute('data-line', 'reentries');
       list.appendChild(li);
     });
     if (view.isTest) show($('result-test-badge'));
     else hide($('result-test-badge'));
-    if (view.showReentry && view.registrationId) show($('reentry-btn'));
-    else hide($('reentry-btn'));
+    renderResultActions(view);
     show(panel);
-    beep(view.tone === 'welcome' ? 'success' : view.tone === 'already' ? 'warn' : 'fail');
+    if (view.kind !== 'loading') {
+      beep(view.tone === 'welcome' ? 'success' : view.tone === 'already' ? 'warn' : 'fail');
+    }
     if (panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest' });
     return view;
   }
 
+  // Action buttons follow the outcome's action list: next/close
+  // dismiss back to the scanner, refuse dismisses an already_in,
+  // reentry records the return, walkin opens the on-site form.
+  function renderResultActions(view) {
+    var next = $('result-next-btn');
+    var refuse = $('result-refuse-btn');
+    var walkin = $('result-walkin-btn');
+    var reentry = $('reentry-btn');
+    hide(next);
+    hide(refuse);
+    hide(walkin);
+    hide(reentry);
+    view.actions.forEach(function (action) {
+      if (action === 'next' || action === 'close') {
+        next.textContent = NEXT_LABELS[action === 'close' ? 'close' : view.kind] || NEXT_LABELS.invalid;
+        show(next);
+      } else if (action === 'refuse') {
+        show(refuse);
+      } else if (action === 'walkin') {
+        show(walkin);
+      } else if (action === 'reentry' && view.registrationId) {
+        show(reentry);
+      }
+    });
+  }
+
+  function renderLoading() {
+    renderOutcome({ result: 'loading' });
+  }
+
+  function dismissResult() {
+    hide($('result-panel'));
+    var wrap = $('camera-wrap');
+    if (wrap && wrap.focus) wrap.focus();
+  }
+
   function renderNoticePanel(title, line) {
     var panel = $('result-panel');
-    panel.className = 'result tone-network';
+    panel.className = 'result tone-network kind-network';
+    $('result-icon').textContent = OUTCOME_ICONS.network;
     $('result-title').textContent = title;
     $('result-name').textContent = '';
+    $('result-team').textContent = '';
+    hide($('result-team'));
     var list = $('result-lines');
     list.innerHTML = '';
     var li = document.createElement('li');
     li.textContent = line;
     list.appendChild(li);
     hide($('result-test-badge'));
-    hide($('reentry-btn'));
+    renderResultActions({ kind: 'invalid', actions: ['next'], registrationId: null });
     show(panel);
     beep('fail');
   }
@@ -637,6 +880,7 @@
     state.scan.lastT = t;
     state.scan.lastAt = Date.now();
     state.scan.inFlight = true;
+    renderLoading();
     return api('/api/checkin/scan' + dayParam(), { method: 'POST', body: { t: t } })
       .then(function (outcome) {
         renderOutcome(outcome);
@@ -856,25 +1100,31 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'search-result';
+      var avatar = document.createElement('span');
+      avatar.className = 'avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = initials(r.name);
+      btn.appendChild(avatar);
+      var main = document.createElement('span');
+      main.className = 'search-main';
       var title = document.createElement('strong');
       title.textContent = r.name;
-      btn.appendChild(title);
+      main.appendChild(title);
       var meta = document.createElement('span');
       meta.className = 'search-meta';
-      meta.textContent =
-        r.email +
-        ' · ' +
-        r.reference +
-        ' · ' +
-        (r.days || []).map(dayLabel).join(', ');
-      btn.appendChild(meta);
+      meta.textContent = r.email + ' · ' + (r.days || []).map(dayLabel).join(', ');
+      main.appendChild(meta);
       var chips = document.createElement('span');
       chips.className = 'chips';
+      chips.appendChild(chip(r.reference, 'ref-chip'));
+      var team = teamLine(r.team);
+      if (team) chips.appendChild(chip(team, 'chip-team'));
       if (r.status === 'cancelled') chips.appendChild(chip('Annulé', 'chip-cancelled'));
       else chips.appendChild(chip('Actif', 'chip-active'));
       if (r.checked_in_today) chips.appendChild(chip('Déjà entré', 'chip-entered'));
       if (r.is_test) chips.appendChild(chip('TEST', 'chip-test'));
-      btn.appendChild(chips);
+      main.appendChild(chips);
+      btn.appendChild(main);
       btn.addEventListener('click', function () {
         manualCheckin(r.registration_id, btn);
       });
@@ -904,6 +1154,12 @@
       '/api/checkin/search?q=' +
       encodeURIComponent(q) +
       (state.dayOverride ? sep + 'day=' + encodeURIComponent(state.dayOverride) : '');
+    var loadingList = $('search-results');
+    loadingList.innerHTML = '';
+    var loadingLi = document.createElement('li');
+    loadingLi.className = 'search-empty';
+    loadingLi.textContent = 'Recherche…';
+    loadingList.appendChild(loadingLi);
     return api(url)
       .then(function (body) {
         if (seq !== searchSeq) return; // a newer query superseded this one
@@ -929,6 +1185,7 @@
 
   function manualCheckin(registrationId, btn) {
     if (btn) btn.disabled = true;
+    renderLoading();
     api('/api/checkin/manual' + dayParam(), {
       method: 'POST',
       body: { registration_id: registrationId },
@@ -967,10 +1224,9 @@
       body: { registration_id: state.currentRegistrationId },
     })
       .then(function (body) {
-        var list = $('result-lines');
-        var items = list.querySelectorAll('li');
-        if (items[1]) {
-          items[1].textContent = 'Réentrées enregistrées : ' + body.reentries + '.';
+        var item = $('result-lines').querySelector('[data-line="reentries"]');
+        if (item) {
+          item.textContent = 'Réentrées enregistrées : ' + body.reentries + '.';
         }
         beep('warn');
       })
@@ -1031,7 +1287,7 @@
           label.appendChild(document.createTextNode(' ' + w.title_fr + ' '));
           var count = document.createElement('span');
           count.className = 'count';
-          count.textContent = '(' + (w.count || 0) + ' inscrits)';
+          count.textContent = '(' + walkinCountText(w.count || 0) + ')';
           label.appendChild(count);
           box.appendChild(label);
         });
@@ -1066,7 +1322,11 @@
   function syncWalkinWorkshops() {
     var fieldset = $('wi-workshops-fieldset');
     var enabled = walkinDay2Checked();
+    // Pickers exist only while Day 2 is chosen (hidden, not dimmed);
+    // disabled stays as a belt-and-braces guard for stray submits.
     fieldset.disabled = !enabled;
+    if (enabled) show(fieldset);
+    else hide(fieldset);
     if (!enabled) {
       fieldset.querySelectorAll('input[type="radio"]').forEach(function (radio) {
         radio.checked = radio.value === '';
@@ -1119,12 +1379,60 @@
     return !!(el && el.checked);
   }
 
+  // Roster view of the team section: the size radios stay the
+  // state (payload slicing reads them); the add slot and the
+  // remove button just drive them. Member cards report their own
+  // completion from the same per-person validation as submit.
   function syncWalkinTeam() {
     var section = $('wi-team-section');
-    if (walkinDay4Checked()) show(section);
+    var day4 = walkinDay4Checked();
+    if (day4) show(section);
     else hide(section);
-    if ($('wi-team-size-3').checked) show($('wi-member-1'));
-    else hide($('wi-member-1'));
+    // The "Chef d'équipe" tag only makes sense for a team walk-in.
+    var tag = $('wi-leader-tag');
+    if (tag) tag.hidden = !day4;
+    var size3 = $('wi-team-size-3').checked;
+    if (size3) {
+      show($('wi-member-1'));
+      hide($('wi-add-member'));
+    } else {
+      hide($('wi-member-1'));
+      show($('wi-add-member'));
+    }
+    syncWalkinRoster();
+  }
+
+  function walkinMemberComplete(i) {
+    var errors = [];
+    validateWalkinPerson(
+      errors,
+      {
+        first_name: $('wi-m' + i + '-first_name').value,
+        last_name: $('wi-m' + i + '-last_name').value,
+        email: $('wi-m' + i + '-email').value,
+        phone: $('wi-m' + i + '-phone').value,
+        city: $('wi-m' + i + '-city').value,
+        profile: $('wi-m' + i + '-profile').value,
+        organization: $('wi-m' + i + '-organization').value,
+      },
+      '',
+    );
+    return errors.length === 0;
+  }
+
+  function syncWalkinRoster() {
+    var leaderName = ($('wi-first_name').value + ' ' + $('wi-last_name').value).trim();
+    $('wi-leader-name').textContent = leaderName || 'Chef d’équipe';
+    $('wi-leader-avatar').textContent = initials(leaderName);
+    [0, 1].forEach(function (i) {
+      var status = $('wi-m' + i + '-card-status');
+      var name = ($('wi-m' + i + '-first_name').value + ' ' + $('wi-m' + i + '-last_name').value).trim();
+      $('wi-m' + i + '-card-name').textContent = name || 'Membre ' + (i + 2);
+      $('wi-m' + i + '-avatar').textContent = initials(name);
+      var complete = walkinMemberComplete(i);
+      status.textContent = complete ? 'Membre · complet ✓' : 'Membre · à compléter';
+      status.className = 'chip ' + (complete ? 'status-ok' : 'status-warn');
+    });
   }
 
   var WALKIN_SLOTS = {
@@ -1184,34 +1492,57 @@
   }
 
 
-  var WALKIN_CHECKIN_LABELS = {
-    welcome: 'entrée enregistrée',
-    already_in: 'déjà entré',
-    wrong_day: 'pas inscrit pour aujourd’hui',
-    cancelled: 'inscription annulée',
-  };
-
-  // Team walk-in: one line per teammate (the leader's own outcome is
-  // already rendered above).
-  function appendWalkinTeamLines(body) {
-    if (!body.team || !body.team.members) return;
+  // Per-person walk-in results under the leader's outcome: one row
+  // per person (name + status chip) from walkinResultLines, plus
+  // the reference note. The reset action is the panel's next
+  // button ("Scanner le suivant").
+  function appendWalkinResults(body, values, payload, outcomeRendered) {
     var list = $('result-lines');
-    var head = document.createElement('li');
-    head.textContent = 'Équipe « ' + body.team.name + ' »';
-    list.appendChild(head);
-    body.team.members.slice(1).forEach(function (member) {
+    var note = document.createElement('li');
+    // The outcome card already carries the reference line; repeating
+    // it here showed the reference twice.
+    note.textContent = outcomeRendered
+      ? body.result === 'already_registered'
+        ? 'Déjà inscrit.'
+        : 'Inscription créée.'
+      : (body.result === 'already_registered'
+          ? 'Déjà inscrit — référence '
+          : 'Inscription créée — référence ') + body.reference + '.';
+    list.appendChild(note);
+    if (body.team && body.team.name) {
+      var head = document.createElement('li');
+      head.className = 'walkin-team-head';
+      head.textContent = 'Équipe « ' + body.team.name + ' »';
+      list.appendChild(head);
+    }
+    var lines = walkinResultLines(body, {
+      leaderName: (values.first_name + ' ' + values.last_name).trim(),
+      teamSubmitted: !!payload.team,
+    });
+    lines.forEach(function (line) {
       var li = document.createElement('li');
-      var text =
-        member.name +
-        ' — ' +
-        (member.status === 'already_registered' ? 'déjà inscrit' : 'inscrit') +
-        ' (référence ' + member.reference + ')';
-      if (member.checkin && WALKIN_CHECKIN_LABELS[member.checkin.result]) {
-        text += ' · ' + WALKIN_CHECKIN_LABELS[member.checkin.result];
+      li.className = 'walkin-result-line';
+      if (line.name) {
+        var who = document.createElement('span');
+        who.className = 'walkin-result-name';
+        who.textContent = line.name;
+        li.appendChild(who);
       }
-      li.textContent = text;
+      var chipEl = document.createElement('span');
+      chipEl.className = 'chip status-' + line.tone;
+      chipEl.textContent = line.label;
+      li.appendChild(chipEl);
       list.appendChild(li);
     });
+    var mailNote = walkinMailNote(body);
+    if (mailNote) {
+      var mail = document.createElement('li');
+      mail.textContent = mailNote;
+      list.appendChild(mail);
+    }
+    var next = $('result-next-btn');
+    next.textContent = 'Scanner le suivant';
+    show(next);
   }
 
   function submitWalkin(event) {
@@ -1234,29 +1565,28 @@
         startCamera();
         if (body.checkin) {
           renderOutcome(body.checkin);
-          var note = document.createElement('li');
-          note.textContent =
-            (body.result === 'already_registered'
-              ? 'Déjà inscrit — référence '
-              : 'Inscription créée — référence ') + body.reference + '.';
-          $('result-lines').appendChild(note);
-          appendWalkinTeamLines(body);
+          appendWalkinResults(body, values, payload, true);
         } else {
           var panel = $('result-panel');
-          panel.className = 'result tone-welcome';
-          $('result-title').textContent = 'Inscription créée';
+          panel.className = 'result tone-welcome kind-welcome';
+          $('result-icon').textContent = OUTCOME_ICONS.welcome;
+          $('result-title').textContent = walkinNoEntryTitle(body);
           $('result-name').textContent = values.first_name + ' ' + values.last_name;
+          $('result-team').textContent = '';
+          hide($('result-team'));
           var list = $('result-lines');
           list.innerHTML = '';
           var li = document.createElement('li');
           li.textContent =
             'Référence ' + body.reference + '. Pas d’entrée aujourd’hui (journée non réservée).';
           list.appendChild(li);
-          appendWalkinTeamLines(body);
-          hide($('result-test-badge'));
-          hide($('reentry-btn'));
+          if (body.is_test) show($('result-test-badge'));
+          else hide($('result-test-badge'));
+          renderResultActions({ kind: 'welcome', actions: [], registrationId: null });
+          appendWalkinResults(body, values, payload, true);
           show(panel);
           beep('success');
+          if (panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest' });
         }
         refreshSearchMarkers();
       })
@@ -1304,6 +1634,7 @@
   });
   $('day-select').addEventListener('change', function (event) {
     state.dayOverride = event.target.value;
+    updateDoorDay();
     hide($('result-panel'));
     refreshSearchMarkers();
   });
@@ -1316,14 +1647,46 @@
       /* storage unavailable */
     }
   });
-  $('walkin-toggle').addEventListener('click', function () {
+  // Opens the walk-in form. From a wrong_day outcome, only today's
+  // day is pre-checked and the e-mail field takes focus: staff type
+  // the e-mail and the walk-in duplicate-attach resolves identity
+  // (no name prefill, no guessing).
+  function openWalkin(fromWrongDay) {
     // Stop scanning while staff type: a QR presented now must not
     // check someone in behind the form.
     stopCamera();
     hide($('scan-section'));
     show($('walkin-section'));
     loadWalkinWorkshops();
+    if (fromWrongDay) {
+      var day = effectiveDay();
+      document.querySelectorAll('input[name="wi-days[]"]').forEach(function (el) {
+        el.checked = el.value === day;
+      });
+      syncWalkinWorkshops();
+      syncWalkinTeam();
+      $('wi-email').focus();
+    }
+  }
+
+  $('walkin-toggle').addEventListener('click', function () {
+    openWalkin(false);
   });
+  $('result-next-btn').addEventListener('click', dismissResult);
+  $('result-refuse-btn').addEventListener('click', dismissResult);
+  $('result-walkin-btn').addEventListener('click', function () {
+    openWalkin(true);
+  });
+  $('wi-add-member').addEventListener('click', function () {
+    $('wi-team-size-3').checked = true;
+    syncWalkinTeam();
+    $('wi-m1-first_name').focus();
+  });
+  $('wi-m1-remove').addEventListener('click', function () {
+    $('wi-team-size-2').checked = true;
+    syncWalkinTeam();
+  });
+  $('walkin-form').addEventListener('input', syncWalkinRoster);
   $('walkin-back').addEventListener('click', function () {
     hide($('walkin-section'));
     show($('scan-section'));

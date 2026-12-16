@@ -9,8 +9,9 @@
   <link rel="icon" type="image/png" href="/assets/img/logo-s.png">
   <link rel="stylesheet" href="/assets/css/app.css">
   <style>
-    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf}
+    :root{color-scheme:dark;--line:#20334a;--muted:#91a2b8;--white:#f0f4fc;--teal:#42d5cf;--amber:#ffd98a;--error:#ff9c9c}
     *{box-sizing:border-box}
+    [hidden]{display:none!important}
     body{margin:0;min-height:100vh;background:linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423);color:var(--white);font-family:Manrope,Inter,system-ui,sans-serif}
     a{color:var(--teal)}
     .wrap{width:min(760px,calc(100% - 32px));margin:0 auto;padding:16px 0 56px}
@@ -49,7 +50,7 @@
     .result ul{margin:0;padding-left:20px;font-size:17px;line-height:1.7}
     .tone-welcome{background:rgba(29,122,79,.22);border-color:#2fae6e}
     .tone-already{background:rgba(176,116,16,.22);border-color:#e0a53c}
-    .tone-wrong{background:rgba(176,79,16,.22);border-color:#e07b3c}
+    .tone-wrong{background:rgba(160,32,32,.22);border-color:#e06c6c}
     .tone-cancelled,.tone-invalid{background:rgba(160,32,32,.25);border-color:#e06c6c}
     .tone-network{background:rgba(120,130,145,.2);border-color:#91a2b8}
     #result-test-badge{display:inline-block;background:#e0b46c;color:#3a2a00;font-weight:800;border-radius:6px;padding:3px 10px;margin:0 0 10px;letter-spacing:.08em}
@@ -70,7 +71,63 @@
     .sound-toggle{display:flex;align-items:center;gap:8px;color:#c7d2e2}
     .day-override{border:1px dashed #e0b46c;border-radius:12px;padding:14px 16px;margin:20px 0;color:#ffd98a}
     .day-override select{margin-top:8px}
-    @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+    /* Direction C door components */
+    .door-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .door-head h1{margin:24px 0 8px}
+    .rehearsal-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(224,180,108,.18);border:1px solid #e0b46c;color:var(--amber);border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;margin-top:16px}
+    #door-day-title{color:#c7d2e2;font-size:18px;margin:0 0 8px}
+    .scanner-frame{position:relative;border-radius:12px;overflow:hidden;background:#000}
+    .scanner-frame .corner{position:absolute;width:34px;height:34px;border:4px solid var(--teal);z-index:2;pointer-events:none}
+    .scanner-frame .corner.tl{top:12px;left:12px;border-right:0;border-bottom:0;border-radius:10px 0 0 0}
+    .scanner-frame .corner.tr{top:12px;right:12px;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+    .scanner-frame .corner.bl{bottom:12px;left:12px;border-right:0;border-top:0;border-radius:0 0 0 10px}
+    .scanner-frame .corner.br{bottom:12px;right:12px;border-left:0;border-top:0;border-radius:0 0 10px 0}
+    .scan-line{position:absolute;left:10%;right:10%;height:3px;background:var(--teal);box-shadow:0 0 12px var(--teal);z-index:2;pointer-events:none;animation:scan-sweep 2.4s ease-in-out infinite}
+    @keyframes scan-sweep{0%,100%{top:14%}50%{top:84%}}
+    #scanner-hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#dff6f5;font-weight:700;text-shadow:0 1px 4px #000;z-index:2;pointer-events:none;margin:0}
+    .result{border-radius:20px}
+    .result-head{display:flex;align-items:center;gap:16px}
+    #result-icon{flex:0 0 auto;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;background:rgba(10,20,36,.55);border:2px solid currentColor}
+    .kind-loading #result-icon{border-color:var(--teal);border-top-color:transparent;animation:spin 0.9s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .kind-welcome #result-icon,.kind-welcome #result-title{color:#9fe8c0}
+    .kind-already_in #result-icon,.kind-already_in #result-title{color:var(--amber)}
+    .kind-wrong_day #result-icon,.kind-wrong_day #result-title{color:#ff9c9c}
+    .choice.consent-choice{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:10px 0;margin:0;cursor:pointer}
+    .choice.consent-choice input{flex:0 0 auto;width:22px;height:22px;margin:1px 0 0;accent-color:var(--teal)}
+    .kind-cancelled #result-icon,.kind-cancelled #result-title,.kind-invalid #result-icon,.kind-invalid #result-title{color:#ffb3b3}
+    .kind-loading #result-icon,.kind-loading #result-title,.kind-network #result-icon,.kind-network #result-title{color:#c7d2e2}
+    .result .result-name{font-size:26px}
+    #result-team{font-size:18px;font-weight:700;margin:0 0 8px;color:#dff6f5}
+    .result-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+    .result-actions .btn{min-height:52px;flex:1 1 auto}
+    #reentry-btn{margin-top:0;width:auto}
+    .status-ok{background:rgba(29,122,79,.3);color:#9fe8c0}
+    .status-warn{background:rgba(176,116,16,.3);color:var(--amber)}
+    .status-bad{background:rgba(160,32,32,.3);color:#ffb3b3}
+    .status-neutral{background:rgba(120,130,145,.25);color:#c7d2e2}
+    .ref-chip{background:rgba(66,213,207,.15);color:var(--teal);font-family:ui-monospace,Menlo,monospace;letter-spacing:.02em}
+    .chip-team{background:rgba(66,213,207,.18);color:#a8ece9}
+    .avatar{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#1d4b63,#123044);border:1px solid var(--teal);color:#dff6f5;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+    .search-result{display:flex;gap:14px;align-items:flex-start;min-height:44px}
+    .search-main{display:block;flex:1 1 auto}
+    .day-chips{display:flex;gap:10px;flex-wrap:wrap}
+    .day-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:12px 16px;min-height:48px;cursor:pointer;font-size:15px;color:#d2d9e5;background:rgba(10,20,36,.5)}
+    .day-chip:has(input:checked){border-color:var(--teal);background:rgba(66,213,207,.14);color:var(--white);font-weight:700}
+    .day-chip input{width:20px;height:20px;accent-color:var(--teal)}
+    .day-chip:focus-within{outline:2px solid var(--teal);outline-offset:2px}
+    .roster-card{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;background:rgba(10,20,36,.55)}
+    .roster-card.leader{border-color:var(--teal);background:rgba(66,213,207,.07)}
+    .roster-head{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+    .roster-head .roster-name{font-size:18px;font-weight:800}
+    .roster-head .spacer{flex:1 1 auto}
+    .add-slot{width:100%;min-height:56px;border:2px dashed var(--line);border-radius:16px;background:transparent;color:var(--teal);font:inherit;font-weight:800;font-size:16px;cursor:pointer;padding:14px}
+    .add-slot:hover,.add-slot:focus-visible{border-color:var(--teal);outline:2px solid var(--teal);outline-offset:2px}
+    .walkin-team-head{font-weight:800;list-style:none;margin-left:-20px;margin-top:10px}
+    .walkin-result-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+    .walkin-result-name{font-weight:700}
+    .size-radios{position:absolute;opacity:0;pointer-events:none}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}.scan-line,.kind-loading #result-icon{animation:none!important}}
   </style>
 </head>
 <body>
@@ -102,7 +159,11 @@
       </section>
 
       <div id="main-view" hidden>
-        <h1>Contrôle d’entrée</h1>
+        <div class="door-head">
+          <h1>Contrôle d’entrée</h1>
+          <span class="rehearsal-chip" id="rehearsal-chip" hidden></span>
+        </div>
+        <p id="door-day-title">Contrôle d’entrée</p>
         <div class="day-override" id="day-override-wrap" hidden>
           <label for="day-select"><strong>Mode répétition (admin)</strong> — journée simulée :</label>
           <select id="day-select">
@@ -116,8 +177,16 @@
 
         <section id="scan-section" aria-labelledby="scan-title">
           <h2 id="scan-title">Scanner un QR code</h2>
-          <section id="camera-wrap" aria-label="Caméra">
-            <video id="camera-video" playsinline muted></video>
+          <section id="camera-wrap" aria-label="Caméra" tabindex="-1">
+            <div class="scanner-frame">
+              <video id="camera-video" playsinline muted></video>
+              <span class="corner tl" aria-hidden="true"></span>
+              <span class="corner tr" aria-hidden="true"></span>
+              <span class="corner bl" aria-hidden="true"></span>
+              <span class="corner br" aria-hidden="true"></span>
+              <span class="scan-line" aria-hidden="true"></span>
+              <p id="scanner-hint">Pointez le QR code du participant</p>
+            </div>
             <canvas id="camera-canvas" hidden></canvas>
             <p id="camera-status">Caméra en attente d’activation…</p>
             <div class="actions"><button class="btn" id="camera-btn" type="button">Activer la caméra</button></div>
@@ -131,10 +200,19 @@
 
           <section id="result-panel" class="result" hidden aria-live="polite">
             <span id="result-test-badge" hidden>TEST</span>
-            <h2 id="result-title"></h2>
+            <div class="result-head">
+              <span id="result-icon" aria-hidden="true"></span>
+              <h2 id="result-title"></h2>
+            </div>
             <p class="result-name" id="result-name"></p>
+            <p id="result-team" hidden></p>
             <ul id="result-lines"></ul>
-            <button class="btn btn-big" id="reentry-btn" type="button" hidden>Enregistrer la réentrée</button>
+            <div class="result-actions">
+              <button class="btn btn-big" id="result-next-btn" type="button" hidden>Entrée enregistrée — suivant</button>
+              <button class="btn btn-ghost" id="result-refuse-btn" type="button" hidden>Refuser</button>
+              <button class="btn" id="reentry-btn" type="button" hidden>Autoriser le retour</button>
+              <button class="btn btn-big" id="result-walkin-btn" type="button" hidden>Inscrire sur place</button>
+            </div>
           </section>
 
           <h2>Rechercher un participant</h2>
@@ -155,6 +233,12 @@
           <p class="hint">Pour un participant sans inscription préalable. Il recevra sa confirmation et son QR code par e-mail ; l’entrée du jour est enregistrée immédiatement si la journée d’aujourd’hui est cochée.</p>
           <div id="walkin-error-summary" class="error-summary" role="alert" tabindex="-1" hidden></div>
           <form id="walkin-form" novalidate>
+            <div class="roster-card leader">
+              <div class="roster-head">
+                <span class="avatar" id="wi-leader-avatar" aria-hidden="true">?</span>
+                <span class="roster-name" id="wi-leader-name">Chef d’équipe</span>
+                <span class="chip chip-team" id="wi-leader-tag" hidden>Chef d’équipe</span>
+              </div>
             <div class="field">
               <label for="wi-first_name">Prénom</label>
               <input id="wi-first_name" name="first_name" type="text" autocomplete="off" maxlength="100" required>
@@ -197,12 +281,15 @@
               <input id="wi-organization" name="organization" type="text" autocomplete="off" maxlength="200">
               <p class="field-error" id="wi-err-organization" hidden></p>
             </div>
+            </div>
             <fieldset>
               <legend>Journées</legend>
-              <label class="choice"><input id="wi-day-2027-04-13" type="checkbox" name="wi-days[]" value="2027-04-13"> Jour 1 — mardi 13 avril : ouverture et networking</label>
-              <label class="choice"><input id="wi-day-2027-04-14" type="checkbox" name="wi-days[]" value="2027-04-14"> Jour 2 — mercredi 14 avril : ateliers et forum emploi et stages</label>
-              <label class="choice"><input id="wi-day-2027-04-15" type="checkbox" name="wi-days[]" value="2027-04-15"> Jour 3 — jeudi 15 avril : meetups, intervenants et conférences</label>
-              <label class="choice"><input id="wi-day-2027-04-16" type="checkbox" name="wi-days[]" value="2027-04-16"> Jour 4 — vendredi 16 avril : hackathon web</label>
+              <div class="day-chips">
+                <label class="day-chip"><input id="wi-day-2027-04-13" type="checkbox" name="wi-days[]" value="2027-04-13"> Jour 1 — mardi 13 avril : ouverture et networking</label>
+                <label class="day-chip"><input id="wi-day-2027-04-14" type="checkbox" name="wi-days[]" value="2027-04-14"> Jour 2 — mercredi 14 avril : ateliers et forum emploi et stages</label>
+                <label class="day-chip"><input id="wi-day-2027-04-15" type="checkbox" name="wi-days[]" value="2027-04-15"> Jour 3 — jeudi 15 avril : meetups, intervenants et conférences</label>
+                <label class="day-chip"><input id="wi-day-2027-04-16" type="checkbox" name="wi-days[]" value="2027-04-16"> Jour 4 — vendredi 16 avril : hackathon web</label>
+              </div>
               <p class="field-error" id="wi-err-days" hidden></p>
             </fieldset>
             <fieldset id="wi-team-section" hidden>
@@ -213,14 +300,18 @@
                 <input id="wi-team-name" type="text" autocomplete="off" maxlength="60">
                 <p class="field-error" id="wi-err-team-name" hidden></p>
               </div>
-              <div class="field">
-                <span>Nombre de membres (chef d’équipe inclus)</span>
-                <label class="choice"><input id="wi-team-size-2" type="radio" name="wi-team-size" value="2" checked> 2 membres</label>
-                <label class="choice"><input id="wi-team-size-3" type="radio" name="wi-team-size" value="3"> 3 membres</label>
-                <p class="field-error" id="wi-err-team" hidden></p>
+              <div class="field size-radios" aria-hidden="true">
+                <label class="choice"><input id="wi-team-size-2" type="radio" name="wi-team-size" value="2" checked tabindex="-1"> 2 membres</label>
+                <label class="choice"><input id="wi-team-size-3" type="radio" name="wi-team-size" value="3" tabindex="-1"> 3 membres</label>
               </div>
-              <div id="wi-member-0">
-                <h3>Membre 2</h3>
+              <p class="field-error" id="wi-err-team" hidden></p>
+              <div id="wi-member-0" class="roster-card">
+                <div class="roster-head">
+                  <span class="avatar" id="wi-m0-avatar" aria-hidden="true">?</span>
+                  <span class="roster-name" id="wi-m0-card-name">Membre 2</span>
+                  <span class="spacer"></span>
+                  <span class="chip status-warn" id="wi-m0-card-status">Membre · à compléter</span>
+                </div>
                 <div class="field">
                   <label for="wi-m0-first_name">Prénom</label>
                   <input id="wi-m0-first_name" type="text" autocomplete="off" maxlength="100">
@@ -264,8 +355,15 @@
                   <p class="field-error" id="wi-err-m0-organization" hidden></p>
                 </div>
               </div>
-              <div id="wi-member-1" hidden>
-                <h3>Membre 3</h3>
+              <button class="add-slot" id="wi-add-member" type="button">+ Ajouter un membre (3 maximum, chef inclus)</button>
+              <div id="wi-member-1" class="roster-card" hidden>
+                <div class="roster-head">
+                  <span class="avatar" id="wi-m1-avatar" aria-hidden="true">?</span>
+                  <span class="roster-name" id="wi-m1-card-name">Membre 3</span>
+                  <span class="spacer"></span>
+                  <span class="chip status-warn" id="wi-m1-card-status">Membre · à compléter</span>
+                  <button class="btn btn-ghost" id="wi-m1-remove" type="button">Retirer</button>
+                </div>
                 <div class="field">
                   <label for="wi-m1-first_name">Prénom</label>
                   <input id="wi-m1-first_name" type="text" autocomplete="off" maxlength="100">
@@ -310,7 +408,7 @@
                 </div>
               </div>
             </fieldset>
-            <fieldset id="wi-workshops-fieldset" disabled>
+            <fieldset id="wi-workshops-fieldset" disabled hidden>
               <legend>Ateliers du Jour 2 — mercredi 14 avril</legend>
               <p class="hint">Préférences uniquement (au plus un atelier par demi-journée) : elles aident à dimensionner les salles et ne bloquent jamais l’inscription.</p>
               <h3>Matin</h3>
@@ -320,7 +418,7 @@
               <p class="field-error" id="wi-err-workshops" hidden></p>
             </fieldset>
             <div class="field">
-              <label class="choice"><input id="wi-consent" type="checkbox" name="consent" required> Le participant — et, pour une équipe, chaque membre inscrit par le chef d’équipe — accepte oralement que ses données soient utilisées pour l’organisation de SOLIWAYS 2027 (inscription, confirmation par e-mail, contrôle d’entrée).</label>
+              <label class="choice consent-choice"><input id="wi-consent" type="checkbox" name="consent" required> Le participant — et, pour une équipe, chaque membre inscrit par le chef d’équipe — accepte oralement que ses données soient utilisées pour l’organisation de SOLIWAYS 2027 (inscription, confirmation par e-mail, contrôle d’entrée).</label>
               <p class="field-error" id="wi-err-consent" hidden></p>
             </div>
             <div class="actions">
@@ -332,6 +430,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/checkin.js?v=20261216"></script>
+  <script src="/assets/js/checkin.js?v=20261216b"></script>
 </body>
 </html>

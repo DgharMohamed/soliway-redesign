@@ -354,6 +354,10 @@ export async function adminAnonymizeHandler(req, deps) {
     for (const reg of registrations) {
       await deps.db.updateRegistration(reg.id, {
         status: 'cancelled',
+        // Preserve a real earlier cancellation date: the door shows
+        // "Annulée le …" from cancelled_at, and anonymizing must not
+        // rewrite history with the anonymize instant.
+        cancelled_at: reg.cancelled_at ?? nowOf(deps).toISOString(),
         manage_token_hash: null,
         manage_token_expires_at: null,
       });

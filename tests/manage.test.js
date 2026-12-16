@@ -505,6 +505,17 @@ test('cancel sets status cancelled; GET then read-only; second cancel -> 403 can
   assert.equal((await again.json()).error, 'cancelled');
 });
 
+test('cancel stamps cancelled_at with the cancel instant', async () => {
+  const db = createFakeDb();
+  const { registration, token } = await seedRegistration(db);
+  assert.equal((await db.findRegistrationById(registration.id)).cancelled_at, null);
+  const res = await handleRequest(cancelReq(token), makeDeps(db));
+  assert.equal(res.status, 200);
+  const row = await db.findRegistrationById(registration.id);
+  assert.equal(row.status, 'cancelled');
+  assert.equal(row.cancelled_at, BEFORE_FREEZE.toISOString());
+});
+
 test('cancel after a check-in -> 403 checked_in, status unchanged', async () => {
   const db = createFakeDb();
   const { registration, token } = await seedRegistration(db);

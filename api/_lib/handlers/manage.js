@@ -319,7 +319,10 @@ export async function manageCancelHandler(req, deps, params) {
     }
   }
 
-  await deps.db.updateRegistration(registration.id, { status: 'cancelled' });
+  await deps.db.updateRegistration(registration.id, {
+    status: 'cancelled',
+    cancelled_at: nowOf(deps).toISOString(),
+  });
   // No cancellation email: pending confirmation rows for a cancelled
   // registration are skipped by the sender, and the QR dies with the
   // status (check-in rejects cancelled registrations).

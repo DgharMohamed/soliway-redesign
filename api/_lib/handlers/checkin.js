@@ -8,9 +8,9 @@
 // Scan/manual/walk-in check-in outcomes are HTTP 200 door states
 // (welcome / already_in / wrong_day / cancelled / invalid) so the door UI
 // renders them uniformly; only auth, config, and malformed-request
-// problems use 4xx/5xx. Responses carry the attendee's name only — no
-// email or phone at the door (search includes email solely to tell
-// same-named people apart).
+// problems use 4xx/5xx. Responses carry the attendee's name, booking
+// reference, and hackathon team — no email or phone at the door
+// (search includes email solely to tell same-named people apart).
 //
 // "Today" is the UTC date of deps.now() (Morocco is GMT year-round). The
 // ?day= override exists for admin door drills before the event; a checkin
@@ -83,12 +83,32 @@ async function todayWorkshops(deps, registration, day) {
   return { am: pick('am'), pm: pick('pm') };
 }
 
-function alreadyIn(name, row, isTest, registrationId) {
+// The hackathon team as the door may show it: name plus this person's
+// role. Decoration only — a lookup failure degrades to null (like
+// today_workshops) so it can never block a recorded entry.
+function teamShape(team, registration) {
+  return team
+    ? { name: team.name, is_leader: registration.is_team_leader === true }
+    : null;
+}
+
+async function teamOf(deps, registration) {
+  if (!registration.team_id) return null;
+  try {
+    return teamShape(await deps.db.findTeamById(registration.team_id), registration);
+  } catch {
+    return null;
+  }
+}
+
+function alreadyIn(name, row, isTest, registration, team) {
   return {
     result: 'already_in',
-    registration_id: registrationId,
+    registration_id: registration.id,
+    reference: registration.reference,
     attendee: { name },
     is_test: isTest,
+    team,
     first_entry_at: row.checked_in_at,
     reentries: row.reentries,
   };
@@ -103,18 +123,40 @@ async function performCheckin(deps, registration, day, staff) {
   const attendee = await deps.db.findAttendeeById(registration.attendee_id);
   const name = attendeeName(attendee);
   const isTest = registration.is_test === true;
+  // reference + team ride on every outcome: the door card names the
+  // booking and the hackathon team so staff can greet and direct the
+  // person (staff are authenticated, so they leak nothing).
+  const team = await teamOf(deps, registration);
   // registration_id rides on every outcome: the door UI needs it to
   // record a re-entry after an already_in scan (staff are
   // authenticated, so it leaks nothing).
   if (registration.status === 'cancelled') {
-    return { result: 'cancelled', registration_id: registration.id, attendee: { name }, is_test: isTest };
+    return {
+      result: 'cancelled',
+      registration_id: registration.id,
+      reference: registration.reference,
+      attendee: { name },
+      is_test: isTest,
+      team,
+      // Null for rows cancelled before migration 008; the door omits
+      // the date then.
+      cancelled_at: registration.cancelled_at ?? null,
+    };
   }
   const days = await deps.db.listRegistrationDays(registration.id);
   if (!days.includes(day)) {
-    return { result: 'wrong_day', registration_id: registration.id, attendee: { name }, is_test: isTest, days };
+    return {
+      result: 'wrong_day',
+      registration_id: registration.id,
+      reference: registration.reference,
+      attendee: { name },
+      is_test: isTest,
+      team,
+      days,
+    };
   }
   const existing = await deps.db.findCheckin(registration.id, day);
-  if (existing) return alreadyIn(name, existing, isTest, registration.id);
+  if (existing) return alreadyIn(name, existing, isTest, registration, team);
   // Workshop titles only decorate the welcome screen: resolve them
   // before the insert and degrade to null on failure, so a lookup
   // error can never turn a recorded entry into a 500 at the door.
@@ -134,8 +176,10 @@ async function performCheckin(deps, registration, day, staff) {
     return {
       result: 'welcome',
       registration_id: registration.id,
+      reference: registration.reference,
       attendee: { name },
       is_test: isTest,
+      team,
       days,
       today_workshops: workshops,
       first_entry_at: row.checked_in_at,
@@ -146,7 +190,7 @@ async function performCheckin(deps, registration, day, staff) {
     // instead of failing the attendee with a 500.
     if (err?.code === 'unique_violation') {
       const row = await deps.db.findCheckin(registration.id, day);
-      if (row) return alreadyIn(name, row, isTest, registration.id);
+      if (row) return alreadyIn(name, row, isTest, registration, team);
     }
     throw err;
   }
@@ -236,6 +280,9 @@ export async function checkinSearchHandler(req, deps) {
 
     const attendees = await deps.db.searchAttendees(q);
     const results = [];
+    // Team rows cached per request: teammates share one lookup, while
+    // the is_leader flag still comes from each registration.
+    const teamCache = new Map();
     for (const attendee of attendees) {
       const registrations = await deps.db.findRegistrationsByAttendeeId(attendee.id);
       for (const registration of registrations) {
@@ -243,6 +290,19 @@ export async function checkinSearchHandler(req, deps) {
           deps.db.listRegistrationDays(registration.id),
           deps.db.findCheckin(registration.id, day),
         ]);
+        let team = null;
+        if (registration.team_id) {
+          if (!teamCache.has(registration.team_id)) {
+            let row = null;
+            try {
+              row = await deps.db.findTeamById(registration.team_id);
+            } catch {
+              row = null;
+            }
+            teamCache.set(registration.team_id, row);
+          }
+          team = teamShape(teamCache.get(registration.team_id), registration);
+        }
         results.push({
           registration_id: registration.id,
           reference: registration.reference,
@@ -250,6 +310,7 @@ export async function checkinSearchHandler(req, deps) {
           email: attendee.email,
           status: registration.status,
           is_test: registration.is_test === true,
+          team,
           days,
           checked_in_today: checkin !== null,
         });

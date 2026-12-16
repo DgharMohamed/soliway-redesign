@@ -98,7 +98,7 @@ await seedRegistration({
   email: 'yassir.dev@example.ma',
   days: ['2027-04-15'],
 });
-await seedRegistration({
+const dev003 = await seedRegistration({
   reference: 'SLW-2027-DEV003',
   first_name: 'Sara',
   last_name: 'Bennani',
@@ -106,15 +106,18 @@ await seedRegistration({
   days: ['2027-04-13'],
   status: 'cancelled',
 });
-await seedRegistration({
+// Cancellation date so the door smoke can pin the cancelled outcome's
+// date line (migration 008 field).
+await db.updateRegistration(dev003.id, { cancelled_at: '2027-04-02T10:00:00.000Z' });
+const dev004 = await seedRegistration({
   reference: 'SLW-2027-DEV004',
   first_name: 'Test',
   last_name: 'Participant',
   email: 'test.dev@example.ma',
-  days: ['2027-04-13'],
+  days: ['2027-04-13', '2027-04-16'],
   is_test: true,
 });
-await seedRegistration({
+const dev005 = await seedRegistration({
   reference: 'SLW-2027-DEV005',
   first_name: 'Omar',
   last_name: 'Farouk',
@@ -122,6 +125,20 @@ await seedRegistration({
   days: ['2027-04-13', '2027-04-14', '2027-04-15', '2027-04-16'],
   checkedInDays: ['2027-04-13'],
 });
+
+// Mixed real+test hackathon team (admin UI smoke): with the
+// include-test toggle off the teams list shows only Omar (1 active
+// -> below minimum) while his attendee chip must still name the
+// team via the include_test=1 join.
+const devTeam = await db.createTeam({ name: 'Dev Test Team', leader_registration_id: dev005.id });
+await db.updateRegistration(dev005.id, { team_id: devTeam.id, is_team_leader: true });
+await db.updateRegistration(dev004.id, { team_id: devTeam.id, is_team_leader: false });
+
+// Deterministic manage tokens (dev only) so the manage page can be
+// opened without email: leader DEV005, member DEV004. URLs are
+// printed at startup.
+await db.updateRegistration(dev005.id, { manage_token_hash: hashManageToken('dev-manage-leader-token') });
+await db.updateRegistration(dev004.id, { manage_token_hash: hashManageToken('dev-manage-member-token') });
 
 const deps = {
   db,
@@ -189,5 +206,9 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(
     `staff: /checkin + /admin — admin PIN 1234, accueil PIN 5678; seeds SLW-2027-DEV001..005` +
       (DEV_NOW ? `; DEV_NOW=${DEV_NOW.toISOString()}` : ''),
+  );
+  console.log(
+    `manage (dev tokens): /inscription?manage=dev-manage-leader-token (DEV005, team leader)` +
+      ` · /inscription?manage=dev-manage-member-token (DEV004, team member)`,
   );
 });

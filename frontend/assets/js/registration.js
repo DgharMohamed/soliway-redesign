@@ -280,6 +280,234 @@
     return 'https://www.soli-ways.online/checkin?t=' + reference + '.' + qrToken;
   }
 
+  // --- Direction C state model (pure; drives nav, recap, roster) ---
+
+  var SECTION_ORDER = ['coords', 'days', 'workshops', 'team', 'recap'];
+  var COORDS_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'city', 'profile', 'organization'];
+
+  // Which form section a validation error belongs to. Consent lives
+  // with the recap/submit section; unknown fields fall back there too
+  // so they still block submission visibly.
+  function sectionForField(field) {
+    if (field === 'days') return 'days';
+    if (field === 'consent') return 'recap';
+    if (field === 'workshop_am' || field === 'workshop_pm' || field === 'workshops') return 'workshops';
+    if (field === 'team' || field === 'team_name' || (field && field.indexOf('team.') === 0)) return 'team';
+    if (COORDS_FIELDS.indexOf(field) !== -1) return 'coords';
+    return 'recap';
+  }
+
+  // Per-section completeness from a validation error list (client
+  // errors by default; the DOM passes server 422 errors while they
+  // stand). Workshops are optional preferences — complete whenever
+  // Day 2 is on. Recap is complete only when nothing blocks submit.
+  function sectionCompleteness(values, errors) {
+    var errs = errors || validateClient(values);
+    var days = sortedDays(values.days);
+    function hasError(section) {
+      return errs.some(function (e) {
+        return sectionForField(e.field) === section;
+      });
+    }
+    return {
+      coords: !hasError('coords'),
+      days: !hasError('days'),
+      workshops: days.indexOf(WORKSHOP_DAY) === -1 ? true : !hasError('workshops'),
+      team: !hasError('team'),
+      recap: errs.length === 0,
+    };
+  }
+
+  // Roster state: team size (the team_size radios stay the state of
+  // record; values.team.size mirrors them) and whether each member
+  // block is fully valid — required fields, formats, and no duplicate
+  // e-mail against the leader or the other member.
+  function rosterState(values) {
+    var team = values && typeof values.team === 'object' && values.team !== null ? values.team : {};
+    var size = team.size === 3 ? 3 : 2;
+    var members = Array.isArray(team.members) ? team.members : [];
+    var leaderEmail = trimOrEmpty(values && values.email).toLowerCase();
+    function memberComplete(index) {
+      var member = members[index] || {};
+      var errs = [];
+      validateMemberClient(errs, member, index);
+      if (errs.length > 0) return false;
+      var email = trimOrEmpty(member.email).toLowerCase();
+      if (email && email === leaderEmail) return false;
+      if (size === 3) {
+        var other = members[1 - index] || {};
+        if (email && email === trimOrEmpty(other.email).toLowerCase()) return false;
+      }
+      return true;
+    }
+    return {
+      size: size,
+      member1Complete: memberComplete(0),
+      member2Complete: size === 3 ? memberComplete(1) : false,
+    };
+  }
+
+  // Live recap model: identity line, chosen day keys, workshop picks
+  // (null without Day 2), team summary (null without Day 4), and the
+  // blocking error — first in section order, ties broken by the
+  // error list's own order.
+  function recapModel(values, errors) {
+    var errs = errors || validateClient(values);
+    var days = sortedDays(values.days);
+    var name = [trimOrEmpty(values.first_name), trimOrEmpty(values.last_name)]
+      .filter(Boolean)
+      .join(' ');
+    var identityParts = [];
+    if (name) identityParts.push(name);
+    if (trimOrEmpty(values.email)) identityParts.push(trimOrEmpty(values.email));
+    var blocker = null;
+    var blockerRank = SECTION_ORDER.length;
+    errs.forEach(function (e) {
+      var rank = SECTION_ORDER.indexOf(sectionForField(e.field));
+      if (rank < blockerRank) {
+        blockerRank = rank;
+        blocker = { field: e.field, code: e.code };
+      }
+    });
+    var team = values && typeof values.team === 'object' && values.team !== null ? values.team : {};
+    return {
+      identity: identityParts.join(' — '),
+      days: days,
+      workshops:
+        days.indexOf(WORKSHOP_DAY) === -1
+          ? null
+          : { am: trimOrEmpty(values.workshop_am), pm: trimOrEmpty(values.workshop_pm) },
+      team:
+        days.indexOf(HACKATHON_DAY) === -1
+          ? null
+          : { name: trimOrEmpty(team.name), size: rosterState(values).size },
+      blocker: blocker,
+    };
+  }
+
+  // --- Manage-mode state model (pure; drives the save bar + leave gate) ---
+
+  // A manage snapshot is the comparable slice of a registration:
+  // chosen days, workshop picks, team name/membership, and the
+  // editable contact fields. The save bar diffs the live snapshot
+  // against the one taken when the summary loaded (or last saved).
+  function manageSnapshotFromSummary(summary) {
+    var a = (summary && summary.attendee) || {};
+    var ws = (summary && summary.workshops) || {};
+    return {
+      days: sortedDays(summary && summary.days),
+      workshop_am: trimOrEmpty(ws.am),
+      workshop_pm: trimOrEmpty(ws.pm),
+      team_name: summary && summary.team ? trimOrEmpty(summary.team.name) : '',
+      inTeam: !!(summary && summary.team),
+      phone: trimOrEmpty(a.phone),
+      city: trimOrEmpty(a.city),
+      profile: trimOrEmpty(a.profile),
+      organization: trimOrEmpty(a.organization),
+    };
+  }
+
+  function manageSnapshotFromValues(values, opts) {
+    var v = values || {};
+    return {
+      days: sortedDays(v.days),
+      workshop_am: trimOrEmpty(v.workshop_am),
+      workshop_pm: trimOrEmpty(v.workshop_pm),
+      team_name: trimOrEmpty(v.team_name),
+      inTeam: !!(opts && opts.inTeam),
+      phone: trimOrEmpty(v.phone),
+      city: trimOrEmpty(v.city),
+      profile: trimOrEmpty(v.profile),
+      organization: trimOrEmpty(v.organization),
+    };
+  }
+
+  // Pending manage changes as stable keys, in display order: days in
+  // event order (Day 4 dropping out of a team also yields
+  // day4_removed_leave), then workshops, rename, contact. Workshop
+  // picks only count while Day 2 is on — dropping Day 2 already
+  // covers the cleared picks.
+  function manageDiff(initial, current) {
+    var changes = [];
+    var before = sortedDays(initial && initial.days);
+    var after = sortedDays(current && current.days);
+    EVENT_DAYS.forEach(function (day) {
+      var was = before.indexOf(day) !== -1;
+      var is = after.indexOf(day) !== -1;
+      if (is && !was) changes.push('day_added:' + day);
+      if (was && !is) {
+        changes.push('day_removed:' + day);
+        if (day === HACKATHON_DAY && initial && initial.inTeam) {
+          changes.push('day4_removed_leave');
+        }
+      }
+    });
+    if (after.indexOf(WORKSHOP_DAY) !== -1) {
+      if (trimOrEmpty(initial && initial.workshop_am) !== trimOrEmpty(current && current.workshop_am)) {
+        changes.push('workshop_am_changed');
+      }
+      if (trimOrEmpty(initial && initial.workshop_pm) !== trimOrEmpty(current && current.workshop_pm)) {
+        changes.push('workshop_pm_changed');
+      }
+    }
+    if (
+      initial &&
+      initial.inTeam &&
+      trimOrEmpty(initial.team_name) !== trimOrEmpty(current && current.team_name)
+    ) {
+      changes.push('team_renamed');
+    }
+    var contactChanged = ['phone', 'city', 'profile', 'organization'].some(function (field) {
+      return trimOrEmpty(initial && initial[field]) !== trimOrEmpty(current && current[field]);
+    });
+    if (contactChanged) changes.push('contact_changed');
+    return changes;
+  }
+
+  // What leaving the team would do, computed from the summary's
+  // member list. The attendee is identified by name (the summary
+  // builds member names from the same first/last pair), falling back
+  // to the leader row for leaders. activeAfter counts active members
+  // other than the attendee; aloneName is set only when exactly one
+  // identified teammate would remain.
+  function leaveGateModel(team, selfName) {
+    var members = team && Array.isArray(team.members) ? team.members : [];
+    var selfIndex = -1;
+    members.forEach(function (member, i) {
+      if (selfIndex === -1 && trimOrEmpty(member.name) === trimOrEmpty(selfName)) selfIndex = i;
+    });
+    if (selfIndex === -1 && team && team.is_leader) {
+      members.forEach(function (member, i) {
+        if (selfIndex === -1 && member.is_leader) selfIndex = i;
+      });
+    }
+    var othersActive = [];
+    members.forEach(function (member, i) {
+      if (i !== selfIndex && member.status === 'active') othersActive.push(member.name || '');
+    });
+    var activeCount = members.filter(function (member) {
+      return member.status === 'active';
+    }).length;
+    // The summary only exists for an active registration, so the
+    // attendee is one of the active members even if the name match
+    // missed; never report a negative remainder.
+    var activeAfter = selfIndex === -1 ? Math.max(0, activeCount - 1) : othersActive.length;
+    return {
+      activeAfter: activeAfter,
+      belowMinimum: activeAfter < 2,
+      aloneName: activeAfter === 1 && othersActive.length === 1 ? othersActive[0] : null,
+      othersActive: othersActive,
+    };
+  }
+
+  // Workshop card count label with FR/EN pluralization: singular
+  // template for exactly 1, plural otherwise (0 takes the plural).
+  function registeredCountText(count, strings) {
+    var s = strings || {};
+    var tpl = count === 1 ? s.one || s.many || '{count}' : s.many || s.one || '{count}';
+    return tpl.replace('{count}', String(count));
+  }
+
   var helpers = {
     EVENT_DAYS: EVENT_DAYS,
     WORKSHOP_DAY: WORKSHOP_DAY,
@@ -290,6 +518,14 @@
     buildManagePayload: buildManagePayload,
     buildTeamPayload: buildTeamPayload,
     checkinUrl: checkinUrl,
+    sectionCompleteness: sectionCompleteness,
+    recapModel: recapModel,
+    rosterState: rosterState,
+    manageDiff: manageDiff,
+    leaveGateModel: leaveGateModel,
+    manageSnapshotFromSummary: manageSnapshotFromSummary,
+    manageSnapshotFromValues: manageSnapshotFromValues,
+    registeredCountText: registeredCountText,
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -335,9 +571,30 @@
   // false, payloads omit the workshop keys (see build*Payload).
   var workshopsReady = false;
   // Manage-mode team state (from the summary): drives the rename
-  // field, the leave-team hint and the payload/validation options.
+  // field, the leave-team gate and the payload/validation options.
   var currentTeamName = '';
   var currentTeamLeader = false;
+  // Manage save-bar state: the snapshot the live form diffs against
+  // (taken at prefill and after every successful save), whether the
+  // last action was a save (drives the saved message), and the
+  // leave-team gate's confirm latch (reset whenever Day 4 is back on).
+  var manageInitial = null;
+  var manageJustSaved = false;
+  var manageSaving = false;
+  var leaveGateConfirmed = false;
+  // Direction C register-mode state: which fields the attendee has
+  // interacted with (error display is gated on blur / submit attempt),
+  // standing server 422 errors (cleared on the next edit), the
+  // scroll-spy's active section, and collapsible-card state. All of
+  // it stays inert in manage mode (Task 4 rebuilds manage).
+  var touchedFields = {};
+  var submitAttempted = false;
+  var serverErrors = [];
+  var activeSection = 'coords';
+  var coordsCollapsed = false;
+  var memberCollapsed = { 1: false, 2: false };
+  var navDefaults = null;
+  var lastNavState = null;
 
   // Field error display: one slot per field (id err-<field>), summary on top.
   var ERROR_SLOTS = {
@@ -422,6 +679,7 @@
     summary.textContent = summaryText || (S.fixErrors || '') + ' ' + lines.join(' ');
     summary.hidden = false;
     summary.focus();
+    afterErrorDisplay(errors);
   }
 
   function showSummaryError(text) {
@@ -482,20 +740,29 @@
 
   // Register mode: Day 4 reveals the team section; the size radios
   // toggle the second member block. Manage mode: the team section
-  // stays hidden (the manage-team block carries team UI) and
-  // unchecking Day 4 reveals the leave-team hint.
+  // stays hidden (the manage-team card carries team UI); Day 4
+  // unchecks go through the leave-team gate (onDay4Change).
   function syncTeamSection() {
     var day4 = $('day-' + HACKATHON_DAY);
     var day4Checked = !!(day4 && day4.checked);
     var section = $('team-section');
     if (section) section.hidden = manageToken ? true : !day4Checked;
+    // The section wrapper mirrors the fieldset so no empty gap is
+    // left when the team section is hidden.
+    var wrapper = $('sec-team');
+    if (wrapper && section) wrapper.hidden = section.hidden;
     var size3 = form.querySelector('input[name="team_size"][value="3"]');
+    var isSize3 = !!(size3 && size3.checked);
+    // Roster visibility is toggled here in JS (the :has() CSS alone
+    // would leave the card visible in engines without :has()).
+    var member2Card = $('member-2-card');
+    if (member2Card) member2Card.hidden = !isSize3;
+    var addSlot = $('team-add-member');
+    if (addSlot) addSlot.hidden = isSize3;
+    var member1 = $('member-1');
+    if (member1) member1.hidden = memberCollapsed[1];
     var member2 = $('member-2');
-    if (member2) member2.hidden = !(size3 && size3.checked);
-    var hint = $('leave-team-hint');
-    if (hint) {
-      hint.hidden = !(manageToken && manageSummary && manageSummary.team && !day4Checked);
-    }
+    if (member2) member2.hidden = !isSize3 || memberCollapsed[2];
   }
 
   function syncWorkshopFieldset() {
@@ -513,6 +780,11 @@
         if (!day2Checked) el.checked = el.value === '';
       });
     });
+    // Direction C: the Ateliers section exists only while Day 2 is
+    // on, in both modes (manage included since the Task 4 rebuild).
+    var wrapper = $('sec-workshops');
+    if (wrapper) wrapper.hidden = !day2Checked;
+    syncCardSelection();
   }
 
   function renderWorkshopOptions(workshops) {
@@ -521,14 +793,17 @@
       if (!container) return;
       container.textContent = '';
       var none = document.createElement('label');
-      none.className = 'choice';
+      none.className = 'ws-card';
       var noneInput = document.createElement('input');
       noneInput.type = 'radio';
       noneInput.name = 'workshop_' + slot;
       noneInput.value = '';
       noneInput.checked = true;
       none.appendChild(noneInput);
-      none.appendChild(document.createTextNode(' ' + (S.noPreference || '—')));
+      var noneTitle = document.createElement('span');
+      noneTitle.className = 'ws-title';
+      noneTitle.textContent = S.noPreference || '—';
+      none.appendChild(noneTitle);
       container.appendChild(none);
       workshops
         .filter(function (w) {
@@ -537,15 +812,21 @@
         .forEach(function (w) {
           workshopsById[w.id] = w;
           var label = document.createElement('label');
-          label.className = 'choice';
+          label.className = 'ws-card';
           var input = document.createElement('input');
           input.type = 'radio';
           input.name = 'workshop_' + slot;
           input.value = w.id;
           label.appendChild(input);
           var title = locale === 'en' ? w.title_en : w.title_fr;
-          var countText = (S.registeredCount || '{count}').replace('{count}', String(w.count));
-          label.appendChild(document.createTextNode(' ' + title + ' '));
+          var countText = registeredCountText(w.count, {
+            one: S.registeredCountOne,
+            many: S.registeredCount,
+          });
+          var titleSpan = document.createElement('span');
+          titleSpan.className = 'ws-title';
+          titleSpan.textContent = title;
+          label.appendChild(titleSpan);
           var count = document.createElement('span');
           count.className = 'count';
           count.textContent = '(' + countText + ')';
@@ -558,8 +839,10 @@
     // by a late availability response stay disabled in frozen mode.
     syncWorkshopFieldset();
     // Manage prefill may have run before the options existed; re-apply
-    // its picks now that the radios are in the DOM.
+    // its picks now that the radios are in the DOM, then refresh the
+    // save bar (workshop picks are comparable only from here on).
     if (manageSummary) applyWorkshopPicks(manageSummary);
+    if (manageToken) refreshManageState();
   }
 
   function applyWorkshopPicks(summary) {
@@ -569,6 +852,7 @@
         el.checked = picked ? el.value === picked : el.value === '';
       });
     });
+    syncCardSelection();
   }
 
   function workshopsUnavailable() {
@@ -649,8 +933,12 @@
   // Team outcomes on the confirmation panel. Register responses list
   // {name, reference, status:'registered'|'already_registered'} with
   // the leader first; manage summaries list {name, is_leader,
-  // status:'active'|'cancelled'}.
-  function renderTeamOutcomes(team) {
+  // status:'active'|'cancelled'}. Register rows show name, role,
+  // reference chip and "QR envoyé ✓" (every member got their own
+  // confirmation e-mail); a duplicate member shows the manage-link
+  // status instead — no reference, no QR marker. Manage saves keep
+  // today's rendering (only the saver's e-mail is sent).
+  function renderTeamOutcomes(team, savedMode) {
     var block = $('conf-team');
     if (!block) return;
     if (!team || !Array.isArray(team.members) || team.members.length === 0) {
@@ -663,17 +951,25 @@
     list.textContent = '';
     team.members.forEach(function (member, i) {
       var li = document.createElement('li');
-      var parts = [member.name || ''];
       var isLeader = member.is_leader === true || (member.is_leader === undefined && i === 0);
-      if (isLeader) parts.push('(' + (S.teamLeaderLabel || '') + ')');
-      if (member.status === 'already_registered') {
-        parts.push('— ' + (S.teamAlreadyRegistered || ''));
-      } else if (member.status === 'cancelled') {
-        parts.push('— ' + (S.teamMemberCancelled || ''));
-      } else if (member.reference) {
-        parts.push('— ' + member.reference);
+      li.appendChild(document.createTextNode(member.name || ''));
+      if (isLeader) {
+        li.appendChild(document.createTextNode(' (' + (S.teamLeaderLabel || '') + ')'));
+      } else if (!savedMode) {
+        li.appendChild(document.createTextNode(' (' + (S.teamMemberLabel || '') + ')'));
       }
-      li.textContent = parts.join(' ');
+      if (member.status === 'already_registered') {
+        li.appendChild(document.createTextNode(' — ' + (S.teamAlreadyRegistered || '')));
+      } else if (member.status === 'cancelled') {
+        li.appendChild(document.createTextNode(' — ' + (S.teamMemberCancelled || '')));
+      } else if (member.reference) {
+        li.appendChild(document.createTextNode(' — '));
+        var chip = document.createElement('span');
+        chip.className = 'ref-chip';
+        chip.textContent = member.reference;
+        li.appendChild(chip);
+        if (!savedMode) li.appendChild(document.createTextNode(' — ' + (S.qrSent || '')));
+      }
       list.appendChild(li);
     });
     block.hidden = false;
@@ -686,7 +982,7 @@
     show($('conf-qr-note'));
     $('conf-email-note').textContent = savedMode ? S.savedEmailNote || '' : S.emailNote || '';
     renderSummary(days, workshops);
-    renderTeamOutcomes(team);
+    renderTeamOutcomes(team, savedMode);
     showPanel('confirmation-panel');
   }
 
@@ -745,6 +1041,10 @@
 
   function handleRegisterSubmit(event) {
     event.preventDefault();
+    // A submit attempt lifts the error-display gate: from here on,
+    // field errors and the recap blocker track live edits.
+    submitAttempted = true;
+    serverErrors = [];
     clearErrors();
     var values = gatherValues();
     var errors = validateClient(values);
@@ -781,6 +1081,9 @@
         } else if (r.status === 403) {
           showClosed();
         } else if (r.status === 422 && Array.isArray(r.body.errors)) {
+          // Standing server errors drive the nav/recap state until the
+          // attendee edits something (then client validation takes over).
+          serverErrors = r.body.errors;
           showErrors(r.body.errors);
         } else if (r.status === 429) {
           showSummaryError(S.rateLimited || msg('rate_limited'));
@@ -803,6 +1106,9 @@
     setFormDisabled(true);
     hide($('submit-btn'));
     hide($('cancel-btn'));
+    hide($('manage-save-bar'));
+    hide($('manage-danger'));
+    closeLeaveGate();
   }
 
   function handleManageSubmit(event) {
@@ -820,6 +1126,7 @@
     }
     var btn = $('submit-btn');
     btn.disabled = true;
+    manageSaving = true;
     postJson(
       '/api/manage/' + encodeURIComponent(manageToken),
       buildManagePayload(values, {
@@ -840,8 +1147,13 @@
       })
       .then(function (r) {
         if (r.status === 200) {
+          // Stay on the manage page: re-render from the returned
+          // summary (identity/team cards, form state), re-snapshot
+          // so the diff returns to empty, and let the save bar show
+          // its saved state until the next edit.
           manageSummary = r.body;
-          showConfirmation(r.body.reference, null, r.body.days, r.body.workshops, true, r.body.team);
+          manageJustSaved = true;
+          prefillManage(r.body);
         } else if (r.status === 401) {
           showPanel('invalid-link-panel');
         } else if (r.status === 403 && r.body.error === 'frozen') {
@@ -863,7 +1175,10 @@
         showSummaryError(S.networkError || S.genericError || '');
       })
       .finally(function () {
-        if (!frozen) btn.disabled = false;
+        // The save bar owns the button state now: enabled exactly
+        // when the diff is non-empty.
+        manageSaving = false;
+        if (!frozen) refreshManageState();
       });
   }
 
@@ -919,6 +1234,166 @@
       });
   }
 
+  // --- Manage save bar + leave-team gate ---
+
+  function manageSelfName() {
+    var a = (manageSummary && manageSummary.attendee) || {};
+    return trimOrEmpty((a.first_name || '') + ' ' + (a.last_name || ''));
+  }
+
+  function currentManageSnapshot() {
+    var snap = manageSnapshotFromValues(gatherValues(), {
+      inTeam: !!(manageSummary && manageSummary.team),
+    });
+    // While the workshop options never rendered, the picks are not
+    // comparable (and the payload omits them): diff against the
+    // initial picks so the bar never invents a workshop change.
+    if (!workshopsReady && manageInitial) {
+      snap.workshop_am = manageInitial.workshop_am;
+      snap.workshop_pm = manageInitial.workshop_pm;
+    }
+    return snap;
+  }
+
+  function changeWord(key) {
+    if (key.indexOf('day_added:') === 0) {
+      return (S.changeDayAdded || '').replace('{n}', String(EVENT_DAYS.indexOf(key.slice(10)) + 1));
+    }
+    if (key.indexOf('day_removed:') === 0) {
+      return (S.changeDayRemoved || '').replace('{n}', String(EVENT_DAYS.indexOf(key.slice(12)) + 1));
+    }
+    if (key === 'day4_removed_leave') return S.changeDay4Leave || '';
+    if (key === 'workshop_am_changed') return S.changeWorkshopAm || '';
+    if (key === 'workshop_pm_changed') return S.changeWorkshopPm || '';
+    if (key === 'team_renamed') return S.changeTeamRenamed || '';
+    if (key === 'contact_changed') return S.changeContact || '';
+    return key;
+  }
+
+  // The sticky save bar is manage mode's orientation anchor (no pill
+  // bar / rail here): it names every pending change in plain words,
+  // disables saving while clean, and shows the saved state after a
+  // successful POST until the next edit.
+  function renderManageSaveBar() {
+    var bar = $('manage-save-bar');
+    if (!bar || !manageInitial) return;
+    var diff = manageDiff(manageInitial, currentManageSnapshot());
+    // The leave line already says Day 4 was removed; listing the
+    // plain removal too would say it twice. The headline count
+    // must match the lines actually shown, so both read `visible`.
+    var visible = diff.filter(function (key) {
+      return !(key === 'day_removed:' + HACKATHON_DAY && diff.indexOf('day4_removed_leave') !== -1);
+    });
+    var summary = $('manage-changes-summary');
+    var list = $('manage-changes-list');
+    if (list) list.textContent = '';
+    if (diff.length === 0) {
+      if (summary) summary.textContent = manageJustSaved ? S.manageSaved || '' : S.manageNoChanges || '';
+    } else {
+      if (summary) {
+        summary.textContent = (S.manageChangesCount || '{count}').replace('{count}', String(visible.length));
+      }
+      if (list) {
+        visible.forEach(function (key) {
+          var li = document.createElement('li');
+          li.textContent = changeWord(key);
+          list.appendChild(li);
+        });
+      }
+    }
+    var btn = $('submit-btn');
+    if (btn && !frozen) btn.disabled = manageSaving || diff.length === 0;
+  }
+
+  function renderManageDaysState() {
+    var el = $('manage-days-state');
+    if (!el) return;
+    var days = sortedDays(gatherValues().days);
+    el.textContent = days.length > 0 ? daysShortText(days) : '—';
+    el.hidden = false;
+  }
+
+  function refreshManageState() {
+    if (!manageToken) return;
+    renderManageDaysState();
+    renderManageSaveBar();
+  }
+
+  function leaveGateText() {
+    var team = manageSummary.team;
+    var model = leaveGateModel(team, manageSelfName());
+    var lead = (S.leaveGateLead || '').replace('{name}', team.name || '');
+    var consequence;
+    if (model.activeAfter === 0) {
+      consequence = S.leaveGateSole || '';
+    } else if (model.aloneName) {
+      consequence = (S.leaveGateAlone || '').replace('{name}', model.aloneName);
+    } else if (model.belowMinimum) {
+      consequence = (S.teamBelowMinWarning || '').replace('{count}', String(model.activeAfter));
+    } else {
+      consequence = (S.leaveGateContinues || '').replace('{count}', String(model.activeAfter));
+    }
+    return lead + ' ' + consequence;
+  }
+
+  function openLeaveGate() {
+    var text = $('leave-gate-text');
+    if (text) text.textContent = leaveGateText();
+    show($('leave-team-hint'));
+    var keep = $('leave-gate-keep');
+    if (keep) keep.focus();
+  }
+
+  function closeLeaveGate() {
+    hide($('leave-team-hint'));
+  }
+
+  // Day 4 unchecks in a team are gated: the checkbox stays checked
+  // until the attendee explicitly confirms leaving, so nothing
+  // toggles before the consequence has been read.
+  function onDay4Change() {
+    var day4 = $('day-' + HACKATHON_DAY);
+    if (
+      manageToken &&
+      manageSummary &&
+      manageSummary.team &&
+      day4 &&
+      !day4.checked &&
+      !leaveGateConfirmed &&
+      !frozen
+    ) {
+      day4.checked = true;
+      syncCardSelection();
+      openLeaveGate();
+      return;
+    }
+    if (day4 && day4.checked) {
+      leaveGateConfirmed = false;
+      closeLeaveGate();
+    }
+    syncTeamSection();
+    refreshManageState();
+  }
+
+  function onLeaveGateKeep() {
+    closeLeaveGate();
+    var day4 = $('day-' + HACKATHON_DAY);
+    if (day4) day4.focus();
+  }
+
+  function onLeaveGateConfirm() {
+    leaveGateConfirmed = true;
+    closeLeaveGate();
+    var day4 = $('day-' + HACKATHON_DAY);
+    if (day4) {
+      day4.checked = false;
+      day4.focus();
+    }
+    syncCardSelection();
+    syncTeamSection();
+    refreshManageState();
+  }
+
   function renderManageTeam(summary) {
     var block = $('manage-team');
     if (!block) return;
@@ -935,14 +1410,51 @@
       .replace('{role}', role);
     var list = $('manage-team-members');
     list.textContent = '';
+    var activeCount = 0;
     (team.members || []).forEach(function (member) {
+      if (member.status === 'active') activeCount += 1;
       var li = document.createElement('li');
-      var parts = [member.name || ''];
-      if (member.is_leader) parts.push('(' + (S.teamLeaderLabel || '') + ')');
-      if (member.status === 'cancelled') parts.push('— ' + (S.teamMemberCancelled || ''));
-      li.textContent = parts.join(' ');
+      if (member.status === 'cancelled') li.className = 'is-cancelled';
+      var avatar = document.createElement('span');
+      avatar.className = 'avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = initials(member.name || '');
+      var name = document.createElement('span');
+      name.className = 'member-name';
+      name.textContent = member.name || '';
+      var roleChip = document.createElement('span');
+      roleChip.className = 'chip ' + (member.is_leader ? 'status-ok' : 'status-neutral');
+      roleChip.textContent = member.is_leader ? S.teamLeaderLabel || '' : S.teamMemberLabel || '';
+      var statusChip = document.createElement('span');
+      if (member.status === 'cancelled') {
+        statusChip.className = 'chip status-bad';
+        statusChip.textContent = S.teamMemberCancelled || '';
+      } else {
+        statusChip.className = 'chip status-ok';
+        statusChip.textContent = S.memberActive || '';
+      }
+      li.appendChild(avatar);
+      li.appendChild(name);
+      li.appendChild(roleChip);
+      li.appendChild(statusChip);
       list.appendChild(li);
     });
+    // Minimum warning: amber at exactly 2 active (the minimum),
+    // stronger below it — the team cannot play under 2.
+    var warning = $('manage-team-warning');
+    if (warning) {
+      if (activeCount <= 1) {
+        warning.textContent = (S.teamBelowMinWarning || '').replace('{count}', String(activeCount));
+        warning.className = 'manage-team-warning is-below';
+        warning.hidden = false;
+      } else if (activeCount === 2) {
+        warning.textContent = (S.teamMinWarning || '').replace('{count}', String(activeCount));
+        warning.className = 'manage-team-warning';
+        warning.hidden = false;
+      } else {
+        warning.hidden = true;
+      }
+    }
     var renameRow = $('team-rename-row');
     if (renameRow) renameRow.hidden = !team.is_leader;
     var renameInput = $('f-team-name-manage');
@@ -952,32 +1464,86 @@
 
   function prefillManage(summary) {
     var a = summary.attendee || {};
-    $('manage-identity-name').textContent = (a.first_name || '') + ' ' + (a.last_name || '');
+    var fullName = trimOrEmpty((a.first_name || '') + ' ' + (a.last_name || ''));
+    $('manage-identity-name').textContent = fullName;
     $('manage-identity-email').textContent = a.email || '';
     $('manage-reference').textContent = summary.reference || '';
+    var avatar = $('manage-avatar');
+    if (avatar) avatar.textContent = initials(fullName);
+    var statusChip = $('manage-status-chip');
+    if (statusChip) {
+      var cancelled = summary.status === 'cancelled';
+      statusChip.textContent = cancelled ? S.manageCancelledChip || '' : S.manageRegistered || '';
+      statusChip.className = 'chip ' + (cancelled ? 'status-bad' : 'status-ok');
+    }
     show($('manage-identity'));
     $('f-phone').value = a.phone || '';
     $('f-city').value = a.city || '';
     $('f-profile').value = a.profile || '';
     $('f-organization').value = a.organization || '';
-    (summary.days || []).forEach(function (day) {
+    // Set every day explicitly (not just check the listed ones):
+    // prefill also runs after a save, where a removed day must
+    // actually uncheck.
+    EVENT_DAYS.forEach(function (day) {
       var el = $('day-' + day);
-      if (el) el.checked = true;
+      if (el) el.checked = (summary.days || []).indexOf(day) !== -1;
     });
     syncWorkshopFieldset();
     manageSummary = summary;
     applyWorkshopPicks(summary);
     renderManageTeam(summary);
     syncTeamSection();
+    // Prefill sets checked/value without events: mirror the card and
+    // chip selection visuals to match.
+    syncCardSelection();
+    syncProfileChips();
+    show($('manage-danger'));
+    hide($('cancel-confirm'));
     show($('cancel-btn'));
     $('submit-btn').textContent = S.saveLabel || $('submit-btn').textContent;
+    // Snapshot the loaded (or just-saved) state: the save bar diffs
+    // the live form against this until the next successful save.
+    manageInitial = manageSnapshotFromSummary(summary);
+    leaveGateConfirmed = false;
+    closeLeaveGate();
+    refreshManageState();
     if (!summary.editable) applyFrozen();
   }
 
   function initManage() {
     hide($('form-intro'));
-    hide($('identity-fields'));
+    // The identity fieldset now also holds phone/city/profile/
+    // organization (Task 2 layout). Manage mode hides only the
+    // immutable name/e-mail rows so the contact fields stay editable,
+    // as before the redesign; the manage-identity block above shows
+    // the name and e-mail read-only.
+    ['f-first_name', 'f-last_name', 'f-email'].forEach(function (id) {
+      var el = $(id);
+      var wrap = el && el.closest ? el.closest('.field') : null;
+      if (wrap) wrap.hidden = true;
+    });
+    hide($('coords-collapse-btn'));
     hide($('consent-row'));
+    // Manage mode has no pill bar / rail / recap (design resolution
+    // 7): the sticky save bar is the orientation anchor, and the
+    // submit button is rehomed into it (same ID, same form submit).
+    hide($('section-nav'));
+    hide($('progress-rail'));
+    hide($('sec-recap'));
+    var saveBar = $('manage-save-bar');
+    var submitBtn = $('submit-btn');
+    if (saveBar && submitBtn) saveBar.appendChild(submitBtn);
+    show(saveBar);
+    // The save bar owns submit enablement, but it only renders
+    // once the summary prefill lands (renderManageSaveBar returns
+    // early while manageInitial is null). Keep submit disabled
+    // until then: a fast edit + save before prefill would POST a
+    // partial payload over the real booking.
+    if (submitBtn) submitBtn.disabled = true;
+    var gateKeep = $('leave-gate-keep');
+    if (gateKeep) gateKeep.addEventListener('click', onLeaveGateKeep);
+    var gateConfirm = $('leave-gate-confirm');
+    if (gateConfirm) gateConfirm.addEventListener('click', onLeaveGateConfirm);
     form.addEventListener('submit', handleManageSubmit);
     $('cancel-btn').addEventListener('click', handleCancel);
     var cancelYes = $('cancel-yes-btn');
@@ -1043,6 +1609,638 @@
     });
   }
 
+  // --- Direction C behavior (register mode; inert in manage mode) ---
+  //
+  // One state model drives the pill bar, progress rail, recap and
+  // roster: completeness recomputes on input/change, while error
+  // DISPLAY stays gated on blur or a submit attempt so a pristine
+  // form never opens covered in red. Standing server 422 errors take
+  // precedence until the next edit.
+
+  function mergedErrors(values) {
+    return serverErrors.length > 0 ? serverErrors : validateClient(values);
+  }
+
+  // Map a form control to its validation field key (the names
+  // validateClient/server errors use).
+  function fieldKeyForInput(el) {
+    if (!el) return null;
+    var member = /^m([12])-(.+)$/.exec(el.id || '');
+    if (member) return 'team.members[' + (Number(member[1]) - 1) + '].' + member[2];
+    if (el.id === 'f-team-name') return 'team.name';
+    if (el.id === 'f-team-name-manage') return 'team_name';
+    if (el.name === 'days[]') return 'days';
+    if (el.name === 'team_size') return 'team.members';
+    if (el.name === 'workshop_am' || el.name === 'workshop_pm') return el.name;
+    if (el.name === 'consent') return 'consent';
+    if (COORDS_FIELDS.indexOf(el.name) !== -1) return el.name;
+    return null;
+  }
+
+  function refreshFieldDisplay(field) {
+    var errs = mergedErrors(gatherValues());
+    // workshop_am / workshop_pm share one slot (err-workshops), so
+    // either field's refresh must account for both half-days.
+    var slotFields =
+      field === 'workshop_am' || field === 'workshop_pm'
+        ? ['workshop_am', 'workshop_pm', 'workshops']
+        : [field];
+    var fieldErrs = errs.filter(function (e) {
+      return slotFields.indexOf(e.field) !== -1;
+    });
+    var slot = slotForField(field);
+    if (slot) {
+      slot.textContent = fieldErrs
+        .map(function (e) {
+          return msg(e.code);
+        })
+        .join(' ');
+      slot.hidden = fieldErrs.length === 0;
+    }
+    var input = inputForField(field);
+    if (input) {
+      var ownError = errs.some(function (e) {
+        return e.field === field;
+      });
+      if (ownError) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    }
+    // An error inside a collapsed member card re-opens the card so
+    // the attendee can see and fix it.
+    var parts = memberFieldParts(field);
+    if (parts && fieldErrs.length > 0 && memberCollapsed[parts.index + 1]) {
+      memberCollapsed[parts.index + 1] = false;
+      syncTeamSection();
+      applyMemberCollapseLabels();
+    }
+  }
+
+  // After a submit attempt every slot (and the summary) tracks live
+  // edits, so fixing one field never leaves a stale message behind
+  // on another (e.g. err-team after re-checking Day 4). The summary
+  // text only rewrites when the error set actually changes, to avoid
+  // re-announcing on every keystroke.
+  var lastSummaryKey = '';
+  function refreshAllFieldDisplays() {
+    var fields = COORDS_FIELDS.concat([
+      'days',
+      'consent',
+      'workshop_am',
+      'workshop_pm',
+      'team',
+      'team.name',
+      'team.members',
+    ]);
+    [0, 1].forEach(function (i) {
+      ['first_name', 'last_name', 'email', 'phone', 'city', 'profile', 'organization'].forEach(
+        function (f) {
+          fields.push('team.members[' + i + '].' + f);
+        },
+      );
+    });
+    fields.forEach(refreshFieldDisplay);
+    var errs = mergedErrors(gatherValues());
+    var key = errs
+      .map(function (e) {
+        return e.field + ':' + e.code;
+      })
+      .join('|');
+    if (key !== lastSummaryKey) {
+      lastSummaryKey = key;
+      var summary = $('form-error-summary');
+      if (errs.length === 0) {
+        summary.textContent = '';
+        summary.hidden = true;
+      } else {
+        summary.textContent =
+          (S.fixErrors || '') +
+          ' ' +
+          errs
+            .map(function (e) {
+              return msg(e.code);
+            })
+            .join(' ');
+        summary.hidden = false;
+      }
+    }
+  }
+
+  // Card selection visuals mirror the wrapped controls' checked
+  // state in JS too, not only via :has() CSS. Runs in both modes
+  // (manage prefill sets checked without firing events).
+  function syncCardSelection() {
+    form.querySelectorAll('input[name="days[]"]').forEach(function (el) {
+      var card = el.closest ? el.closest('.day-card') : null;
+      if (card) card.classList.toggle('is-selected', el.checked);
+    });
+    ['workshop_am', 'workshop_pm'].forEach(function (name) {
+      form.querySelectorAll('input[name="' + name + '"]').forEach(function (el) {
+        var card = el.closest ? el.closest('.ws-card') : null;
+        if (card) card.classList.toggle('is-selected', el.checked);
+      });
+    });
+  }
+
+  function syncProfileChips() {
+    var select = $('f-profile');
+    var container = $('profile-chips');
+    if (!select || !container) return;
+    container.querySelectorAll('[data-profile]').forEach(function (btn) {
+      var active = btn.getAttribute('data-profile') === select.value;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.classList.toggle('is-selected', active);
+    });
+  }
+
+  function initials(name) {
+    var parts = trimOrEmpty(name).split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '';
+    return parts
+      .slice(0, 2)
+      .map(function (p) {
+        return p.charAt(0).toUpperCase();
+      })
+      .join('');
+  }
+
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  function dayShortText(day) {
+    return (S.dayShort || '{day}').replace('{day}', String(Number(day.slice(8, 10))));
+  }
+
+  function daysShortText(days) {
+    var nums = days.map(function (d) {
+      return String(Number(d.slice(8, 10)));
+    });
+    var and = ' ' + (S.andWord || '&') + ' ';
+    var joined =
+      nums.length <= 2
+        ? nums.join(and)
+        : nums.slice(0, -1).join(', ') + and + nums[nums.length - 1];
+    return (S.dayShort || '{day}').replace('{day}', joined);
+  }
+
+  function captureNavDefaults() {
+    navDefaults = { subs: {}, dots: {}, leaderName: '', leaderInitial: '', member1Name: '', member2Name: '' };
+    SECTION_ORDER.forEach(function (sec) {
+      var sub = $('rail-' + sec + '-sub');
+      navDefaults.subs[sec] = sub ? sub.textContent : '';
+      var rail = $('rail-' + sec);
+      var dot = rail ? rail.querySelector('.rail-dot') : null;
+      navDefaults.dots[sec] = dot ? dot.textContent : '';
+    });
+    navDefaults.leaderName = $('leader-name') ? $('leader-name').textContent : '';
+    navDefaults.leaderInitial = initials(navDefaults.leaderName);
+    navDefaults.member1Name = $('m1-card-name') ? $('m1-card-name').textContent : '';
+    navDefaults.member2Name = $('m2-card-name') ? $('m2-card-name').textContent : '';
+  }
+
+  // Pills and rail derive from the same state: a teal check when the
+  // section is complete, active follows scroll position, and the
+  // Ateliers/Équipe steps exist only while their day is on.
+  function renderNav(state) {
+    if (!state) return;
+    var completeness = state.completeness;
+    var days = sortedDays(state.values.days);
+    var visible = {
+      coords: true,
+      days: true,
+      workshops: days.indexOf(WORKSHOP_DAY) !== -1,
+      team: days.indexOf(HACKATHON_DAY) !== -1,
+      recap: true,
+    };
+    if (!visible[state.active]) {
+      for (var i = SECTION_ORDER.indexOf(state.active) - 1; i >= 0; i--) {
+        if (visible[SECTION_ORDER[i]]) {
+          state.active = SECTION_ORDER[i];
+          break;
+        }
+      }
+      activeSection = state.active;
+    }
+    SECTION_ORDER.forEach(function (sec) {
+      var pill = $('pill-' + sec);
+      if (pill) {
+        pill.hidden = !visible[sec];
+        pill.classList.toggle('is-complete', !!completeness[sec]);
+        pill.classList.toggle('is-active', state.active === sec);
+      }
+      var rail = $('rail-' + sec);
+      if (rail) {
+        rail.hidden = !visible[sec];
+        rail.classList.toggle('is-done', !!completeness[sec]);
+        rail.classList.toggle('is-now', state.active === sec && !completeness[sec]);
+        var dot = rail.querySelector('.rail-dot');
+        if (dot && navDefaults) dot.textContent = completeness[sec] ? '✓' : navDefaults.dots[sec];
+      }
+    });
+    if (navDefaults) {
+      var name = [trimOrEmpty(state.values.first_name), trimOrEmpty(state.values.last_name)]
+        .filter(Boolean)
+        .join(' ');
+      setText('rail-coords-sub', name || navDefaults.subs.coords);
+      setText('rail-days-sub', days.length > 0 ? daysShortText(days) : navDefaults.subs.days);
+      var picks = [state.values.workshop_am, state.values.workshop_pm]
+        .filter(function (id) {
+          return trimOrEmpty(id) !== '';
+        })
+        .map(function (id) {
+          return workshopTitle(id);
+        });
+      setText('rail-workshops-sub', picks.length > 0 ? picks.join(' · ') : navDefaults.subs.workshops);
+      var teamSub = navDefaults.subs.team;
+      if (state.model.team) {
+        teamSub = state.model.team.name
+          ? state.model.team.name + ' · ' + state.model.team.size
+          : (S.railTeamSize || '').replace('{count}', String(state.model.team.size));
+      }
+      setText('rail-team-sub', teamSub);
+      setText('rail-recap-sub', completeness.recap ? S.recapReady || navDefaults.subs.recap : navDefaults.subs.recap);
+    }
+  }
+
+  function renderRecap(model, showBlocker) {
+    setText('recap-identity', model.identity || '—');
+    var daysEl = $('recap-days');
+    if (daysEl) {
+      daysEl.textContent = '';
+      if (model.days.length === 0) daysEl.textContent = '—';
+      model.days.forEach(function (day) {
+        var chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.textContent = dayShortText(day);
+        daysEl.appendChild(chip);
+      });
+    }
+    setText(
+      'recap-workshops',
+      model.workshops === null
+        ? '—'
+        : (S.recapMorning || '') +
+            ' : ' +
+            (model.workshops.am ? workshopTitle(model.workshops.am) : S.noPreference || '') +
+            ' · ' +
+            (S.recapAfternoon || '') +
+            ' : ' +
+            (model.workshops.pm ? workshopTitle(model.workshops.pm) : S.noPreference || ''),
+    );
+    setText(
+      'recap-team',
+      model.team === null
+        ? S.recapNoTeam || '—'
+        : (S.recapTeam || '')
+            .replace('{name}', model.team.name || '—')
+            .replace('{count}', String(model.team.size)),
+    );
+    var blocker = $('recap-blocker');
+    if (blocker) {
+      if (showBlocker && model.blocker) {
+        blocker.textContent = msg(model.blocker.code);
+        blocker.hidden = false;
+      } else {
+        blocker.hidden = true;
+      }
+    }
+    // A Modifier jump to a section that does not currently exist
+    // would scroll nowhere: hide those links with their sections.
+    var wsEdit = form.querySelector('.recap-edit[href="#sec-workshops"]');
+    if (wsEdit) wsEdit.hidden = model.workshops === null;
+    var teamEdit = form.querySelector('.recap-edit[href="#sec-team"]');
+    if (teamEdit) teamEdit.hidden = model.team === null;
+  }
+
+  function renderRoster(values) {
+    var rs = rosterState(values);
+    var leaderName = [trimOrEmpty(values.first_name), trimOrEmpty(values.last_name)]
+      .filter(Boolean)
+      .join(' ');
+    setText('leader-name', leaderName || (navDefaults ? navDefaults.leaderName : ''));
+    setText('leader-email', trimOrEmpty(values.email));
+    setText('leader-avatar', initials(leaderName) || (navDefaults ? navDefaults.leaderInitial : ''));
+    var members = (values.team && values.team.members) || [];
+    [1, 2].forEach(function (n) {
+      var m = members[n - 1] || {};
+      var mName = [trimOrEmpty(m.first_name), trimOrEmpty(m.last_name)].filter(Boolean).join(' ');
+      setText('m' + n + '-card-name', mName || (navDefaults ? navDefaults['member' + n + 'Name'] : ''));
+      setText(
+        'm' + n + '-card-status',
+        (n === 1 ? rs.member1Complete : rs.member2Complete) ? S.memberComplete || '' : S.memberIncomplete || '',
+      );
+      setText('m' + n + '-avatar', initials(mName) || String(n + 1));
+    });
+    var nameInput = $('f-team-name');
+    if (nameInput) setText('team-name-count', nameInput.value.length + '/60');
+    applyMemberCollapseLabels();
+  }
+
+  function renderCoordsSummary(values) {
+    var name = [trimOrEmpty(values.first_name), trimOrEmpty(values.last_name)].filter(Boolean).join(' ');
+    setText('coords-summary-name', name);
+    setText(
+      'coords-summary-line',
+      [trimOrEmpty(values.email), trimOrEmpty(values.phone), trimOrEmpty(values.city)]
+        .filter(Boolean)
+        .join(' · '),
+    );
+    setText('coords-summary-avatar', initials(name));
+  }
+
+  function refreshFormState() {
+    if (manageToken) return;
+    var values = gatherValues();
+    var errs = mergedErrors(values);
+    var completeness = sectionCompleteness(values, errs);
+    var model = recapModel(values, errs);
+    var touchedInvalid = Object.keys(touchedFields).some(function (k) {
+      return errs.some(function (e) {
+        return e.field === k;
+      });
+    });
+    renderRecap(model, !!model.blocker && (submitAttempted || touchedInvalid));
+    renderRoster(values);
+    renderCoordsSummary(values);
+    lastNavState = { completeness: completeness, active: activeSection, values: values, model: model };
+    renderNav(lastNavState);
+    syncCardSelection();
+    syncProfileChips();
+  }
+
+  // After any error display (client or server): make sure the
+  // offending fields are actually visible, then refresh the state
+  // model so pills/recap reflect the errors.
+  function afterErrorDisplay(errors) {
+    if (manageToken) return;
+    lastSummaryKey = errors
+      .map(function (e) {
+        return e.field + ':' + e.code;
+      })
+      .join('|');
+    var needsCoords = errors.some(function (e) {
+      return sectionForField(e.field) === 'coords';
+    });
+    if (needsCoords && coordsCollapsed) expandCoords(false);
+    errors.forEach(function (e) {
+      var parts = memberFieldParts(e.field);
+      if (parts) memberCollapsed[parts.index + 1] = false;
+    });
+    syncTeamSection();
+    refreshFormState();
+  }
+
+  function doCollapseCoords(focusEdit) {
+    coordsCollapsed = true;
+    hide($('identity-fields'));
+    show($('coords-summary'));
+    renderCoordsSummary(gatherValues());
+    if (focusEdit) {
+      var edit = $('coords-edit-btn');
+      if (edit) edit.focus();
+    }
+  }
+
+  // Spec: collapsing is auto-suggested (not forced) once coords is
+  // complete — navigating to another section via the pills/recap
+  // collapses it, unless focus is still inside the section.
+  function autoCollapseCoords() {
+    if (coordsCollapsed || manageToken) return;
+    var fields = $('identity-fields');
+    if (fields && document.activeElement && fields.contains(document.activeElement)) return;
+    var values = gatherValues();
+    if (!sectionCompleteness(values, mergedErrors(values)).coords) return;
+    doCollapseCoords(false);
+  }
+
+  function collapseCoords() {
+    var values = gatherValues();
+    var errs = mergedErrors(values);
+    if (!sectionCompleteness(values, errs).coords) {
+      // Not valid yet: surface the coords errors instead of hiding
+      // the section behind them.
+      COORDS_FIELDS.forEach(function (f) {
+        touchedFields[f] = true;
+        refreshFieldDisplay(f);
+      });
+      refreshFormState();
+      var firstBad = errs.filter(function (e) {
+        return sectionForField(e.field) === 'coords';
+      })[0];
+      if (firstBad) {
+        var input = inputForField(firstBad.field);
+        if (input) input.focus();
+      }
+      return;
+    }
+    doCollapseCoords(true);
+  }
+
+  function expandCoords(focusFirst) {
+    coordsCollapsed = false;
+    show($('identity-fields'));
+    hide($('coords-summary'));
+    if (focusFirst) {
+      var first = $('f-first_name');
+      if (first) first.focus();
+    }
+  }
+
+  function setTeamSize(n) {
+    var radio = form.querySelector('input[name="team_size"][value="' + n + '"]');
+    if (!radio) return;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function applyMemberCollapseLabels() {
+    [1, 2].forEach(function (n) {
+      var btn = $('m' + n + '-toggle-btn');
+      if (!btn) return;
+      btn.textContent = memberCollapsed[n] ? S.memberExpand || '' : S.memberCollapse || '';
+      btn.setAttribute('aria-expanded', memberCollapsed[n] ? 'false' : 'true');
+    });
+  }
+
+  function createMemberToggles() {
+    [1, 2].forEach(function (n) {
+      var card = $('member-' + n + '-card');
+      if (!card) return;
+      var head = card.querySelector('.roster-head');
+      if (!head) return;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost-btn';
+      btn.id = 'm' + n + '-toggle-btn';
+      btn.setAttribute('aria-controls', 'member-' + n);
+      btn.addEventListener('click', function () {
+        memberCollapsed[n] = !memberCollapsed[n];
+        syncTeamSection();
+        applyMemberCollapseLabels();
+      });
+      var actions = head.querySelector('.roster-actions');
+      (actions || head).appendChild(btn);
+    });
+    applyMemberCollapseLabels();
+  }
+
+  function reducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function jumpToSection(section) {
+    if (section === 'coords' && coordsCollapsed) expandCoords(false);
+    if (section !== 'coords') autoCollapseCoords();
+    activeSection = section;
+    if (lastNavState) {
+      lastNavState.active = section;
+      renderNav(lastNavState);
+    }
+    var target = $('sec-' + section);
+    if (target && typeof target.scrollIntoView === 'function') {
+      try {
+        target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      } catch (e) {
+        /* scrolling is best-effort (jsdom) */
+      }
+    }
+  }
+
+  function initScrollSpy() {
+    if (typeof IntersectionObserver !== 'undefined') {
+      var observer = new IntersectionObserver(
+        function (entries) {
+          var intersecting = entries
+            .filter(function (e) {
+              return e.isIntersecting;
+            })
+            .map(function (e) {
+              return e.target.id.replace('sec-', '');
+            })
+            .sort(function (a, b) {
+              return SECTION_ORDER.indexOf(a) - SECTION_ORDER.indexOf(b);
+            });
+          if (intersecting.length > 0 && intersecting[0] !== activeSection) {
+            activeSection = intersecting[0];
+            if (lastNavState) {
+              lastNavState.active = activeSection;
+              renderNav(lastNavState);
+            }
+          }
+        },
+        { rootMargin: '-30% 0px -60% 0px' },
+      );
+      SECTION_ORDER.forEach(function (sec) {
+        var el = $('sec-' + sec);
+        if (el) observer.observe(el);
+      });
+    }
+  }
+
+  function onFormInput(event) {
+    if (manageToken) {
+      manageJustSaved = false;
+      refreshManageState();
+      return;
+    }
+    serverErrors = [];
+    var key = fieldKeyForInput(event.target);
+    refreshFormState();
+    if (submitAttempted) refreshAllFieldDisplays();
+    else if (key && touchedFields[key]) refreshFieldDisplay(key);
+  }
+
+  function onFormChange(event) {
+    syncCardSelection();
+    if (event.target === $('f-profile')) syncProfileChips();
+    if (manageToken) {
+      manageJustSaved = false;
+      refreshManageState();
+      return;
+    }
+    serverErrors = [];
+    var key = fieldKeyForInput(event.target);
+    refreshFormState();
+    if (submitAttempted) refreshAllFieldDisplays();
+    else if (key && touchedFields[key]) refreshFieldDisplay(key);
+  }
+
+  function onFormFocusOut(event) {
+    if (manageToken) return;
+    var key = fieldKeyForInput(event.target);
+    if (!key) return;
+    touchedFields[key] = true;
+    refreshFieldDisplay(key);
+    refreshFormState();
+  }
+
+  function onFormClick(event) {
+    if (manageToken) return;
+    var link = event.target && event.target.closest ? event.target.closest('a.pill, a.recap-edit') : null;
+    if (!link) return;
+    var href = link.getAttribute('href') || '';
+    if (href.indexOf('#sec-') !== 0) return;
+    event.preventDefault();
+    jumpToSection(href.slice('#sec-'.length));
+  }
+
+  function onProfileChipClick(event) {
+    var btn = event.target && event.target.closest ? event.target.closest('[data-profile]') : null;
+    if (!btn) return;
+    var select = $('f-profile');
+    if (!select || select.disabled) return;
+    select.value = btn.getAttribute('data-profile');
+    touchedFields.profile = true;
+    syncProfileChips();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function initDirectionC() {
+    captureNavDefaults();
+    createMemberToggles();
+    form.addEventListener('input', onFormInput);
+    form.addEventListener('change', onFormChange);
+    form.addEventListener('focusout', onFormFocusOut);
+    form.addEventListener('click', onFormClick);
+    var chips = $('profile-chips');
+    if (chips) chips.addEventListener('click', onProfileChipClick);
+    var collapseBtn = $('coords-collapse-btn');
+    if (collapseBtn) collapseBtn.addEventListener('click', collapseCoords);
+    var editBtn = $('coords-edit-btn');
+    if (editBtn)
+      editBtn.addEventListener('click', function () {
+        expandCoords(true);
+      });
+    var addBtn = $('team-add-member');
+    if (addBtn)
+      addBtn.addEventListener('click', function () {
+        // Re-adding member 3 after a collapse + remove must reopen
+        // the card expanded, or the focus below lands on a hidden
+        // field and the roster looks empty.
+        memberCollapsed[2] = false;
+        setTeamSize(3);
+        applyMemberCollapseLabels();
+        var first = $('m2-first_name');
+        if (first) first.focus();
+      });
+    var removeBtn = $('m2-remove-btn');
+    if (removeBtn)
+      removeBtn.addEventListener('click', function () {
+        setTeamSize(2);
+        var add = $('team-add-member');
+        if (add) add.focus();
+      });
+    initScrollSpy();
+    syncCardSelection();
+    syncProfileChips();
+    refreshFormState();
+  }
+
   function init() {
     if (testMode) {
       show($('test-mode-banner'));
@@ -1059,11 +2257,12 @@
     if (day2) day2.addEventListener('change', syncWorkshopFieldset);
     syncWorkshopFieldset();
     var day4 = $('day-' + HACKATHON_DAY);
-    if (day4) day4.addEventListener('change', syncTeamSection);
+    if (day4) day4.addEventListener('change', onDay4Change);
     form.querySelectorAll('input[name="team_size"]').forEach(function (el) {
       el.addEventListener('change', syncTeamSection);
     });
     syncTeamSection();
+    initDirectionC();
     initResend();
 
     fetch('/api/availability')

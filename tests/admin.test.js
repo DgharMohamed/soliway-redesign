@@ -385,9 +385,11 @@ test('anonymize scrubs PII, kills admission and manage token, keeps history', as
   const registration = await db.findRegistrationById(seeded.registration.id);
   assert.equal(registration.status, 'cancelled');
   assert.equal(registration.manage_token_hash, null);
+  assert.ok(registration.cancelled_at);
 
   const scan = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
   assert.equal(scan.result, 'cancelled');
+  assert.equal(scan.cancelled_at, registration.cancelled_at);
 
   const csv = await (await handleRequest(get('/api/admin/export.csv', bossCookie), makeDeps(db))).text();
   assert.ok(csv.includes(seeded.reference));
@@ -395,6 +397,25 @@ test('anonymize scrubs PII, kills admission and manage token, keeps history', as
   assert.ok(csv.includes('2027-04-13;2027-04-14'));
   // checked_in_days, then empty team_name/team_role for a non-team row.
   assert.ok(csv.trimEnd().endsWith('2027-04-13,,'));
+});
+
+test('anonymize preserves an existing cancelled_at (real cancellation date survives)', async () => {
+  const { db, bossCookie } = await setup();
+  const seeded = await seedRegistration(db, { email: 'cancelled-before@example.ma', status: 'cancelled' });
+  await db.updateRegistration(seeded.registration.id, { cancelled_at: '2027-04-10T08:30:00.000Z' });
+
+  const res = await handleRequest(
+    post('/api/admin/anonymize', { registration_id: seeded.registration.id }, bossCookie),
+    makeDeps(db),
+  );
+  assert.equal(res.status, 200);
+
+  const registration = await db.findRegistrationById(seeded.registration.id);
+  assert.equal(registration.status, 'cancelled');
+  // The door shows "Annulée le …" from cancelled_at: anonymizing must
+  // not rewrite the real cancellation date with the anonymize instant.
+  assert.equal(registration.cancelled_at, '2027-04-10T08:30:00.000Z');
+  assert.equal(registration.manage_token_hash, null);
 });
 
 test('anonymize accepts attendee_id and 404s unknown registrations', async () => {

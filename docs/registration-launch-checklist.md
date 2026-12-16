@@ -44,6 +44,17 @@ heads — never in chat, git, screenshots, or this file.
       runs without error. **Done 2026-12-16 14:26 UTC** (applied
       before the push; both verify queries passed: teams count 0,
       existing registrations team_id NULL / is_team_leader false).
+- [ ] SQL editor: run `supabase/migrations/008_cancelled_at.sql`
+      (`registrations.cancelled_at` for the door's cancelled
+      outcome) **before pushing the UI-redesign code** — added
+      2026-12-16 with that redesign. Every cancel path now writes
+      `cancelled_at` (manage cancel, admin anonymize, and the
+      register rollback compensation), so if the
+      Vercel deploy lands first, cancelling a registration fails
+      until the SQL runs. Apply 008, run the verify query, then
+      push. Verify: `select cancelled_at from registrations limit 1;`
+      runs without error (existing cancelled rows read NULL — the
+      door omits the date for them; only new cancels carry one).
 - [x] SQL editor: run `supabase/seed.sql`.
 - [x] Verify: `select slug, slot, sort_order from workshops order by sort_order;`
       returns exactly 6 rows with the provisional slots
@@ -132,6 +143,40 @@ test registrations, and tick each one off:
 - [ ] Hackathon walk-in team at the door: staff registers a 2-member
       team in walk-in mode; both QRs scan "welcome" on Day 4
       (`?day=2027-04-16` rehearsal).
+
+### UI redesign live smoke (Direction C, after the redesign deploy)
+
+Added 2026-12-16 with the UI/UX redesign (sticky section nav,
+day/workshop cards, team roster, live recap, manage save bar, admin
+day pills, door outcome cards). Run after migration 008 is applied
+and the redesign is deployed; test registrations only:
+
+- [ ] New form: register a 3-member team (Day 4) through the roster
+      ("+ Ajouter un membre") → the recap names the team and 3
+      people before submit; the confirmation panel lists all 3
+      outcomes with references and "QR envoyé" per person. Repeat
+      with one member e-mail already registered → that row reads
+      "Déjà inscrit — lien de gestion envoyé par e-mail" with no
+      reference chip, and the manage-link email arrives.
+- [ ] Manage page: unchecking Day 4 while in a team opens the
+      leave-team gate naming the team and who would be left below
+      the minimum — "Garder le Jour 4" restores the day, "Oui,
+      quitter l'équipe" applies it. Leader renames the team → the
+      save bar lists "Équipe renommée"; saving shows the saved state
+      and every member's manage page shows the new name.
+- [ ] Admin: day pills filter the attendees table and the check-ins
+      stat; the include-test toggle shows/hides test rows (TEST
+      badge) with counts staying consistent; a team below 2 active
+      members renders the "Sous le minimum" alert row.
+- [ ] Door rehearsal (`?day=2027-04-16`): walk-in registers a
+      3-member team → per-person results (Entré / Déjà inscrit);
+      scanning a cancelled QR shows the cancelled outcome with its
+      cancellation date; scanning a team member's QR shows the team
+      name and role on the welcome card.
+- [ ] PageSpeed re-check on `/inscription` and `/en/registration`
+      (mobile): record the four scores; the pre-redesign baseline
+      was 100/100/100/100 on both pages (2026-12-16) — investigate
+      any drop before opening.
 
 ## 2. Vercel environment variables
 

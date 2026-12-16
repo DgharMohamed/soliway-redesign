@@ -78,6 +78,20 @@ test('checkin page: result panel, re-entry, code fallback, walk-in form', () => 
     'wi-workshop-pm-options',
     'day-select',
     'sound-toggle',
+    // Direction C door components
+    'rehearsal-chip',
+    'door-day-title',
+    'result-icon',
+    'result-team',
+    'result-next-btn',
+    'result-refuse-btn',
+    'result-walkin-btn',
+    'scanner-hint',
+    'wi-add-member',
+    'wi-m1-remove',
+    'wi-m0-card-status',
+    'wi-m1-card-status',
+    'wi-leader-name',
   ]) {
     assert.ok(checkinHtml.includes(`id="${id}"`), `checkin missing #${id}`);
   }
@@ -127,6 +141,15 @@ test('admin page is noindex with stats, table, and actions', () => {
     'teams-body',
     'teams-count',
     'logout-btn',
+    // Direction C admin redesign (Task 5)
+    'day-pills',
+    'day-note',
+    'stat-checkins',
+    'stat-emails-failed',
+    'stat-teams-sub',
+    'teams-count-line',
+    'teams-search',
+    'att-empty',
   ]) {
     assert.ok(adminHtml.includes(`id="${id}"`), `admin missing #${id}`);
   }
@@ -278,6 +301,302 @@ test('resultView maps every door outcome to tone, title, and re-entry visibility
   assert.equal(resultView({ result: 'cancelled', attendee: { name: 'S' } }).tone, 'cancelled');
   assert.equal(resultView({ result: 'invalid' }).tone, 'invalid');
   assert.equal(resultView(null).tone, 'invalid');
+});
+
+// --- Direction C door: outcome kinds, team lines, actions ---
+
+test('resultView: welcome carries kind, team line, reference and next action', () => {
+  const { resultView } = checkinHelpers();
+  const leader = resultView({
+    result: 'welcome',
+    attendee: { name: 'Omar Farouk' },
+    reference: 'SLW-2027-ABC123',
+    team: { name: 'Code Atlas', is_leader: true },
+    days: ['2027-04-16'],
+    is_test: false,
+  });
+  assert.equal(leader.kind, 'welcome');
+  assert.equal(leader.teamLine, 'Équipe Code Atlas · chef d’équipe');
+  assert.ok(leader.lines.join(' ').includes('Référence SLW-2027-ABC123'), leader.lines.join(' '));
+  assert.deepEqual(leader.actions, ['next']);
+
+  const member = resultView({
+    result: 'welcome',
+    attendee: { name: 'Test Participant' },
+    reference: 'SLW-2027-DEF456',
+    team: { name: 'Code Atlas', is_leader: false },
+    days: ['2027-04-16'],
+    is_test: true,
+  });
+  assert.equal(member.teamLine, 'Équipe Code Atlas · membre');
+  assert.equal(member.isTest, true);
+
+  const solo = resultView({
+    result: 'welcome',
+    attendee: { name: 'Amina El Amrani' },
+    reference: 'SLW-2027-GHI789',
+    team: null,
+    days: ['2027-04-13'],
+    is_test: false,
+  });
+  assert.equal(solo.teamLine, null);
+  assert.ok(solo.lines.join(' ').includes('Référence SLW-2027-GHI789'));
+});
+
+test('resultView: cancelled shows cancellation date and team (Review Focus 3)', () => {
+  const { resultView } = checkinHelpers();
+  const view = resultView({
+    result: 'cancelled',
+    attendee: { name: 'Sara Bennani' },
+    reference: 'SLW-2027-DEV003',
+    team: { name: 'Code Atlas', is_leader: false },
+    cancelled_at: '2027-04-02T10:00:00.000Z',
+    is_test: false,
+  });
+  assert.equal(view.kind, 'cancelled');
+  assert.ok(view.lines.join(' ').includes('Annulée le 2 avril 2027'), view.lines.join(' '));
+  assert.equal(view.teamLine, 'Équipe Code Atlas · membre');
+  assert.deepEqual(view.actions, ['next']);
+
+  // Legacy cancelled rows have no cancelled_at: the date line is
+  // omitted, never invented.
+  const legacy = resultView({
+    result: 'cancelled',
+    attendee: { name: 'Sara Bennani' },
+    cancelled_at: null,
+  });
+  assert.ok(!legacy.lines.join(' ').includes('Annulée le'));
+});
+
+test('resultView: already_in and wrong_day expose their door actions', () => {
+  const { resultView } = checkinHelpers();
+  const already = resultView({
+    result: 'already_in',
+    attendee: { name: 'Omar Farouk' },
+    first_entry_at: '2027-04-13T09:05:00.000Z',
+    reentries: 1,
+    team: { name: 'Code Atlas', is_leader: true },
+  });
+  assert.equal(already.kind, 'already_in');
+  assert.deepEqual(already.actions, ['refuse', 'reentry']);
+  assert.equal(already.showReentry, true);
+  assert.equal(already.teamLine, 'Équipe Code Atlas · chef d’équipe');
+
+  const wrong = resultView({
+    result: 'wrong_day',
+    attendee: { name: 'Yassir Test' },
+    days: ['2027-04-15'],
+    team: null,
+  });
+  assert.equal(wrong.kind, 'wrong_day');
+  assert.deepEqual(wrong.actions, ['close', 'walkin']);
+});
+
+test('resultView: loading and invalid kinds', () => {
+  const { resultView } = checkinHelpers();
+  const loading = resultView({ result: 'loading' });
+  assert.equal(loading.kind, 'loading');
+  assert.equal(loading.title, 'Vérification…');
+  assert.deepEqual(loading.actions, []);
+  assert.equal(loading.teamLine, null);
+
+  const invalid = resultView({ result: 'invalid' });
+  assert.equal(invalid.kind, 'invalid');
+  assert.deepEqual(invalid.actions, ['next']);
+});
+
+test('formatDateFr renders a French calendar date in event time', () => {
+  const { formatDateFr } = checkinHelpers();
+  assert.equal(formatDateFr('2027-04-02T10:00:00.000Z'), '2 avril 2027');
+  assert.equal(formatDateFr('2027-04-16T23:59:00.000Z'), '16 avril 2027');
+  assert.equal(formatDateFr('not-a-date'), '');
+  assert.equal(formatDateFr(null), '');
+});
+
+test('walkinResultLines maps every walk-in response combination', () => {
+  const { walkinResultLines } = checkinHelpers();
+  const ctx = { leaderName: 'Sara Leader', teamSubmitted: true };
+
+  // Team response: one line per person, leader first.
+  const team = walkinResultLines(
+    {
+      result: 'registered',
+      reference: 'SLW-2027-LDR001',
+      checkin: { result: 'welcome' },
+      team: {
+        name: 'Code Atlas',
+        members: [
+          { name: 'Sara Leader', reference: 'SLW-2027-LDR001', status: 'registered', checkin: { result: 'welcome' } },
+          {
+            name: 'Karim Mate',
+            reference: 'SLW-2027-MBR001',
+            status: 'already_registered',
+            checkin: { result: 'already_in', first_entry_at: '2027-04-16T09:05:00.000Z' },
+          },
+          { name: 'Lina Mate', reference: 'SLW-2027-MBR002', status: 'registered', checkin: null },
+        ],
+      },
+    },
+    ctx,
+  );
+  assert.deepEqual(
+    team.map((l) => [l.name, l.label, l.tone]),
+    [
+      ['Sara Leader', 'Entré ✓', 'ok'],
+      ['Karim Mate', 'Déjà entré à 09:05', 'warn'],
+      ['Lina Mate', 'Inscrit — pas d’entrée aujourd’hui', 'warn'],
+    ],
+  );
+
+  // Solo combinations.
+  const solo = (response) => walkinResultLines(response, { leaderName: 'Nadia Cherif', teamSubmitted: false });
+  assert.deepEqual(solo({ result: 'registered', checkin: { result: 'welcome' } }).map((l) => l.label), ['Entré ✓']);
+  assert.deepEqual(solo({ result: 'registered', checkin: null }).map((l) => l.label), [
+    'Inscrit — pas d’entrée aujourd’hui',
+  ]);
+  assert.deepEqual(solo({ result: 'already_registered', checkin: { result: 'welcome' } }).map((l) => l.label), [
+    'Déjà inscrit — entré ✓',
+  ]);
+  assert.deepEqual(solo({ result: 'already_registered', checkin: { result: 'wrong_day' } }).map((l) => l.label), [
+    'Déjà inscrit — pas aujourd’hui',
+  ]);
+  const cancelled = solo({ result: 'already_registered', checkin: { result: 'cancelled' } });
+  assert.deepEqual(cancelled.map((l) => [l.label, l.tone]), [['Inscription annulée', 'bad']]);
+
+  // A duplicate member with no entry today (team submitted for
+  // other days) reads as not-today, never as entered.
+  const memberNull = walkinResultLines(
+    {
+      result: 'registered',
+      team: {
+        name: 'Code Atlas',
+        members: [
+          { name: 'Sara Leader', reference: 'SLW-2027-LDR001', status: 'registered', checkin: null },
+          { name: 'Karim Mate', reference: 'SLW-2027-MBR001', status: 'already_registered', checkin: null },
+        ],
+      },
+    },
+    ctx,
+  );
+  assert.deepEqual(memberNull.map((l) => l.label), [
+    'Inscrit — pas d’entrée aujourd’hui',
+    'Déjà inscrit — pas aujourd’hui',
+  ]);
+
+  // Leader already belongs to a team: no team in the response, and
+  // teammates present are admitted via search.
+  const leaderDup = walkinResultLines(
+    { result: 'already_registered', reference: 'SLW-2027-LDR001', checkin: { result: 'welcome' } },
+    ctx,
+  );
+  assert.equal(leaderDup[0].name, 'Sara Leader');
+  assert.equal(leaderDup[0].label, 'Déjà inscrit — équipe existante');
+  assert.ok(
+    leaderDup.some((l) => l.label.includes('recherche')),
+    'leader-duplicate note must point staff at the search',
+  );
+});
+
+test('walkinMailNote scopes the confirmation promise to people who actually get one', () => {
+  const { walkinMailNote } = checkinHelpers();
+  const EVERYONE = 'Confirmation et QR code envoyés par e-mail à chaque personne.';
+  const SCOPED =
+    'Confirmation et QR code envoyés par e-mail aux personnes nouvellement inscrites ou rattachées à l’équipe.';
+
+  // Solo new registration: the one person gets a confirmation.
+  assert.equal(
+    walkinMailNote({ result: 'registered', reference: 'SLW-2027-X', checkin: { result: 'welcome' } }),
+    EVERYONE,
+  );
+  // Team where everyone is newly registered.
+  assert.equal(
+    walkinMailNote({
+      result: 'registered',
+      team: {
+        name: 'T',
+        members: [
+          { name: 'A', status: 'registered', checkin: { result: 'welcome' } },
+          { name: 'B', status: 'registered', checkin: null },
+        ],
+      },
+    }),
+    EVERYONE,
+  );
+  // A duplicate member who already belongs to another team gets no
+  // door e-mail (the door never sends manage links), so the note
+  // must not promise one to "chaque personne".
+  assert.equal(
+    walkinMailNote({
+      result: 'registered',
+      team: {
+        name: 'T',
+        members: [
+          { name: 'A', status: 'registered', checkin: { result: 'welcome' } },
+          {
+            name: 'B',
+            status: 'already_registered',
+            checkin: { result: 'already_in', first_entry_at: '2027-04-16T09:05:00.000Z' },
+          },
+        ],
+      },
+    }),
+    SCOPED,
+  );
+  // Nothing created: no note.
+  assert.equal(walkinMailNote({ result: 'already_registered', checkin: { result: 'welcome' } }), null);
+  assert.equal(walkinMailNote(null), null);
+  assert.equal(walkinMailNote(undefined), null);
+});
+
+test('walkinNoEntryTitle names a duplicate leader as already registered', () => {
+  const { walkinNoEntryTitle } = checkinHelpers();
+  assert.equal(walkinNoEntryTitle({ result: 'registered', checkin: null }), 'Inscription créée');
+  assert.equal(walkinNoEntryTitle({ result: 'already_registered', checkin: null }), 'Déjà inscrit');
+  // Leader attached as a teamless duplicate: the team was created
+  // but the person in front of staff was already registered.
+  assert.equal(
+    walkinNoEntryTitle({
+      result: 'registered',
+      checkin: null,
+      team: {
+        name: 'T',
+        members: [
+          { name: 'A', status: 'already_registered', checkin: null },
+          { name: 'B', status: 'registered', checkin: null },
+        ],
+      },
+    }),
+    'Déjà inscrit',
+  );
+  // New leader + duplicate member: the team was created; the member
+  // line carries its own "Déjà inscrit" label.
+  assert.equal(
+    walkinNoEntryTitle({
+      result: 'registered',
+      checkin: null,
+      team: {
+        name: 'T',
+        members: [
+          { name: 'A', status: 'registered', checkin: null },
+          { name: 'B', status: 'already_registered', checkin: null },
+        ],
+      },
+    }),
+    'Inscription créée',
+  );
+});
+
+test('initials and doorDayTitle helpers', () => {
+  const { initials, doorDayTitle } = checkinHelpers();
+  assert.equal(initials('Amina El Amrani'), 'AE');
+  assert.equal(initials('Sara'), 'S');
+  assert.equal(initials('  omar   farouk '), 'OF');
+  assert.equal(initials(''), '?');
+  assert.equal(initials(null), '?');
+
+  assert.equal(doorDayTitle('2027-04-16', '2027-04-13'), 'Jour 4 — vendredi 16 avril');
+  assert.equal(doorDayTitle('', '2027-04-14'), 'Jour 2 — mercredi 14 avril');
+  assert.equal(doorDayTitle('', '2026-12-16'), 'Contrôle d’entrée');
 });
 
 test('loginErrorMessage covers 401, 423 with unlock time, and 429', () => {
@@ -446,13 +765,197 @@ test('formatDayList renders short French day labels', () => {
 
 test('statsCards builds the headline numbers', () => {
   const { statsCards } = adminHelpers();
-  const cards = statsCards({ total_active: 42, total_cancelled: 3, hackathon_teams: 7 });
+  const cards = statsCards({
+    total_active: 42,
+    total_cancelled: 3,
+    hackathon_teams: 7,
+    emails: { pending: 1, sending: 0, sent: 9, failed: 2, skipped: 0 },
+  });
   assert.deepEqual(
     cards.map((c) => c.value),
-    [42, 3, 7],
+    [42, 3, 7, 2],
   );
   assert.ok(cards[0].label.includes('actif'));
   assert.ok(cards[2].label.toLowerCase().includes('équipe'));
+  // Failed-email card: alert styling only when failures exist.
+  assert.equal(cards[3].alert, true);
+  const calm = statsCards({ total_active: 1, emails: { failed: 0 } });
+  assert.equal(calm[3].value, 0);
+  assert.equal(calm[3].alert, false);
+  // Missing email counters never crash the card row.
+  assert.equal(statsCards({})[3].value, 0);
+  assert.equal(statsCards(null)[3].alert, false);
+});
+
+test('teamsByReference + teamChipFor join attendees to their team', () => {
+  const { teamsByReference, teamChipFor } = adminHelpers();
+  const teams = [
+    {
+      id: 't1',
+      name: 'Code Atlas',
+      leader: { name: 'Sara Leader', reference: 'SLW-2027-L00001', status: 'active' },
+      members: [
+        { name: 'Sara Leader', reference: 'SLW-2027-L00001', status: 'active', is_leader: true },
+        { name: 'Karim Mate', reference: 'SLW-2027-M00002', status: 'active', is_leader: false },
+      ],
+      active_count: 2,
+      below_minimum: false,
+    },
+  ];
+  const byRef = teamsByReference(teams);
+  assert.deepEqual(teamChipFor('SLW-2027-L00001', byRef), { label: 'Code Atlas · chef', role: 'leader' });
+  assert.deepEqual(teamChipFor('SLW-2027-M00002', byRef), { label: 'Code Atlas', role: 'member' });
+  assert.equal(teamChipFor('SLW-2027-UNKNOWN', byRef), null);
+  assert.equal(teamChipFor(null, byRef), null);
+  assert.equal(teamChipFor('SLW-2027-L00001', null), null);
+  assert.deepEqual(teamsByReference(undefined), {});
+});
+
+test('team chip stays truthful for a test member when the join uses include_test=1 teams', () => {
+  // Review Focus 4: the join source is always the include_test=1
+  // teams payload, so a test attendee in a mixed team keeps a true
+  // chip even while the include-test toggle hides test rows and the
+  // teams section shows the toggle-scoped list.
+  const { teamsByReference, teamChipFor, visibleAttendees } = adminHelpers();
+  const teamsAll = [
+    {
+      id: 't-dev',
+      name: 'Dev Test Team',
+      leader: { name: 'Omar Farouk', reference: 'SLW-2027-DEV005', status: 'active' },
+      members: [
+        { name: 'Omar Farouk', reference: 'SLW-2027-DEV005', status: 'active', is_leader: true },
+        { name: 'Test Participant', reference: 'SLW-2027-DEV004', status: 'active', is_leader: false },
+      ],
+      active_count: 2,
+      below_minimum: false,
+    },
+  ];
+  const byRef = teamsByReference(teamsAll);
+  assert.deepEqual(teamChipFor('SLW-2027-DEV004', byRef), { label: 'Dev Test Team', role: 'member' });
+  assert.deepEqual(teamChipFor('SLW-2027-DEV005', byRef), { label: 'Dev Test Team · chef', role: 'leader' });
+  // Toggle off hides the test row, but the chip map is toggle-independent.
+  const rows = [
+    { reference: 'SLW-2027-DEV005', is_test: false },
+    { reference: 'SLW-2027-DEV004', is_test: true },
+  ];
+  assert.deepEqual(
+    visibleAttendees(rows, false).map((r) => r.reference),
+    ['SLW-2027-DEV005'],
+  );
+  assert.ok(teamChipFor('SLW-2027-DEV004', byRef) !== null);
+});
+
+test('dayPillModel scopes the check-ins card and note to the selected day', () => {
+  const { dayPillModel } = adminHelpers();
+  const stats = {
+    total_active: 248,
+    hackathon_teams: 9,
+    by_day: { '2027-04-13': 200, '2027-04-14': 180, '2027-04-15': 150, '2027-04-16': 30 },
+    checkins_by_day: { '2027-04-13': 190, '2027-04-14': 170, '2027-04-15': 0, '2027-04-16': 12 },
+  };
+  const hackathon = dayPillModel('2027-04-16', stats, stats.checkins_by_day);
+  assert.equal(hackathon.checkinsCount, 12);
+  assert.ok(hackathon.note.includes('30'), hackathon.note);
+  assert.ok(hackathon.note.includes('9'), hackathon.note);
+  assert.ok(hackathon.note.toLowerCase().includes('hackathon'), hackathon.note);
+
+  const day1 = dayPillModel('2027-04-13', stats, stats.checkins_by_day);
+  assert.equal(day1.checkinsCount, 190);
+  assert.ok(day1.note.includes('200'), day1.note);
+
+  const all = dayPillModel('', stats, stats.checkins_by_day);
+  assert.equal(all.checkinsCount, 372);
+  assert.ok(all.note.includes('248'), all.note);
+
+  // Missing stats degrade to zeroes, never NaN/undefined text.
+  const empty = dayPillModel('2027-04-16', null, null);
+  assert.equal(empty.checkinsCount, 0);
+  assert.ok(!empty.note.includes('undefined'), empty.note);
+  assert.ok(!empty.note.includes('NaN'), empty.note);
+});
+
+test('belowMinimumCount and teamsCountLine summarize team health', () => {
+  const { belowMinimumCount, teamsCountLine } = adminHelpers();
+  const teams = [
+    { name: 'A', below_minimum: true },
+    { name: 'B', below_minimum: false },
+    { name: 'C', below_minimum: true },
+  ];
+  assert.equal(belowMinimumCount(teams), 2);
+  assert.equal(belowMinimumCount([]), 0);
+  assert.equal(belowMinimumCount(undefined), 0);
+  const line = teamsCountLine(teams, false);
+  assert.ok(line.includes('3 équipe'), line);
+  assert.ok(line.includes('2 sous le minimum'), line);
+  assert.ok(line.includes('tests masqués'), line);
+  const calm = teamsCountLine([{ name: 'B', below_minimum: false }], true);
+  assert.ok(calm.includes('1 équipe'), calm);
+  assert.ok(!calm.includes('sous le minimum'), calm);
+  assert.ok(calm.includes('tests inclus'), calm);
+});
+
+test('dayMiniChips marks the registered event days', () => {
+  const { dayMiniChips } = adminHelpers();
+  const chips = dayMiniChips(['2027-04-13', '2027-04-16']);
+  assert.deepEqual(
+    chips.map((c) => [c.label, c.on]),
+    [
+      ['13', true],
+      ['14', false],
+      ['15', false],
+      ['16', true],
+    ],
+  );
+  assert.deepEqual(
+    dayMiniChips([]).map((c) => c.on),
+    [false, false, false, false],
+  );
+  assert.equal(dayMiniChips(undefined).length, 4);
+});
+
+test('teamRowModel carries a status chip and member pills data', () => {
+  const { teamRowModel } = adminHelpers();
+  const below = teamRowModel({
+    name: 'Fragile',
+    leader: { name: 'L', reference: 'R1', status: 'active' },
+    members: [
+      { name: 'L', reference: 'R1', status: 'active', is_leader: true },
+      { name: 'M', reference: 'R2', status: 'cancelled', is_leader: false },
+    ],
+    active_count: 1,
+    below_minimum: true,
+  });
+  assert.equal(below.statusChip.tone, 'bad');
+  assert.ok(below.statusChip.label.includes('Sous le minimum'), below.statusChip.label);
+  assert.equal(below.members.length, 2);
+  assert.equal(below.members[1].status, 'cancelled');
+
+  const watch = teamRowModel({
+    name: 'Duo',
+    leader: { name: 'L', reference: 'R1', status: 'active' },
+    members: [
+      { name: 'L', reference: 'R1', status: 'active', is_leader: true },
+      { name: 'M', reference: 'R2', status: 'active', is_leader: false },
+    ],
+    active_count: 2,
+    below_minimum: false,
+  });
+  assert.equal(watch.statusChip.tone, 'warn');
+  assert.ok(watch.statusChip.label.includes('surveiller'), watch.statusChip.label);
+
+  const full = teamRowModel({
+    name: 'Trio',
+    leader: { name: 'L', reference: 'R1', status: 'active' },
+    members: [
+      { name: 'L', reference: 'R1', status: 'active', is_leader: true },
+      { name: 'M', reference: 'R2', status: 'active', is_leader: false },
+      { name: 'N', reference: 'R3', status: 'active', is_leader: false },
+    ],
+    active_count: 3,
+    below_minimum: false,
+  });
+  assert.equal(full.statusChip.tone, 'ok');
+  assert.ok(full.statusChip.label.includes('Complète'), full.statusChip.label);
 });
 
 test('teamRowModel renders leader, members and the below-minimum warning', () => {
@@ -483,4 +986,29 @@ test('teamRowModel renders leader, members and the below-minimum warning', () =>
   });
   assert.equal(noLeader.leaderText, '—');
   assert.equal(noLeader.warning, true);
+});
+
+// --- visual-proof fixes (Task 7 Step 2) ---
+
+test('checkin wrong_day outcome uses the red family, distinct from amber already_in', () => {
+  assert.ok(checkinHtml.includes('.kind-wrong_day #result-icon,.kind-wrong_day #result-title{color:#ff9c9c}'), 'wrong_day must use the red family');
+  assert.ok(!checkinHtml.includes('#ffb98a'), 'peach wrong_day color must be gone');
+  assert.ok(checkinHtml.includes('.kind-already_in #result-icon,.kind-already_in #result-title{color:var(--amber)}'), 'already_in stays amber');
+});
+
+test('checkin walk-in consent row is a flex row with the checkbox left of its text', () => {
+  assert.ok(checkinHtml.includes('class="choice consent-choice"'), 'walk-in consent label missing consent-choice class');
+  assert.ok(checkinHtml.includes('.choice.consent-choice{display:flex'), 'missing consent flex rule');
+  assert.ok(checkinHtml.includes('.choice.consent-choice input{flex:0 0 auto;width:22px;height:22px'), 'missing consent checkbox sizing');
+});
+
+test('checkin walk-in leader tag is addressable so Day-4 sync can hide it', () => {
+  assert.ok(checkinHtml.includes('id="wi-leader-tag"'), 'missing wi-leader-tag id');
+});
+
+test('walkinCountText pluralizes door workshop counts', () => {
+  const { walkinCountText } = checkinHelpers();
+  assert.equal(walkinCountText(1), '1 inscrit');
+  assert.equal(walkinCountText(0), '0 inscrits');
+  assert.equal(walkinCountText(7), '7 inscrits');
 });

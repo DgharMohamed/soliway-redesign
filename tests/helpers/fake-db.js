@@ -183,6 +183,7 @@ export function createFakeDb() {
         is_test: r.is_test ?? false,
         team_id: r.team_id ?? null,
         is_team_leader: r.is_team_leader ?? false,
+        cancelled_at: r.cancelled_at ?? null,
         created_at: nowIso(),
         updated_at: nowIso(),
       };

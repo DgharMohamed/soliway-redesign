@@ -652,6 +652,117 @@ test('test registration: is_test true on wrong_day and cancelled outcomes', asyn
   assert.equal(cancelledBody.is_test, true);
 });
 
+// --- door outcomes carry reference + team (UI redesign Task 1) ---
+
+async function seedTeamRegistration(db, { isLeader = true, ...overrides } = {}) {
+  const seeded = await seedRegistration(db, {
+    days: ['2027-04-13', '2027-04-16'],
+    choices: [],
+    ...overrides,
+  });
+  const team = await db.createTeam({
+    name: 'Code Atlas',
+    leader_registration_id: seeded.registration.id,
+  });
+  await db.updateRegistration(seeded.registration.id, {
+    team_id: team.id,
+    is_team_leader: isLeader,
+  });
+  return { ...seeded, team };
+}
+
+test('team leader scan: welcome carries reference and team with is_leader true', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedTeamRegistration(db);
+  const body = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(body.result, 'welcome');
+  assert.equal(body.reference, seeded.reference);
+  assert.deepEqual(body.team, { name: 'Code Atlas', is_leader: true });
+});
+
+test('team member scan: welcome and already_in carry team with is_leader false', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedTeamRegistration(db, { isLeader: false, email: 'member@example.ma' });
+  const welcome = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(welcome.result, 'welcome');
+  assert.equal(welcome.reference, seeded.reference);
+  assert.deepEqual(welcome.team, { name: 'Code Atlas', is_leader: false });
+
+  const again = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(again.result, 'already_in');
+  assert.equal(again.reference, seeded.reference);
+  assert.deepEqual(again.team, { name: 'Code Atlas', is_leader: false });
+});
+
+test('team-less scan: welcome and wrong_day carry reference with team null', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedRegistration(db);
+  const welcome = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(welcome.result, 'welcome');
+  assert.equal(welcome.reference, seeded.reference);
+  assert.equal(welcome.team, null);
+
+  const other = await seedRegistration(db, { email: 'other@example.ma', days: ['2027-04-16'], choices: [] });
+  const wrongDay = await (await handleRequest(post('/api/checkin/scan', { t: other.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(wrongDay.result, 'wrong_day');
+  assert.equal(wrongDay.reference, other.reference);
+  assert.equal(wrongDay.team, null);
+});
+
+test('cancelled team registration: cancelled outcome carries team and stored cancelled_at', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedTeamRegistration(db, { status: 'cancelled' });
+  await db.updateRegistration(seeded.registration.id, { cancelled_at: '2027-04-10T08:30:00.000Z' });
+  const body = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(body.result, 'cancelled');
+  assert.equal(body.reference, seeded.reference);
+  assert.deepEqual(body.team, { name: 'Code Atlas', is_leader: true });
+  assert.equal(body.cancelled_at, '2027-04-10T08:30:00.000Z');
+});
+
+test('legacy cancelled registration without cancelled_at: outcome reports null', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedRegistration(db, { status: 'cancelled' });
+  const body = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db))).json();
+  assert.equal(body.result, 'cancelled');
+  assert.equal(body.cancelled_at, null);
+  assert.equal(body.team, null);
+});
+
+test('team lookup failure degrades to team null, welcome still recorded', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedTeamRegistration(db);
+  const brokenDb = {
+    ...db,
+    findTeamById: async () => {
+      throw new Error('team lookup down');
+    },
+  };
+  const body = await (await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(brokenDb))).json();
+  assert.equal(body.result, 'welcome');
+  assert.equal(body.team, null);
+  assert.ok(await db.findCheckin(seeded.registration.id, '2027-04-13'));
+});
+
+test('search: team member result carries team; team-less result carries null', async () => {
+  const { db, doorCookie } = await setup();
+  await seedTeamRegistration(db, {
+    isLeader: false,
+    email: 'membre@example.ma',
+    first_name: 'Membre',
+    last_name: 'Atlas',
+  });
+  await seedRegistration(db);
+
+  const memberSearch = await (await handleRequest(get('/api/checkin/search?q=membre', doorCookie), makeDeps(db))).json();
+  assert.equal(memberSearch.results.length, 1);
+  assert.deepEqual(memberSearch.results[0].team, { name: 'Code Atlas', is_leader: false });
+
+  const soloSearch = await (await handleRequest(get('/api/checkin/search?q=yassir', doorCookie), makeDeps(db))).json();
+  assert.equal(soloSearch.results.length, 1);
+  assert.equal(soloSearch.results[0].team, null);
+});
+
 test('walk-in: is_test false on registered, true when duplicate is a test registration', async () => {
   const { db, doorCookie } = await setup();
   const fresh = await (await handleRequest(post('/api/checkin/walkin', walkinBody(), doorCookie), makeDeps(db))).json();
