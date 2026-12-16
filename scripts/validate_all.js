@@ -22,7 +22,7 @@ const pages = [
     lang: 'fr',
     canonical: 'https://www.soli-ways.online/',
     ogUrl: 'https://www.soli-ways.online/',
-    startDate: '2027-04-13T14:00:00+01:00',
+    startDate: '2027-04-13T14:00:00+00:00',
     endDate: '2027-04-16',
     breadcrumb: false
   },
@@ -31,7 +31,7 @@ const pages = [
     lang: 'en',
     canonical: 'https://www.soli-ways.online/en',
     ogUrl: 'https://www.soli-ways.online/en',
-    startDate: '2027-04-13T14:00:00+01:00',
+    startDate: '2027-04-13T14:00:00+00:00',
     endDate: '2027-04-16',
     breadcrumb: true
   }
@@ -227,7 +227,7 @@ for (const contentPage of contentPages) {
       const contentPageNode = contentGraph.find((node) => node['@type'] === 'WebPage');
       check(contentPageNode && contentPageNode.url === contentPage.canonical && contentPageNode.inLanguage === contentPage.lang, `${label}: WebPage URL/language must match its canonical page`);
       const contentEvent = contentGraph.find((node) => node['@type'] === 'Event');
-      check(contentEvent && contentEvent['@id'] === 'https://www.soli-ways.online/#event' && contentEvent.startDate === '2027-04-13T14:00:00+01:00' && contentEvent.endDate === '2027-04-16', `${label}: Event must use the shared event entity and official dates`);
+      check(contentEvent && contentEvent['@id'] === 'https://www.soli-ways.online/#event' && contentEvent.startDate === '2027-04-13T14:00:00+00:00' && contentEvent.endDate === '2027-04-16', `${label}: Event must use the shared event entity and official dates`);
       // FAQ pages must carry a FAQPage whose questions/answers match the visible HTML verbatim.
       if (contentPage.file === 'faq.html' || contentPage.file === 'en/faq.html') {
         const contentFaq = contentGraph.find((node) => node['@type'] === 'FAQPage');
@@ -319,7 +319,7 @@ check(lastmods.length === 20 && lastmods.every((date) => date <= today), `sitema
 // --- llms.txt -------------------------------------------------------------
 const llms = read('llms.txt');
 check(/^# SOLIWAYS 2027/m.test(llms), 'llms.txt: missing H1');
-check(llms.includes('14:00 Morocco time (UTC+01:00)'), 'llms.txt: missing official event start time');
+check(llms.includes('14:00 Morocco time (GMT)'), 'llms.txt: missing official event start time');
 check(llms.includes('more than 1,000 people attended previous editions'), 'llms.txt: missing historical attendance context');
 check(llms.includes('soli-ways@soli-ways.online'), 'llms.txt: missing contact email');
 check(llms.includes('https://www.instagram.com/soli_ways/'), 'llms.txt: missing Instagram');
@@ -342,7 +342,7 @@ check(llms.includes('https://www.soli-ways.online/en/past-editions'), 'llms.txt:
 check(!/^\s*MUST|TBD|TODO/im.test(llms), 'llms.txt: contains placeholder text');
 
 const llmsFull = read('llms-full.txt');
-check(llmsFull.includes('2027-04-13T14:00:00+01:00'), 'llms-full.txt: incorrect or missing event start');
+check(llmsFull.includes('2027-04-13T14:00:00+00:00'), 'llms-full.txt: incorrect or missing event start');
 check(llmsFull.includes('more than 1,000 people attended previous editions'), 'llms-full.txt: missing historical attendance context');
 check(!llmsFull.includes('2027-04-13T09:00:00') && !llmsFull.includes('2027-04-16T18:00:00'), 'llms-full.txt: contains unconfirmed event times');
 for (const newUrl of ['https://www.soli-ways.online/faq', 'https://www.soli-ways.online/en/faq', 'https://www.soli-ways.online/inscription', 'https://www.soli-ways.online/en/registration', 'https://www.soli-ways.online/contact', 'https://www.soli-ways.online/en/contact', 'https://www.soli-ways.online/ateliers', 'https://www.soli-ways.online/en/workshops', 'https://www.soli-ways.online/intervenants', 'https://www.soli-ways.online/en/speakers', 'https://www.soli-ways.online/editions-precedentes', 'https://www.soli-ways.online/en/past-editions']) {
@@ -350,8 +350,8 @@ for (const newUrl of ['https://www.soli-ways.online/faq', 'https://www.soli-ways
 }
 
 const appJs = fs.readFileSync(path.join(frontend, 'assets', 'js', 'app.js'), 'utf8');
-check(appJs.includes("Date.parse('2027-04-13T14:00:00+01:00')"), 'countdown: target must be the official event opening time');
-check(new Date(Date.parse('2027-04-13T14:00:00+01:00')).toISOString() === '2027-04-13T13:00:00.000Z', 'countdown: official Morocco time offset does not resolve correctly');
+check(appJs.includes("Date.parse('2027-04-13T14:00:00+00:00')"), 'countdown: target must be the official event opening time');
+check(new Date(Date.parse('2027-04-13T14:00:00+00:00')).toISOString() === '2027-04-13T14:00:00.000Z', 'countdown: official Morocco time offset does not resolve correctly');
 
 // --- OG image -------------------------------------------------------------
 const ogPath = path.join(frontend, 'assets', 'img', 'og-soliways-2027.png');

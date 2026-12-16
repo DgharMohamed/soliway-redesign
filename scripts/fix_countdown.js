@@ -1,7 +1,7 @@
 const fs = require('fs');
 const p = require('path').join(__dirname, '..', 'frontend', 'assets', 'js', 'app.js');
 let s = fs.readFileSync(p, 'utf8');
-s = s.replace(/target:\s*new Date\([^)]+\)\.getTime\(\)/, "target: Date.parse('2027-04-13T14:00:00+01:00')");
+s = s.replace(/target:\s*new Date\([^)]+\)\.getTime\(\)/, "target: Date.parse('2027-04-13T14:00:00+00:00')");
 const oldTick = `    tick() {
       const now = new Date().getTime();
       const diff = Math.max(0, this.target - now);

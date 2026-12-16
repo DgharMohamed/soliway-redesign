@@ -1,14 +1,14 @@
 # SOLIWAYS 2027
 
-> SOLIWAYS 2027 is a four-day, in-person event about digital technologies and knowledge sharing. SOLIWAYS organizes it at SOLICODE in Tangier, Morocco, from 13 to 16 April 2027. The official opening is 13 April at 14:00 Morocco time (UTC+01:00). More than 1,000 people attended previous editions; this is a historical figure, not a 2027 attendance count.
+> SOLIWAYS 2027 is a four-day, in-person event about digital technologies and knowledge sharing. SOLIWAYS organizes it at SOLICODE in Tangier, Morocco, from 13 to 16 April 2027. The official opening is 13 April at 14:00 Morocco time (GMT). More than 1,000 people attended previous editions; this is a historical figure, not a 2027 attendance count.
 
 ## Event facts
 
 - Event: SOLIWAYS 2027
 - Organizer: SOLIWAYS
 - Dates: 13–16 April 2027
-- Official start: 13 April 2027 at 14:00 Morocco time (UTC+01:00)
-- Start timestamp: 2027-04-13T14:00:00+01:00
+- Official start: 13 April 2027 at 14:00 Morocco time (GMT)
+- Start timestamp: 2027-04-13T14:00:00+00:00
 - Venue: SOLICODE, Tangier, Morocco; no street address is published.
 - Format: In person
 - Languages: French and English

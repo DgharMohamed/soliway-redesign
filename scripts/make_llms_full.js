@@ -3,14 +3,14 @@ const path = require('path');
 const out = path.join(__dirname, '..', 'frontend', 'llms-full.txt');
 const content = `# SOLIWAYS 2027 — Full AI-readable content
 
-> SOLIWAYS 2027 is a four-day, in-person event about digital technologies and knowledge sharing. SOLIWAYS organizes the event at SOLICODE in Tangier, Morocco, from 13 to 16 April 2027. The official opening is 13 April at 14:00 Morocco time (UTC+01:00). The published programme includes six workshops, a jobs and internships forum, meetups, talks and a web hackathon.
+> SOLIWAYS 2027 is a four-day, in-person event about digital technologies and knowledge sharing. SOLIWAYS organizes the event at SOLICODE in Tangier, Morocco, from 13 to 16 April 2027. The official opening is 13 April at 14:00 Morocco time (GMT). The published programme includes six workshops, a jobs and internships forum, meetups, talks and a web hackathon.
 
 ## Verified event facts
 
 - Official event name: SOLIWAYS 2027
 - Dates: 13–16 April 2027
-- Official opening: 13 April 2027 at 14:00 Morocco time (UTC+01:00)
-- Start timestamp: 2027-04-13T14:00:00+01:00
+- Official opening: 13 April 2027 at 14:00 Morocco time (GMT)
+- Start timestamp: 2027-04-13T14:00:00+00:00
 - Venue: SOLICODE, Tangier, Morocco
 - Format: In person
 - Organizer: SOLIWAYS
@@ -25,7 +25,7 @@ SOLIWAYS is the organizer of SOLIWAYS 2027. The event brings people together to 
 
 ## Published programme
 
-- 13 April: Official opening, welcome for partners and sponsors, presentation of SOLIWAYS and its programme, discussion of developments in artificial intelligence, and networking among partners. The official opening time is 14:00 Morocco time (UTC+01:00).
+- 13 April: Official opening, welcome for partners and sponsors, presentation of SOLIWAYS and its programme, discussion of developments in artificial intelligence, and networking among partners. The official opening time is 14:00 Morocco time (GMT).
 - 14 April: Six workshops — web development, artificial intelligence, AI agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n — plus a jobs and internships forum.
 - 15 April: Meetups, professional and participant exchanges, talks on artificial intelligence, cybersecurity sessions, and discussion of digital trends.
 - 16 April: Collaborative hackathon. Participants form teams, select ideas, design and develop prototypes, present projects to a jury, and the programme includes evaluation, selection of winning teams and awards.

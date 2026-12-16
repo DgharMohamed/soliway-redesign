@@ -40,7 +40,7 @@ document.addEventListener('alpine:init', () => {
 
   // Live Event Countdown Timer (targeting 13 April 2027, 14:00 Morocco time)
   Alpine.data('countdown', () => ({
-    target: Date.parse('2027-04-13T14:00:00+01:00'),
+    target: Date.parse('2027-04-13T14:00:00+00:00'),
     days: '134',
     hours: '01',
     minutes: '45',
