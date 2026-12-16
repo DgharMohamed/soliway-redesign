@@ -142,30 +142,46 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
 
 ## 4. Merge and deploy
 
-- [ ] In the main working tree, **diff** the untracked copies of
+- [x] In the main working tree, **diff** the untracked copies of
       `frontend/inscription.html` and `frontend/en/registration.html`
       against the `feat/registration-system` branch versions first
       (the branch versions derive from them; the diff must show only
       the registration wiring). Then remove the untracked copies —
-      git refuses to merge over untracked files.
-- [ ] Verify `frontend/sitemap.xml` lists both registration URLs
+      git refuses to merge over untracked files. Done 2026-12-16
+      (merge commit 14bd03b; five conflicts resolved as trialled).
+- [x] Verify `frontend/sitemap.xml` lists both registration URLs
       (`https://www.soli-ways.online/inscription` and
       `https://www.soli-ways.online/en/registration`) post-merge;
       re-run `node scripts/validate_sitemap.js` and
       `node scripts/validate_all.js` and confirm both pass.
-- [ ] Merge `feat/registration-system` into `master` (Yassir's word),
-      push, and let Vercel deploy.
-- [ ] Verify the deploy:
-  - `curl -sI https://www.soli-ways.online/checkin` → `Permissions-Policy` contains `camera=(self)`.
-  - `curl -sI https://www.soli-ways.online/admin` → `Permissions-Policy` contains `camera=()`.
-  - `curl -s https://www.soli-ways.online/api/health` → `{"ok":true}`.
-  - `curl -s https://www.soli-ways.online/api/availability` → 6 workshops, `registration_open:false`.
+      Done 2026-12-16 (20 URLs; both validators green).
+- [x] Merge `feat/registration-system` into `master` (Yassir's word),
+      push, and let Vercel deploy. Done 2026-12-16: pushed via
+      GitHub snapshot commits bcde150 → fd1d1fe → 650f86d (+3da9a4a
+      removing the superseded catch-all file); Vercel deployed.
+      Two production fixes were needed and are in: Web-handler entry
+      (`{fetch}`; a bare function export crashed with Invalid URL)
+      and `api/index.js` + vercel.json rewrite for multi-segment
+      routes (the catch-all file matched one segment only).
+      SUPABASE_SERVICE_ROLE_KEY in Vercel was re-copied from
+      Supabase (first copy was invalid).
+- [x] Verify the deploy:
+  - `curl -sI https://www.soli-ways.online/checkin` → `Permissions-Policy` contains `camera=(self)`. ✓ 2026-12-16
+  - `curl -sI https://www.soli-ways.online/admin` → `Permissions-Policy` contains `camera=()`. ✓ 2026-12-16
+  - `curl -s https://www.soli-ways.online/api/health` → `{"ok":true}`. ✓ 2026-12-16
+  - `curl -s https://www.soli-ways.online/api/availability` → 6 workshops, `registration_open:false`. ✓ 2026-12-16
+  - Multi-segment routes verified live 2026-12-16: `/api/staff/me`,
+    `/api/admin/stats`, `/api/cron/daily` → 401 JSON (unauthenticated);
+    `/api/manage/<bad>` → 401 `invalid_token`; `POST /api/register`
+    → 403 `registration_closed`.
 - [ ] PageSpeed re-check on `/inscription` and `/en/registration`;
       record scores; fix anything the form regressed.
-- [ ] Confirm the daily cron exists in Vercel (Project → Cron Jobs):
-      `/api/cron/daily` at 03:00 UTC. Next morning, check the
-      `backups` bucket (or the backup email) for
-      `registrations-YYYY-MM-DD.csv`.
+- [x] Confirm the daily cron exists in Vercel (Project → Cron Jobs):
+      `/api/cron/daily` at 03:00 UTC. Confirmed Active 2026-12-16;
+      next run 17 Dec 2026 03:00 UTC (Hobby plan shows no run
+      history). Next morning, check the `backups` bucket (or the
+      backup email) for `registrations-YYYY-MM-DD.csv` — automated
+      check scheduled for 17 Dec 2026 morning.
 
 ## 5. Staff PIN issuance
 
