@@ -32,31 +32,32 @@ Registration opens on 20 March 2027; the official registration link will be publ
 
 ## Official sources
 
-- Email: soli-ways@soli-ways.online
-- Instagram: https://www.instagram.com/soli_ways/
-- French page (default language): https://www.soli-ways.online/
-- English page: https://www.soli-ways.online/en
-- Programme (FR): https://www.soli-ways.online/programme
-- Programme (EN): https://www.soli-ways.online/en/programme
-- Themes (FR): https://www.soli-ways.online/themes
-- Themes (EN): https://www.soli-ways.online/en/themes
-- Web hackathon (FR): https://www.soli-ways.online/hackathon
-- Web hackathon (EN): https://www.soli-ways.online/en/hackathon
-- FAQ (FR): https://www.soli-ways.online/faq
-- FAQ (EN): https://www.soli-ways.online/en/faq
-- Registration (FR): https://www.soli-ways.online/inscription
-- Registration (EN): https://www.soli-ways.online/en/registration
-- Contact (FR): https://www.soli-ways.online/contact
-- Contact (EN): https://www.soli-ways.online/en/contact
-- Workshops (FR): https://www.soli-ways.online/ateliers
-- Workshops (EN): https://www.soli-ways.online/en/workshops
-- Speakers (FR): https://www.soli-ways.online/intervenants
-- Speakers (EN): https://www.soli-ways.online/en/speakers
-- Past editions (FR): https://www.soli-ways.online/editions-precedentes
-- Past editions (EN): https://www.soli-ways.online/en/past-editions
-- Full AI-readable information: https://www.soli-ways.online/llms-full.txt
-- Sitemap: https://www.soli-ways.online/sitemap.xml
-- SOLICODE: https://solicode.co/
-- Artvot: https://artvot.com/
+- [Email](mailto:soli-ways@soli-ways.online)
+- [Instagram](https://www.instagram.com/soli_ways/)
+- [Eventbrite event page](https://www.eventbrite.com/e/soliways-2027-it-event-web-hackathon-in-tangier-morocco-tickets-2006670034090)
+- [French page (default language)](https://www.soli-ways.online/)
+- [English page](https://www.soli-ways.online/en)
+- [Programme (FR)](https://www.soli-ways.online/programme)
+- [Programme (EN)](https://www.soli-ways.online/en/programme)
+- [Themes (FR)](https://www.soli-ways.online/themes)
+- [Themes (EN)](https://www.soli-ways.online/en/themes)
+- [Web hackathon (FR)](https://www.soli-ways.online/hackathon)
+- [Web hackathon (EN)](https://www.soli-ways.online/en/hackathon)
+- [FAQ (FR)](https://www.soli-ways.online/faq)
+- [FAQ (EN)](https://www.soli-ways.online/en/faq)
+- [Registration (FR)](https://www.soli-ways.online/inscription)
+- [Registration (EN)](https://www.soli-ways.online/en/registration)
+- [Contact (FR)](https://www.soli-ways.online/contact)
+- [Contact (EN)](https://www.soli-ways.online/en/contact)
+- [Workshops (FR)](https://www.soli-ways.online/ateliers)
+- [Workshops (EN)](https://www.soli-ways.online/en/workshops)
+- [Speakers (FR)](https://www.soli-ways.online/intervenants)
+- [Speakers (EN)](https://www.soli-ways.online/en/speakers)
+- [Past editions (FR)](https://www.soli-ways.online/editions-precedentes)
+- [Past editions (EN)](https://www.soli-ways.online/en/past-editions)
+- [Full AI-readable information](https://www.soli-ways.online/llms-full.txt)
+- [Sitemap](https://www.soli-ways.online/sitemap.xml)
+- [SOLICODE](https://solicode.co/)
+- [Artvot](https://artvot.com/)
 
-This summary describes information published on the official website. See the event pages for updates. Last updated: 30 November 2026.
+This summary describes information published on the official website. See the event pages for updates. Last updated: 16 December 2026.
