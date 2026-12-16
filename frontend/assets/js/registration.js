@@ -451,20 +451,13 @@
 
   function testPin() {
     if (!testMode) return null;
-    var pin = null;
-    try {
-      pin = window.sessionStorage.getItem('sw-test-pin');
-    } catch (e) {
-      pin = null;
-    }
-    if (!pin) {
-      pin = window.prompt(S.testPinPrompt || 'Test PIN') || '';
-      if (pin) {
-        try {
-          window.sessionStorage.setItem('sw-test-pin', pin);
-        } catch (e) {
-          /* sessionStorage unavailable: PIN lives for this page only */
-        }
+    var field = $('f-test-pin');
+    var pin = field ? field.value.trim() : '';
+    if (pin) {
+      try {
+        window.sessionStorage.setItem('sw-test-pin', pin);
+      } catch (e) {
+        /* sessionStorage unavailable: PIN lives for this page only */
       }
     }
     return pin;
@@ -475,6 +468,11 @@
       window.sessionStorage.removeItem('sw-test-pin');
     } catch (e) {
       /* nothing stored */
+    }
+    var field = $('f-test-pin');
+    if (field) {
+      field.value = '';
+      field.focus();
     }
   }
 
@@ -732,7 +730,14 @@
   function init() {
     if (testMode) {
       show($('test-mode-banner'));
-      testPin();
+      show($('test-pin-row'));
+      var storedPin = null;
+      try {
+        storedPin = window.sessionStorage.getItem('sw-test-pin');
+      } catch (e) {
+        storedPin = null;
+      }
+      if (storedPin && $('f-test-pin')) $('f-test-pin').value = storedPin;
     }
     var day2 = $('day-' + WORKSHOP_DAY);
     if (day2) day2.addEventListener('change', syncWorkshopFieldset);

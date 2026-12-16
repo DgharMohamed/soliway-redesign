@@ -320,6 +320,11 @@
               <label class="choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour l’organisation de SOLIWAYS 2027 : gestion de mon inscription, envoi de ma confirmation et de mon QR code par e-mail, et contrôle d’entrée le jour de l’événement.</label>
               <p class="field-error" id="err-consent" hidden></p>
             </div>
+            <div class="field" id="test-pin-row" hidden>
+              <label for="f-test-pin">Code PIN du mode test (équipe)</label>
+              <input id="f-test-pin" type="password" inputmode="numeric" autocomplete="off">
+              <p class="hint">Champ visible uniquement en mode test : saisissez le code PIN de l’équipe pour créer une inscription de test.</p>
+            </div>
             <div class="hp" aria-hidden="true">
               <label>Site web<input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></label>
             </div>
