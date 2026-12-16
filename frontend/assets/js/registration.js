@@ -602,8 +602,21 @@
   }
 
   function handleCancel() {
-    if (!window.confirm(S.confirmCancel || '')) return;
-    var btn = $('cancel-btn');
+    // Inline two-step confirm (no native dialog): first click asks,
+    // the explicit "yes" button performs the cancellation.
+    hide($('cancel-btn'));
+    show($('cancel-confirm'));
+    var yes = $('cancel-yes-btn');
+    if (yes) yes.focus();
+  }
+
+  function handleCancelNo() {
+    hide($('cancel-confirm'));
+    show($('cancel-btn'));
+  }
+
+  function handleCancelYes() {
+    var btn = $('cancel-yes-btn');
     btn.disabled = true;
     postJson('/api/manage/' + encodeURIComponent(manageToken) + '/cancel', {})
       .then(function (res) {
@@ -668,6 +681,10 @@
     hide($('consent-row'));
     form.addEventListener('submit', handleManageSubmit);
     $('cancel-btn').addEventListener('click', handleCancel);
+    var cancelYes = $('cancel-yes-btn');
+    if (cancelYes) cancelYes.addEventListener('click', handleCancelYes);
+    var cancelNo = $('cancel-no-btn');
+    if (cancelNo) cancelNo.addEventListener('click', handleCancelNo);
     fetch('/api/manage/' + encodeURIComponent(manageToken))
       .then(function (res) {
         return res.json().then(
