@@ -80,7 +80,7 @@ function attendeeName(attendee) {
 // by the builders below.
 const NAVY = '#010415';
 const LIME = '#c6f21a';
-const LOGO_URL = 'https://www.soli-ways.online/assets/img/logo-darkmode.png';
+const LOGO_URL = 'https://www.soli-ways.online/assets/img/logo-wordmark-dark.png';
 
 function p(html, style = '') {
   return `<p style="margin:0 0 14px;${style}">${html}</p>`;
@@ -135,7 +135,7 @@ function htmlShell({ locale, title, preheader, bodyHtml }) {
 <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef1f6;padding:18px 0;">
 <tr><td align="center">
 <table class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border-radius:14px;overflow:hidden;max-width:600px;width:600px;box-shadow:0 6px 18px rgba(1,4,21,0.12);">
-<tr><td style="background:${NAVY};padding:20px 18px 6px;" align="center"><img src="${LOGO_URL}" alt="SOLIWAYS — The Way to Success" width="210" style="display:block;border:0;outline:none;text-decoration:none;width:210px;max-width:70%;height:auto;" /></td></tr>
+<tr><td style="background:${NAVY};padding:20px 18px 6px;" align="center"><img src="${LOGO_URL}" alt="SOLIWAYS — The Way to Success" width="240" height="52" style="display:block;border:0;outline:none;text-decoration:none;width:240px;height:52px;" /></td></tr>
 <tr><td align="center" style="background:${NAVY};padding:6px 18px 18px;border-bottom:3px solid ${LIME};"><div style="color:#ffffff;font-size:16px;font-weight:700;letter-spacing:1px;">${escapeHtml(title)}</div><div style="color:${LIME};font-size:12px;margin-top:4px;letter-spacing:1px;">${tagline}</div></td></tr>
 <tr><td class="content" style="padding:26px;color:#111827;font-size:15px;line-height:24px;">
 ${bodyHtml}
@@ -795,8 +795,13 @@ async function processRow(db, deps, row, summary) {
       manageUrl,
       checkinUrl,
     });
+    const qrPng = await qrPngBuffer(checkinUrl);
     attachments = [
-      { filename: 'qr.png', content: await qrPngBuffer(checkinUrl), content_type: 'image/png', content_id: 'qr' },
+      // Inline copy for the HTML body (cid:qr) plus a regular
+      // attachment: mail clients hide inline parts from the
+      // attachment list, and the copy promises both.
+      { filename: 'qr.png', content: qrPng, content_type: 'image/png', content_id: 'qr' },
+      { filename: 'qr.png', content: qrPng, content_type: 'image/png' },
     ];
   } else {
     email = renderManageLinkEmail({ attendee, registration, locale, manageUrl });
