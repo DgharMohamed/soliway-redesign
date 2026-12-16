@@ -44,11 +44,11 @@ test('staff pages: input surfaces read against the dark panels', () => {
   }
 });
 
-test('checkin page: walk-in team size segmented control + tel keypads', () => {
+test('checkin page: walk-in team size chip control + tel keypads', () => {
   for (const n of ['2', '3']) {
     assert.ok(checkinHtml.includes(`id="wi-team-size-seg-${n}"`), `missing walk-in segmented button ${n}`);
   }
-  assert.ok(checkinHtml.includes('class="segmented"'), 'missing segmented container');
+  assert.ok(checkinHtml.includes('team-size-chips'), 'missing segmented container');
   for (const id of ['wi-phone', 'wi-m0-phone', 'wi-m1-phone']) {
     const pattern = new RegExp(`<input id="${id}"[^>]*inputmode="tel"`);
     assert.ok(pattern.test(checkinHtml), `#${id} missing inputmode="tel"`);

@@ -65,6 +65,11 @@
     .search-meta{display:block;color:var(--muted);font-size:14px;margin-top:2px}
     .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
     .chip{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+    .profile-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+    button.chip{min-height:44px;padding:8px 16px;cursor:pointer;font:inherit;font-weight:600;border:1px solid var(--line);color:#c7d2e2;background:rgba(10,20,36,.7)}
+    button.chip:hover{border-color:var(--teal);color:var(--white)}
+    button.chip:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    button.chip[aria-pressed="true"]{border-color:var(--teal);background:rgba(66,213,207,.15);color:var(--white)}
     .chip-active{background:rgba(29,122,79,.3);color:#9fe8c0}
     .chip-cancelled{background:rgba(160,32,32,.3);color:#ffb3b3}
     .chip-entered{background:rgba(176,116,16,.3);color:#ffd98a}
@@ -130,11 +135,6 @@
     .walkin-result-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
     .walkin-result-name{font-weight:700}
     .size-radios{position:absolute;opacity:0;pointer-events:none}
-    .segmented{display:flex;gap:8px}
-    .segmented-option{flex:1 1 0;min-height:48px;border:1.5px solid var(--input-line);border-radius:12px;background:var(--input-bg);color:#c7d2e2;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px}
-    .segmented-option:hover{border-color:var(--teal);color:var(--white)}
-    .segmented-option:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-    .segmented-option[aria-pressed="true"]{border-color:var(--teal);background:rgba(66,213,207,.16);color:var(--white)}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}.scan-line,.kind-loading #result-icon{animation:none!important}}
   </style>
 </head>
@@ -310,9 +310,9 @@
               </div>
               <div class="field">
                 <span class="field-label" id="wi-team-size-label">Nombre de membres, chef inclus</span>
-                <div class="segmented" role="group" aria-labelledby="wi-team-size-label">
-                  <button type="button" class="segmented-option" id="wi-team-size-seg-2" aria-pressed="true">2 membres</button>
-                  <button type="button" class="segmented-option" id="wi-team-size-seg-3" aria-pressed="false">3 membres</button>
+                <div class="profile-chips team-size-chips" role="group" aria-labelledby="wi-team-size-label">
+                  <button type="button" class="chip" id="wi-team-size-seg-2" aria-pressed="true">2 membres</button>
+                  <button type="button" class="chip" id="wi-team-size-seg-3" aria-pressed="false">3 membres</button>
                 </div>
               </div>
               <div class="field size-radios" aria-hidden="true">
@@ -445,6 +445,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/checkin.js?v=20261216c"></script>
+  <script src="/assets/js/checkin.js?v=20261216d"></script>
 </body>
 </html>

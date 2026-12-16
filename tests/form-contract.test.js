@@ -510,12 +510,12 @@ for (const [label, html] of [
     assert.ok(html.includes(':disabled{'), `${label} disabled input state missing`);
   });
 
-  test(`${label} team size segmented control drives the radios`, () => {
+  test(`${label} team size chip control drives the radios`, () => {
     for (const n of ['2', '3']) {
       assert.ok(html.includes(`id="team-size-seg-${n}"`), `${label} missing segmented button ${n}`);
       assert.ok(html.includes(`id="team-size-${n}"`), `${label} missing radio id team-size-${n}`);
     }
-    assert.ok(html.includes('class="segmented"'), `${label} missing segmented container`);
+    assert.ok(html.includes('team-size-chips'), `${label} missing segmented container`);
     assert.ok(html.includes('aria-pressed="true"'), `${label} segmented pressed state missing`);
     const segText = label === 'FR' ? ['2 membres', '3 membres'] : ['2 members', '3 members'];
     for (const t of segText) assert.ok(html.includes(t), `${label} missing segmented label ${t}`);

@@ -185,11 +185,6 @@
     #team-section:has(input[name="team_size"][value="3"]:checked) #team-add-member{display:none}
     #team-section:has(input[name="team_size"][value="2"]:checked) #member-2-card{display:none}
     .team-name-row{display:flex;align-items:flex-start;gap:12px}
-    .segmented{display:flex;gap:8px}
-    .segmented-option{flex:1 1 0;min-height:48px;border:1.5px solid var(--input-line);border-radius:12px;background:var(--input-bg);color:#c7d2e2;font:inherit;font-weight:700;cursor:pointer;padding:10px 14px}
-    .segmented-option:hover{border-color:var(--teal);color:var(--white)}
-    .segmented-option:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-    .segmented-option[aria-pressed="true"]{border-color:var(--teal);background:rgba(66,213,207,.16);color:var(--white)}
     .team-name-row .field{flex:1 1 auto}
     .char-count{color:var(--muted);font-size:13px;white-space:nowrap;padding-top:38px}
     .recap-card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px}
@@ -444,7 +439,7 @@
               <h3>Afternoon</h3>
               <div id="workshop-pm-options" class="ws-grid"><p class="hint">Loading workshops…</p></div>
               <p class="field-error" id="err-workshops" hidden></p>
-            </fieldset></div><div class="reg-section" id="sec-team"><fieldset id="team-section" hidden><legend>Hackathon team — Day 4 (16 April)</legend><p class="hint">The hackathon is played in teams of 2 to 3 people. As team leader, register your whole team below. Each member will receive their own confirmation email with their QR code and can change their days and workshops through their manage link. By registering your team, you confirm that every member agrees to be registered.</p><div class="field"><span class="field-label" id="team-size-label">Number of members, including you</span><div class="segmented" role="group" aria-labelledby="team-size-label"><button type="button" class="segmented-option" id="team-size-seg-2" aria-pressed="true">2 members</button><button type="button" class="segmented-option" id="team-size-seg-3" aria-pressed="false">3 members</button></div><div class="visually-hidden"><label class="choice"><input type="radio" name="team_size" value="2" id="team-size-2" checked tabindex="-1"> 2 members</label><label class="choice"><input type="radio" name="team_size" value="3" id="team-size-3" tabindex="-1"> 3 members</label></div></div><div class="team-name-row"><div class="field">
+            </fieldset></div><div class="reg-section" id="sec-team"><fieldset id="team-section" hidden><legend>Hackathon team — Day 4 (16 April)</legend><p class="hint">The hackathon is played in teams of 2 to 3 people. As team leader, register your whole team below. Each member will receive their own confirmation email with their QR code and can change their days and workshops through their manage link. By registering your team, you confirm that every member agrees to be registered.</p><div class="field"><span class="field-label" id="team-size-label">Number of members, including you</span><div class="profile-chips team-size-chips" role="group" aria-labelledby="team-size-label"><button type="button" class="chip" id="team-size-seg-2" aria-pressed="true">2 members</button><button type="button" class="chip" id="team-size-seg-3" aria-pressed="false">3 members</button></div><div class="visually-hidden"><label class="choice"><input type="radio" name="team_size" value="2" id="team-size-2" checked tabindex="-1"> 2 members</label><label class="choice"><input type="radio" name="team_size" value="3" id="team-size-3" tabindex="-1"> 3 members</label></div></div><div class="team-name-row"><div class="field">
                 <label for="f-team-name">Team name</label>
                 <input id="f-team-name" name="team_name" type="text" maxlength="60" aria-describedby="err-team_name">
                 <p class="field-error" id="err-team_name" hidden></p>
@@ -733,6 +728,6 @@
       }
     };
   </script>
-  <script src="/assets/js/registration.js?v=20261216c"></script>
+  <script src="/assets/js/registration.js?v=20261216d"></script>
 </body>
 </html>
