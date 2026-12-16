@@ -32,7 +32,7 @@ heads — never in chat, git, screenshots, or this file.
       `004_record_pin_failure.sql`,
       `005_batch_send_uniques.sql`,
       `006_outbox_last_error.sql`.
-- [ ] SQL editor: run `supabase/migrations/007_teams.sql` (hackathon
+- [x] SQL editor: run `supabase/migrations/007_teams.sql` (hackathon
       teams table + registration team columns) **before pushing the
       team-registration code** — added 2026-12-16 with that feature.
       Every registration insert writes `team_id`/`is_team_leader` and
@@ -41,7 +41,9 @@ heads — never in chat, git, screenshots, or this file.
       until the SQL runs. Apply 007, run both verify queries, then
       push. Verify: `select count(*) from teams;` returns 0 and
       `select team_id, is_team_leader from registrations limit 1;`
-      runs without error.
+      runs without error. **Done 2026-12-16 14:26 UTC** (applied
+      before the push; both verify queries passed: teams count 0,
+      existing registrations team_id NULL / is_team_leader false).
 - [x] SQL editor: run `supabase/seed.sql`.
 - [x] Verify: `select slug, slot, sort_order from workshops order by sort_order;`
       returns exactly 6 rows with the provisional slots
@@ -106,6 +108,17 @@ test registrations, and tick each one off:
 - [ ] Hackathon team (test mode): register a 3-member team (Day 4) →
       3 confirmation emails arrive (each with its own QR + team
       line); the confirmation panel lists all 3 outcomes.
+      **Live-proven 2026-12-16 (2-member, open-registration mode):**
+      team "Code Atlas Test" registered through the public form
+      (leader SLW-2027-T57FD6, member SLW-2027-Z94SH5); panel
+      listed both outcomes with the team name, no QR on page; both
+      branded emails arrived with inline QR + qr.png and the team
+      line (chef d'équipe / membre); both manage pages showed the
+      team and member statuses; both cancelled cleanly. Member
+      email landed in Spam at info@aura-soli.online (Zoho) — watch
+      deliverability. Still owed: the 3-member test-mode variant
+      and the four team checks below (need the admin session /
+      door rehearsal).
 - [ ] Hackathon team duplicate member: a member email that is
       already registered → "already registered" outcome + manage-link
       email, no second active row.
