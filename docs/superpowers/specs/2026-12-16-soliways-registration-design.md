@@ -97,6 +97,8 @@ becomes a discovery pointer to the site (decision D5 below).
 - **D8 — Staff PINs:** per-person check-in PINs for Organisation committee members on
   door duty; admin PINs for Yassir and the two Organisation heads (Mounir L Maimouni,
   Mohamed Boualoul). (Confirmed 2026-12-16.)
+  **Amended 2026-12-16 (Yassir):** the admin PINs belong to Yassir and his two deputy
+  event leaders, Ayoub Amaghouch and Ayoub El Faquihi — not the Organisation heads.
 - **D9 — Reminder + announcement:** reminder email with QR on 10 April 2027; opening
   announcement on 20 March 2027 to the "notify me" addresses collected in the Zoho
   inbox. (Confirmed 2026-12-16.)

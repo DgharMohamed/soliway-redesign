@@ -195,8 +195,10 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
       then `SUPABASE_URL=... node scripts/create-staff.mjs`
       (add `--dry-run` first if you want to rehearse the prompts;
       `unset SUPABASE_SERVICE_ROLE_KEY` when done).
-- [ ] Admins: Mohammed Yassir Mesbahi, Mounir L Maimouni,
-      Mohamed Boualoul.
+- [x] Admin: Mohammed Yassir Mesbahi — created 2026-12-16
+      (verified live via /api/staff/list; door scan tested same day).
+- [ ] Admins: Ayoub Amaghouch, Ayoub El Faquihi (deputy event
+      leaders — admin holders corrected by Yassir 2026-12-16).
 - [ ] Check-in (role `checkin`): the Organisation committee members
       on door duty (fill names at issuance).
 - [ ] Hand each PIN over in person. Never send PINs by email/WhatsApp
