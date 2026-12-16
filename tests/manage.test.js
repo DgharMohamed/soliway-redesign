@@ -182,7 +182,36 @@ test('update before freeze changes days and workshops, persists, enqueues confir
   assert.equal(outbox.length, 1);
   assert.equal(outbox[0].kind, 'confirmation');
   assert.equal(outbox[0].registration_id, registration.id);
-  assert.deepEqual(outbox[0].payload, { locale: 'fr' });
+  assert.deepEqual(outbox[0].payload, { locale: 'fr', manage_token: token });
+});
+
+test('two saves with the same token both succeed (save does not rotate the active link)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { token } = await seedRegistration(db);
+  // Email deps so the inline outbox fire actually sends (and would
+  // rotate the token if the sender did not keep it).
+  const calls = [];
+  const deps = {
+    ...makeDeps(db),
+    qrSecret: 'test-qr-secret',
+    resendApiKey: 'test-resend-key',
+    emailFrom: 'SOLIWAYS <inscription@soli-ways.online>',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init, body: JSON.parse(init.body) });
+      return { ok: true, status: 200, json: async () => ({ id: 'msg_1' }) };
+    },
+  };
+  const first = await handleRequest(postReq(token, { days: ['2027-04-13'] }), deps);
+  assert.equal(first.status, 200);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].body.html.includes(`manage=${token}`));
+  const second = await handleRequest(postReq(token, { days: ['2027-04-13', '2027-04-15'] }), deps);
+  assert.equal(second.status, 200);
+  const get = await handleRequest(getReq(token), deps);
+  assert.equal(get.status, 200);
+  const outbox = [...db.tables.email_outbox.values()];
+  assert.ok(outbox.every((row) => !('manage_token' in (row.payload ?? {}))));
 });
 
 test('update of attendee fields persists (phone, city, profile, organization)', async () => {

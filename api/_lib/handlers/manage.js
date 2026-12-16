@@ -207,14 +207,20 @@ export async function manageUpdateHandler(req, deps, params) {
     return json({ error: 'internal' }, 500);
   }
 
-  // Fresh confirmation with the updated days/choices (the sender issues
-  // the QR + manage link at send time). Enqueue failure never fails the
-  // update: the change is already committed and visible via GET.
+  // Fresh confirmation with the updated days/choices. The payload
+  // carries the token the attendee just authenticated with so the
+  // sender reuses it instead of rotating: rotating here would kill
+  // the link the attendee is actively using, and a second save from
+  // the same page would fail as invalid_token (found in live smoke
+  // 2026-12-16). The raw token is transient — the sender clears it
+  // from the payload once the row is sent or permanently failed.
+  // Enqueue failure never fails the update: the change is already
+  // committed and visible via GET.
   await safeEnqueue(deps, {
     kind: 'confirmation',
     to_email: attendee.email,
     registration_id: registration.id,
-    payload: { locale: attendee.locale ?? 'fr' },
+    payload: { locale: attendee.locale ?? 'fr', manage_token: params.token },
   });
   await fireOutbox(deps);
 

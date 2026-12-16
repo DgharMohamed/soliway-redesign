@@ -52,22 +52,31 @@ These checks exercise the real PostgREST paths the test fakes cannot
 prove. Run them in test mode (`REGISTRATION_OPEN=0`, `?test=1`) with
 test registrations, and tick each one off:
 
-- [ ] Test-mode registration → confirmation email arrives and the
+- [x] Test-mode registration → confirmation email arrives and the
       availability count for the chosen workshops increments.
-- [ ] Duplicate registration (same email) → neutral response +
+      Done 2026-12-16 (live registrations + counts; test-PIN path
+      exercised the same day).
+- [x] Duplicate registration (same email) → neutral response +
       manage-link email; the previous manage link stays valid until
-      the new email is sent.
-- [ ] Manage link: edit both workshop slots and remove a day →
+      the new email is sent. Done 2026-12-16 (neutral panel twice,
+      manage-link emails received).
+- [x] Manage link: edit both workshop slots and remove a day →
       updated confirmation email; then cancel → scanning the QR
-      shows the cancelled outcome.
-- [ ] Resend-QR with a wrong-case reference (e.g. lowercase) still
-      sends the badge.
+      shows the cancelled outcome. Edit + cancel + updated emails
+      done 2026-12-16 (SLW-2027-F7T93Z cancelled); the cancelled-QR
+      scan outcome is still to confirm in the door checks below.
+      Found + fixed the same day: a manage save rotated the token
+      and killed the active link (second save failed) — the sender
+      now keeps the just-used token for manage-save confirmations.
+- [x] Resend-QR with a wrong-case reference (e.g. lowercase) still
+      sends the badge. Done 2026-12-16.
 - [ ] Staff lockout: 5 wrong PINs → locked (423); the correct PIN
       is still refused; login works again after 15 minutes.
 - [ ] Door scan: welcome → second scan "already in" → Réentrée
       button increments the count; `?day=` rehearsal shows the
       Day-2 workshops; a walk-in with an already-registered email
-      returns "already registered".
+      returns "already registered"; scanning a cancelled QR
+      (SLW-2027-F7T93Z) shows the cancelled outcome.
 - [ ] Two simultaneous registrations with the same email → exactly
       one active registration row.
 - [ ] Admin stats totals match a direct SQL count; CSV export row

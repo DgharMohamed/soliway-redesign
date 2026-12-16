@@ -95,6 +95,45 @@ async function enqueueConfirmation(db, registration, attendee, payload = { local
 
 const outboxRows = (db) => [...db.tables.email_outbox.values()];
 
+test('confirmation with a kept manage token reuses it and clears it from the payload', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { attendee, registration } = await seedRegistration(db);
+  await db.updateRegistration(registration.id, {
+    manage_token_hash: hashManageToken('kept-token-123'),
+  });
+  await enqueueConfirmation(db, registration, attendee, {
+    locale: 'fr',
+    manage_token: 'kept-token-123',
+  });
+  const calls = [];
+  const summary = await processOutbox(db, makeDeps(db, { fetchImpl: okFetch(calls) }));
+  assert.equal(summary.sent, 1);
+  assert.ok(calls[0].body.html.includes('manage=kept-token-123'));
+  const stored = await db.findRegistrationById(registration.id);
+  assert.equal(stored.manage_token_hash, hashManageToken('kept-token-123'));
+  assert.deepEqual(outboxRows(db)[0].payload, { locale: 'fr' });
+});
+
+test('confirmation with a stale kept token falls back to rotation', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { attendee, registration } = await seedRegistration(db);
+  await enqueueConfirmation(db, registration, attendee, {
+    locale: 'fr',
+    manage_token: 'stale-token-999',
+  });
+  const calls = [];
+  const summary = await processOutbox(db, makeDeps(db, { fetchImpl: okFetch(calls) }));
+  assert.equal(summary.sent, 1);
+  assert.ok(!calls[0].body.html.includes('manage=stale-token-999'));
+  const match = calls[0].body.html.match(/manage=([A-Za-z0-9_-]+)/);
+  assert.ok(match);
+  const stored = await db.findRegistrationById(registration.id);
+  assert.equal(stored.manage_token_hash, hashManageToken(match[1]));
+  assert.deepEqual(outboxRows(db)[0].payload, { locale: 'fr' });
+});
+
 // --- qr.js ---
 
 test('buildCheckinUrl formats the staff check-in URL', () => {
@@ -142,8 +181,12 @@ test('FR confirmation: subject, reference, days, workshops, venue, opening, free
     // The badge is the QR attachment; the staff check-in URL itself is
     // never emailed as an attendee link (fix wave item 7).
     assert.doesNotMatch(content, /checkin\?t=/);
-    assert.match(content, /Présentez ce QR code/);
+    assert.match(content, /QR code/);
   }
+  // Branded HTML: inline QR (cid) + hosted logo + manage CTA.
+  assert.match(email.html, /src="cid:qr"/);
+  assert.match(email.html, /logo-wordmark-dark\.png/);
+  assert.match(email.html, /Gérer mon inscription/);
   assert.match(email.text, /[Mm]atin/);
   assert.match(email.text, /[Aa]près-midi/);
 });
@@ -271,6 +314,10 @@ test('processOutbox ok fetch: sent, QR attachment + verifiable token, manage has
   assert.equal(body.subject, 'SOLIWAYS 2027 — votre inscription SLW-2027-ABC234');
   assert.equal(body.attachments[0].filename, 'qr.png');
   assert.equal(body.attachments[0].content_type, 'image/png');
+  // Inline (cid) copy for the HTML body + regular attachment copy.
+  assert.equal(body.attachments[0].content_id, 'qr');
+  assert.equal(body.attachments[1].filename, 'qr.png');
+  assert.equal(body.attachments[1].content_id, undefined);
   assert.deepEqual(
     Buffer.from(body.attachments[0].content, 'base64').subarray(0, 4),
     PNG_MAGIC,

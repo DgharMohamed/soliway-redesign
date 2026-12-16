@@ -96,10 +96,14 @@ async function fireOutbox(deps) {
   }
 }
 
-// Outbox payloads never carry a raw manage token: tokens are stored hashed
-// only (spec), and the sender (Task 6) issues/rotates the manage token at
-// send time, so the emailed link always uses the send-time token. Payloads
-// carry the locale plus the registration linkage (registration_id column).
+// Outbox payloads carry no raw manage token from this handler: tokens are
+// stored hashed only (spec), and the sender issues/rotates the manage
+// token at send time, so the emailed link always uses the send-time
+// token. Payloads carry the locale plus the registration linkage
+// (registration_id column). The one transient exception is the
+// manage-save confirmation (handlers/manage.js), whose payload carries
+// the just-authenticated token so the send keeps the active link alive;
+// the sender clears it when the row leaves the queue.
 async function enqueueConfirmation(deps, { registration, attendee, locale }) {
   if (deps.enqueueConfirmation) {
     try {

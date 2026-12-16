@@ -8,6 +8,11 @@
 // message, so a failed send never kills the attendee's previous link; the
 // retry issues another token. The QR token is recomputed deterministically
 // from the reference (HMAC), so re-sends produce the same QR.
+// One transient exception (2026-12-16): a manage-save confirmation carries
+// the token the attendee just authenticated with, so the send reuses it
+// instead of rotating the link out from under the active page; the sender
+// verifies it against the stored hash and clears it from the payload when
+// the row is sent or permanently failed.
 //
 // Send failures never touch registration rows: the outbox row stays pending
 // with exponential backoff and is marked failed after 5 attempts. The
@@ -20,7 +25,7 @@
 // is never sent twice and manage-token issuance cannot race. A processor
 // that dies mid-send leaves an expired lease, which pendingEmails surfaces
 // again for re-claiming.
-import { issueManageToken, signQrToken } from './tokens.js';
+import { issueManageToken, hashManageToken, signQrToken } from './tokens.js';
 import { buildCheckinUrl, qrPngBuffer } from './qr.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -621,7 +626,11 @@ async function retryOrFail(db, deps, row, err) {
       status: 'failed',
       attempts,
       last_error: lastError,
-      ...(row.kind === 'backup' ? { payload: {} } : {}),
+      ...(row.kind === 'backup'
+        ? { payload: {} }
+        : row.payload?.manage_token
+          ? { payload: payloadWithoutManageToken(row) }
+          : {}),
     });
     return 'failed';
   }
@@ -633,6 +642,15 @@ async function retryOrFail(db, deps, row, err) {
     last_error: lastError,
   });
   return 'retried';
+}
+
+// A manage-save confirmation payload transiently carries the raw
+// manage token (see handlers/manage.js); once the row leaves the
+// queue the secret must not linger in the outbox.
+function payloadWithoutManageToken(row) {
+  const payload = { ...(row.payload ?? {}) };
+  delete payload.manage_token;
+  return payload;
 }
 
 async function processBackupRow(db, deps, row, summary) {
@@ -739,7 +757,10 @@ async function processRow(db, deps, row, summary) {
     // Nothing to confirm for a cancelled registration; a cancellation
     // email is out of scope. Mark skipped (not sent — nothing was sent)
     // so the row leaves the queue.
-    await db.markEmail(row.id, { status: 'skipped' });
+    await db.markEmail(row.id, {
+      status: 'skipped',
+      ...(row.payload?.manage_token ? { payload: payloadWithoutManageToken(row) } : {}),
+    });
     summary.skipped += 1;
     return;
   }
@@ -757,14 +778,26 @@ async function processRow(db, deps, row, summary) {
       status: 'failed',
       attempts: (row.attempts ?? 0) + 1,
       last_error: 'attendee not found',
+      ...(row.payload?.manage_token ? { payload: payloadWithoutManageToken(row) } : {}),
     });
     summary.failed += 1;
     return;
   }
 
   const locale = normalizeLocale(row.payload?.locale ?? attendee.locale);
-  const manage = issueManageToken();
-  const manageUrl = manageUrlFor(locale, manage.token);
+  // Manage-save confirmations carry the token the attendee just used:
+  // reuse it (after verifying it still matches the stored hash) so
+  // sending this email does not invalidate the link in active use.
+  // Anything else — no payload token, or a stale one — rotates as
+  // before (issue-at-send).
+  const keptToken =
+    typeof row.payload?.manage_token === 'string' &&
+    row.payload.manage_token !== '' &&
+    hashManageToken(row.payload.manage_token) === registration.manage_token_hash
+      ? row.payload.manage_token
+      : null;
+  const manage = keptToken ? null : issueManageToken();
+  const manageUrl = manageUrlFor(locale, keptToken ?? manage.token);
 
   let email;
   let attachments;
@@ -812,20 +845,28 @@ async function processRow(db, deps, row, summary) {
   // Resend accepted the message: now persist the hash of the token that
   // was just emailed. If this write fails, the emailed link would be
   // dead, so treat the row as retryable — the next send issues a fresh
-  // token and a working link.
-  try {
-    await db.updateRegistration(registration.id, {
-      manage_token_hash: manage.hash,
-      manage_token_expires_at: MANAGE_TOKEN_EXPIRES_AT,
-    });
-  } catch (err) {
-    console.error(`manage token persist failed after send: ${err.message}`);
-    summary[await retryOrFail(db, deps, row, err)] += 1;
-    return;
+  // token and a working link. A kept token needs no persist: its hash
+  // is already stored (that is how it was verified above).
+  if (manage) {
+    try {
+      await db.updateRegistration(registration.id, {
+        manage_token_hash: manage.hash,
+        manage_token_expires_at: MANAGE_TOKEN_EXPIRES_AT,
+      });
+    } catch (err) {
+      console.error(`manage token persist failed after send: ${err.message}`);
+      summary[await retryOrFail(db, deps, row, err)] += 1;
+      return;
+    }
   }
 
   const now = deps.now ? deps.now() : new Date();
-  await db.markEmail(row.id, { status: 'sent', sent_at: now.toISOString(), last_error: null });
+  await db.markEmail(row.id, {
+    status: 'sent',
+    sent_at: now.toISOString(),
+    last_error: null,
+    ...(row.payload?.manage_token ? { payload: payloadWithoutManageToken(row) } : {}),
+  });
   summary.sent += 1;
 }
 
