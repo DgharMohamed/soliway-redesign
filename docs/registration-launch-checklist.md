@@ -174,8 +174,12 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
     `/api/admin/stats`, `/api/cron/daily` → 401 JSON (unauthenticated);
     `/api/manage/<bad>` → 401 `invalid_token`; `POST /api/register`
     → 403 `registration_closed`.
-- [ ] PageSpeed re-check on `/inscription` and `/en/registration`;
-      record scores; fix anything the form regressed.
+- [x] PageSpeed re-check on `/inscription` and `/en/registration`;
+      record scores; fix anything the form regressed. Mobile,
+      2026-12-16: both pages Performance 100, Accessibility 100,
+      Best Practices 100, SEO 100; LCP 0.9s, CLS 0, TBT 0ms.
+      Nothing to fix (minor insights only: render-blocking ~130–160ms
+      est., image delivery 63KiB est.).
 - [x] Confirm the daily cron exists in Vercel (Project → Cron Jobs):
       `/api/cron/daily` at 03:00 UTC. Confirmed Active 2026-12-16;
       next run 17 Dec 2026 03:00 UTC (Hobby plan shows no run
