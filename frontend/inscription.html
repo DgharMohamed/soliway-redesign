@@ -65,6 +65,11 @@
     .day h2{font-family:Inter,sans-serif;font-size:clamp(22px,3vw,30px);letter-spacing:-.04em;margin:0 0 12px}
     .day p{font-size:15px;line-height:1.75;color:#a5b2c5;margin:0 0 16px;max-width:760px}
     .day ul{margin:0;padding-left:20px;color:#d2d9e5;font-size:14px;line-height:1.8}
+    .steps{list-style:none;margin:0;padding:0;counter-reset:step}
+    .steps li{counter-increment:step;border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px;margin:0 0 14px;font-size:15px;line-height:1.7;color:#d2d9e5}
+    .steps li::before{content:counter(step,decimal-leading-zero);display:block;color:var(--teal);font-weight:800;font-size:13px;letter-spacing:.12em;margin-bottom:6px}
+    .steps li strong{color:var(--white)}
+    .body-text{font-size:15px;line-height:1.75;color:#a5b2c5;max-width:760px}
     .note{border:1px solid #24586a;border-radius:16px;background:linear-gradient(110deg,#153243,#15273d);padding:24px 28px;margin:40px 0}
     .note h2{margin-top:0}
     .note p{color:#a5b2c5;line-height:1.75;margin:0}
@@ -111,7 +116,7 @@
     },
     {
       "@type": "WebPage",
-      "dateModified": "2026-11-30",
+      "dateModified": "2026-12-16",
       "@id": "https://www.soli-ways.online/inscription#webpage",
       "url": "https://www.soli-ways.online/inscription",
       "name": "Inscription SOLIWAYS 2027 | Tanger, 13–16 avril",
@@ -213,6 +218,13 @@
         <p>Le lien d’inscription sera publié sur cette page le 20 mars 2027, jour de l’ouverture des inscriptions. En attendant, écrivez-nous pour être prévenu : cliquez sur le lien ci-dessous, votre e-mail s’ouvrira avec l’objet déjà rempli.</p>
         <p><a href="mailto:soli-ways@soli-ways.online?subject=%C3%8Atre%20pr%C3%A9venu%20de%20l%27ouverture%20des%20inscriptions%20SOLIWAYS%202027">Être prévenu de l'ouverture des inscriptions</a></p>
       </section>
+      <h2>Ce qui se passe le 20 mars 2027</h2>
+      <p class="body-text">Les inscriptions à SOLIWAYS 2027 ouvrent le 20 mars 2027. Voici comment cela se passera :</p>
+      <ol class="steps">
+        <li><strong>Le lien d’inscription est publié sur cette page.</strong> Le 20 mars 2027, le lien officiel d’inscription paraît ici même, sur la page Inscription de soli-ways.online.</li>
+        <li><strong>L’inscription se fait via ce lien.</strong> À partir du 20 mars 2027, vous complétez votre inscription en suivant ce lien. Aucun tarif n’a été publié à ce jour.</li>
+        <li><strong>En attendant, demandez à être prévenu.</strong> Jusqu’au 20 mars 2027, écrivez à <a href="mailto:soli-ways@soli-ways.online?subject=%C3%8Atre%20pr%C3%A9venu%20de%20l%27ouverture%20des%20inscriptions%20SOLIWAYS%202027">soli-ways@soli-ways.online</a> pour être prévenu de l’ouverture des inscriptions.</li>
+      </ol>
       <h2>Ce qui n’est pas encore publié</h2>
       <ul>
         <li>Le lien d’inscription : il sera publié sur cette page le 20 mars 2027.</li>

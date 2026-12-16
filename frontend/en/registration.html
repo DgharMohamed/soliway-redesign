@@ -65,6 +65,11 @@
     .day h2{font-family:Inter,sans-serif;font-size:clamp(22px,3vw,30px);letter-spacing:-.04em;margin:0 0 12px}
     .day p{font-size:15px;line-height:1.75;color:#a5b2c5;margin:0 0 16px;max-width:760px}
     .day ul{margin:0;padding-left:20px;color:#d2d9e5;font-size:14px;line-height:1.8}
+    .steps{list-style:none;margin:0;padding:0;counter-reset:step}
+    .steps li{counter-increment:step;border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px;margin:0 0 14px;font-size:15px;line-height:1.7;color:#d2d9e5}
+    .steps li::before{content:counter(step,decimal-leading-zero);display:block;color:var(--teal);font-weight:800;font-size:13px;letter-spacing:.12em;margin-bottom:6px}
+    .steps li strong{color:var(--white)}
+    .body-text{font-size:15px;line-height:1.75;color:#a5b2c5;max-width:760px}
     .note{border:1px solid #24586a;border-radius:16px;background:linear-gradient(110deg,#153243,#15273d);padding:24px 28px;margin:40px 0}
     .note h2{margin-top:0}
     .note p{color:#a5b2c5;line-height:1.75;margin:0}
@@ -111,7 +116,7 @@
     },
     {
       "@type": "WebPage",
-      "dateModified": "2026-11-30",
+      "dateModified": "2026-12-16",
       "@id": "https://www.soli-ways.online/en/registration#webpage",
       "url": "https://www.soli-ways.online/en/registration",
       "name": "SOLIWAYS 2027 Registration | Tangier, April 2027",
@@ -213,6 +218,13 @@
         <p>The registration link will be published on this page on 20 March 2027, the day registration opens. In the meantime, write to us to be notified: click the link below and your email will open with the subject already filled in.</p>
         <p><a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens">Get notified when registration opens</a></p>
       </section>
+      <h2>What happens on 20 March 2027</h2>
+      <p class="body-text">Registration for SOLIWAYS 2027 opens on 20 March 2027. Here is how it will work:</p>
+      <ol class="steps">
+        <li><strong>The registration link is published on this page.</strong> On 20 March 2027, the official registration link appears right here, on the Registration page of soli-ways.online.</li>
+        <li><strong>Registration is completed through that link.</strong> From 20 March 2027, you complete your registration by following that link. No ticket price has been published to date.</li>
+        <li><strong>Until then, ask to be notified.</strong> Until 20 March 2027, write to <a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens">soli-ways@soli-ways.online</a> to be notified when registration opens.</li>
+      </ol>
       <h2>What has not been published yet</h2>
       <ul>
         <li>The registration link: it will be published on this page on 20 March 2027.</li>

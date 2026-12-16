@@ -231,7 +231,7 @@ for (const contentPage of contentPages) {
       // FAQ pages must carry a FAQPage whose questions/answers match the visible HTML verbatim.
       if (contentPage.file === 'faq.html' || contentPage.file === 'en/faq.html') {
         const contentFaq = contentGraph.find((node) => node['@type'] === 'FAQPage');
-        check(contentFaq && Array.isArray(contentFaq.mainEntity) && contentFaq.mainEntity.length === 8, `${label}: FAQPage must contain the 8 visible FAQ questions`);
+        check(contentFaq && Array.isArray(contentFaq.mainEntity) && contentFaq.mainEntity.length === 10, `${label}: FAQPage must contain the 10 visible FAQ questions`);
         if (contentFaq && Array.isArray(contentFaq.mainEntity)) {
           const visibleHtml = html.replace(contentJsonLd[0][0], '');
           for (const question of contentFaq.mainEntity) {
