@@ -73,38 +73,79 @@ function attendeeName(attendee) {
   return [attendee?.first_name, attendee?.last_name].filter(Boolean).join(' ').trim();
 }
 
-// Renders the plain-text lines as simple HTML: "- " lines become list
-// items, bare URLs become links, everything else becomes a paragraph.
-// All interpolated content is escaped.
-function htmlShell(lines) {
-  const parts = [];
-  let listItems = [];
-  const flushList = () => {
-    if (listItems.length) {
-      parts.push(`<ul>\n${listItems.join('\n')}\n</ul>`);
-      listItems = [];
-    }
-  };
-  for (const line of lines) {
-    if (line.startsWith('- ')) {
-      listItems.push(`<li>${escapeHtml(line.slice(2))}</li>`);
-      continue;
-    }
-    flushList();
-    if (line === '') continue;
-    if (line.startsWith('https://')) {
-      const url = escapeHtml(line);
-      parts.push(`<p><a href="${url}">${url}</a></p>`);
-    } else {
-      parts.push(`<p>${escapeHtml(line)}</p>`);
-    }
-  }
-  flushList();
+// Branded HTML shell (organizer design, 2026-12-16, from the sponsor
+// email template): navy #010415 header/footer, lime #c6f21a accents,
+// white 600px container on a light page. Table layout + inline styles
+// for mail-client compatibility; all interpolated content is escaped
+// by the builders below.
+const NAVY = '#010415';
+const LIME = '#c6f21a';
+const LOGO_URL = 'https://www.soli-ways.online/assets/img/logo-darkmode.png';
+
+function p(html, style = '') {
+  return `<p style="margin:0 0 14px;${style}">${html}</p>`;
+}
+
+function infoBox(innerHtml) {
+  return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td style="background:#f4f8e6;border-left:4px solid ${LIME};padding:14px 16px;border-radius:6px;">${innerHtml}</td></tr></table>`;
+}
+
+function ctaButton(url, label) {
+  return `<table cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;"><tr><td align="center" bgcolor="${LIME}" style="border-radius:10px;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;color:${NAVY};font-size:15px;text-decoration:none;font-weight:bold;">${escapeHtml(label)}</a></td></tr></table>`;
+}
+
+function qrBlock(locale) {
+  const alt = locale === 'en' ? 'Your SOLIWAYS 2027 entry QR code' : 'Votre QR code d\'entrée SOLIWAYS 2027';
+  return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 14px;"><tr><td align="center" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;"><img src="cid:qr" alt="${escapeHtml(alt)}" width="220" height="220" style="display:block;border:0;outline:none;text-decoration:none;width:220px;height:220px;" /></td></tr></table>`;
+}
+
+function programBox({ locale, reference, sortedDays, orderedWorkshops }) {
+  const en = locale === 'en';
+  const dayItems = sortedDays
+    .map((day) => `<div style="margin:2px 0;">📅 ${escapeHtml(dayLabel(day, locale))}</div>`)
+    .join('');
+  const workshopItems = orderedWorkshops
+    .map((w) => `<div style="margin:2px 0;">🎓 ${escapeHtml(SLOT_LABELS[w.slot]?.[locale] ?? w.slot)} : ${escapeHtml(en ? w.title_en : w.title_fr)}</div>`)
+    .join('');
+  return infoBox(
+    `<div style="font-size:13px;color:#6b7280;letter-spacing:1px;">${en ? 'REFERENCE' : 'RÉFÉRENCE'}</div>` +
+    `<div style="font-size:20px;font-weight:700;color:${NAVY};margin:2px 0 10px;">${escapeHtml(reference)}</div>` +
+    `<strong style="color:${NAVY};">${en ? 'Your days' : 'Vos jours'}</strong>${dayItems}` +
+    (orderedWorkshops.length ? `<div style="margin-top:10px;"><strong style="color:${NAVY};">${en ? 'Your workshops (Wednesday 14 April)' : 'Vos ateliers (mercredi 14 avril)'}</strong>${workshopItems}</div>` : '') +
+    `<div style="margin-top:10px;">📍 ${en ? 'Venue: SOLICODE, Tangier' : 'Lieu : SOLICODE, Tanger'}</div>`,
+  );
+}
+
+function htmlShell({ locale, title, preheader, bodyHtml }) {
+  const en = locale === 'en';
+  const tagline = en ? 'Learn. Exchange. Succeed.' : 'Apprendre. Échanger. Réussir.';
   return `<!doctype html>
-<html><body style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5">
-<h1 style="font-size:20px">SOLIWAYS 2027</h1>
-${parts.join('\n')}
-</body></html>`;
+<html lang="${en ? 'en' : 'fr'}">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="x-apple-disable-message-reformatting" />
+<title>${escapeHtml(title)}</title>
+<style>
+@media only screen and (max-width: 620px) { .container { width:100% !important; } .content { padding:18px !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#eef1f6;font-family:Arial,Helvetica,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preheader)}</div>
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef1f6;padding:18px 0;">
+<tr><td align="center">
+<table class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border-radius:14px;overflow:hidden;max-width:600px;width:600px;box-shadow:0 6px 18px rgba(1,4,21,0.12);">
+<tr><td style="background:${NAVY};padding:20px 18px 6px;" align="center"><img src="${LOGO_URL}" alt="SOLIWAYS — The Way to Success" width="210" style="display:block;border:0;outline:none;text-decoration:none;width:210px;max-width:70%;height:auto;" /></td></tr>
+<tr><td align="center" style="background:${NAVY};padding:6px 18px 18px;border-bottom:3px solid ${LIME};"><div style="color:#ffffff;font-size:16px;font-weight:700;letter-spacing:1px;">${escapeHtml(title)}</div><div style="color:${LIME};font-size:12px;margin-top:4px;letter-spacing:1px;">${tagline}</div></td></tr>
+<tr><td class="content" style="padding:26px;color:#111827;font-size:15px;line-height:24px;">
+${bodyHtml}
+</td></tr>
+<tr><td align="center" style="background:${NAVY};padding:16px 18px;font-size:12px;line-height:18px;color:#cbd5e1;">© <span style="font-weight:700;color:#ffffff;">SOLI<span style="color:${LIME};">WAYS</span> 2027</span> • The Way to Success<br /><span style="color:${LIME};letter-spacing:1px;">${tagline}</span><br /><a href="mailto:soli-ways@soli-ways.online" style="color:#cbd5e1;text-decoration:underline;">soli-ways@soli-ways.online</a> • <a href="https://www.soli-ways.online/" style="color:#cbd5e1;text-decoration:underline;">www.soli-ways.online</a></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
 }
 
 export function renderConfirmationEmail({
@@ -154,7 +195,22 @@ export function renderConfirmationEmail({
     );
     return {
       subject: `SOLIWAYS 2027 — your registration ${registration.reference}`,
-      html: htmlShell(lines),
+      html: htmlShell({
+        locale: 'en',
+        title: 'SOLIWAYS 2027 • Registration confirmed',
+        preheader: `Your SOLIWAYS 2027 registration ${registration.reference} is confirmed — your entry QR code is inside.`,
+        bodyHtml:
+          p(`Hello ${escapeHtml(name)},`) +
+          p('Your registration for <strong>SOLIWAYS 2027</strong> is confirmed. 🎉') +
+          programBox({ locale: 'en', reference: registration.reference, sortedDays, orderedWorkshops }) +
+          (hasDay1 ? p('✨ Official opening: <strong>Tuesday 13 April 2027 at 14:00 GMT</strong>.') : '') +
+          p('<strong>Your entry QR code</strong> — show it at the entrance and our team will scan it:') +
+          qrBlock('en') +
+          p('The QR code is also attached to this email (qr.png). Lost it? Get a fresh copy from the resend section of the <a href="https://www.soli-ways.online/en/registration" style="color:#010415;">registration page</a>.', 'font-size:13px;color:#6b7280;') +
+          ctaButton(manageUrl, 'Manage my registration') +
+          p('Change your days/workshops or cancel until <strong>11 April 2027 at 23:59 GMT</strong>.', 'font-size:13px;color:#6b7280;') +
+          p('See you at SOLIWAYS 2027!', 'margin:0;'),
+      }),
       text: lines.join('\n'),
     };
   }
@@ -190,7 +246,22 @@ export function renderConfirmationEmail({
   );
   return {
     subject: `SOLIWAYS 2027 — votre inscription ${registration.reference}`,
-    html: htmlShell(lines),
+    html: htmlShell({
+      locale: 'fr',
+      title: 'SOLIWAYS 2027 • Inscription confirmée',
+      preheader: `Votre inscription SOLIWAYS 2027 ${registration.reference} est confirmée — votre QR code d'entrée est dans cet e-mail.`,
+      bodyHtml:
+        p(`Bonjour ${escapeHtml(name)},`) +
+        p('Votre inscription à <strong>SOLIWAYS 2027</strong> est confirmée. 🎉') +
+        programBox({ locale: 'fr', reference: registration.reference, sortedDays, orderedWorkshops }) +
+        (hasDay1 ? p('✨ Ouverture officielle : <strong>mardi 13 avril 2027 à 14:00 GMT</strong>.') : '') +
+        p('<strong>Votre QR code d\'entrée</strong> — présentez-le à l\'entrée, notre équipe le scannera :') +
+        qrBlock('fr') +
+        p('Le QR code est aussi en pièce jointe (qr.png). QR perdu ? Recevez-en un nouvel exemplaire depuis la section de renvoi de la <a href="https://www.soli-ways.online/inscription" style="color:#010415;">page d\'inscription</a>.', 'font-size:13px;color:#6b7280;') +
+        ctaButton(manageUrl, 'Gérer mon inscription') +
+        p('Modifiez vos jours/ateliers ou annulez jusqu\'au <strong>11 avril 2027 à 23:59 GMT</strong>.', 'font-size:13px;color:#6b7280;') +
+        p('À bientôt à SOLIWAYS 2027 !', 'margin:0;'),
+    }),
     text: lines.join('\n'),
   };
 }
@@ -245,7 +316,22 @@ export function renderReminderEmail({
     );
     return {
       subject: 'SOLIWAYS 2027 — your entry badge (13–16 April)',
-      html: htmlShell(lines),
+      html: htmlShell({
+        locale: 'en',
+        title: 'SOLIWAYS 2027 • Your entry badge',
+        preheader: 'SOLIWAYS 2027 is almost here — your entry QR code is inside.',
+        bodyHtml:
+          p(`Hello ${escapeHtml(name)},`) +
+          p('<strong>SOLIWAYS 2027</strong> is almost here — here is your entry badge. ✨') +
+          programBox({ locale: 'en', reference: registration.reference, sortedDays, orderedWorkshops }) +
+          p('Official opening: <strong>Tuesday 13 April 2027 at 14:00 GMT</strong>.') +
+          p('<strong>Your entry QR code</strong> — show it at the entrance and our team will scan it:') +
+          qrBlock('en') +
+          p('The QR code is also attached to this email (qr.png). Lost it? Get a fresh copy from the resend section of the <a href="https://www.soli-ways.online/en/registration" style="color:#010415;">registration page</a>.', 'font-size:13px;color:#6b7280;') +
+          ctaButton(manageUrl, 'Manage my registration') +
+          p('Changes are possible until <strong>11 April 2027 at 23:59 GMT</strong>. After that, changes happen at the door with our team.', 'font-size:13px;color:#6b7280;') +
+          p('See you at SOLIWAYS 2027!', 'margin:0;'),
+      }),
       text: lines.join('\n'),
     };
   }
@@ -281,7 +367,22 @@ export function renderReminderEmail({
   );
   return {
     subject: "SOLIWAYS 2027 — votre badge d'entrée (13–16 avril)",
-    html: htmlShell(lines),
+    html: htmlShell({
+      locale: 'fr',
+      title: "SOLIWAYS 2027 • Votre badge d'entrée",
+      preheader: "SOLIWAYS 2027 approche — votre QR code d'entrée est dans cet e-mail.",
+      bodyHtml:
+        p(`Bonjour ${escapeHtml(name)},`) +
+        p('<strong>SOLIWAYS 2027</strong> approche — voici votre badge d\'entrée. ✨') +
+        programBox({ locale: 'fr', reference: registration.reference, sortedDays, orderedWorkshops }) +
+        p('Ouverture officielle : <strong>mardi 13 avril 2027 à 14:00 GMT</strong>.') +
+        p('<strong>Votre QR code d\'entrée</strong> — présentez-le à l\'entrée, notre équipe le scannera :') +
+        qrBlock('fr') +
+        p('Le QR code est aussi en pièce jointe (qr.png). QR perdu ? Recevez-en un nouvel exemplaire depuis la section de renvoi de la <a href="https://www.soli-ways.online/inscription" style="color:#010415;">page d\'inscription</a>.', 'font-size:13px;color:#6b7280;') +
+        ctaButton(manageUrl, 'Gérer mon inscription') +
+        p('Modifications possibles jusqu\'au <strong>11 avril 2027 à 23:59 GMT</strong>. Après cette date, les changements se font à l\'entrée avec notre équipe.', 'font-size:13px;color:#6b7280;') +
+        p('À bientôt à SOLIWAYS 2027 !', 'margin:0;'),
+    }),
     text: lines.join('\n'),
   };
 }
@@ -309,7 +410,19 @@ export function renderAnnouncementEmail({ locale } = {}) {
     ];
     return {
       subject: 'SOLIWAYS 2027 — registration is now open',
-      html: htmlShell(lines),
+      html: htmlShell({
+        locale: 'en',
+        title: 'SOLIWAYS 2027 • Registration is open',
+        preheader: 'Registration for SOLIWAYS 2027 (13–16 April 2027, SOLICODE Tangier) is now open.',
+        bodyHtml:
+          p('Hello,') +
+          p('Registration for <strong>SOLIWAYS 2027</strong> is now open! 🎉') +
+          infoBox('<div style="margin:2px 0;">📅 <strong>13–16 April 2027</strong></div><div style="margin:2px 0;">📍 SOLICODE, Tangier</div><div style="margin:2px 0;">🎓 Workshops, jobs &amp; internships forum, meetups, talks and a web hackathon</div>') +
+          p('Choose your days and your Day 2 workshop preferences — your QR badge arrives by email.') +
+          ctaButton('https://www.soli-ways.online/en/registration', 'Register now') +
+          p('No price has been published. You can change your days or workshops until <strong>11 April 2027 at 23:59 GMT</strong>.', 'font-size:13px;color:#6b7280;') +
+          p('See you at SOLIWAYS 2027!', 'margin:0;'),
+      }),
       text: lines.join('\n'),
     };
   }
@@ -329,7 +442,19 @@ export function renderAnnouncementEmail({ locale } = {}) {
   ];
   return {
     subject: 'SOLIWAYS 2027 — les inscriptions sont ouvertes',
-    html: htmlShell(lines),
+    html: htmlShell({
+      locale: 'fr',
+      title: 'SOLIWAYS 2027 • Inscriptions ouvertes',
+      preheader: 'Les inscriptions à SOLIWAYS 2027 (13–16 avril 2027, SOLICODE Tanger) sont ouvertes.',
+      bodyHtml:
+        p('Bonjour,') +
+        p('Les inscriptions à <strong>SOLIWAYS 2027</strong> sont ouvertes ! 🎉') +
+        infoBox('<div style="margin:2px 0;">📅 <strong>13–16 avril 2027</strong></div><div style="margin:2px 0;">📍 SOLICODE, Tanger</div><div style="margin:2px 0;">🎓 Ateliers, forum emploi et stages, meetups, conférences et hackathon web</div>') +
+        p('Choisissez vos journées et vos préférences d\'ateliers du Jour 2 — votre badge QR arrive par e-mail.') +
+        ctaButton('https://www.soli-ways.online/inscription', "Je m'inscris") +
+        p('Aucun tarif n\'a été publié. Vous pouvez modifier vos journées ou vos ateliers jusqu\'au <strong>11 avril 2027 à 23:59 GMT</strong>.', 'font-size:13px;color:#6b7280;') +
+        p('À bientôt à SOLIWAYS 2027 !', 'margin:0;'),
+    }),
     text: lines.join('\n'),
   };
 }
@@ -349,7 +474,17 @@ export function renderManageLinkEmail({ attendee, registration, locale, manageUr
     ];
     return {
       subject: 'SOLIWAYS 2027 — manage your registration',
-      html: htmlShell(lines),
+      html: htmlShell({
+        locale: 'en',
+        title: 'SOLIWAYS 2027 • Manage your registration',
+        preheader: `Manage your SOLIWAYS 2027 registration ${registration.reference}.`,
+        bodyHtml:
+          p(`Hello ${escapeHtml(name)},`) +
+          p(`Here is the link to manage your SOLIWAYS 2027 registration (reference <strong>${escapeHtml(registration.reference)}</strong>):`) +
+          ctaButton(manageUrl, 'Manage my registration') +
+          p('Changes are possible until <strong>11 April 2027 at 23:59 GMT</strong>.', 'font-size:13px;color:#6b7280;') +
+          p('If you did not request this email, you can ignore it.', 'font-size:13px;color:#6b7280;margin:0;'),
+      }),
       text: lines.join('\n'),
     };
   }
@@ -364,7 +499,17 @@ export function renderManageLinkEmail({ attendee, registration, locale, manageUr
   ];
   return {
     subject: 'SOLIWAYS 2027 — gérer votre inscription',
-    html: htmlShell(lines),
+    html: htmlShell({
+      locale: 'fr',
+      title: 'SOLIWAYS 2027 • Gérer votre inscription',
+      preheader: `Gérez votre inscription SOLIWAYS 2027 ${registration.reference}.`,
+      bodyHtml:
+        p(`Bonjour ${escapeHtml(name)},`) +
+        p(`Voici le lien pour gérer votre inscription à SOLIWAYS 2027 (référence <strong>${escapeHtml(registration.reference)}</strong>) :`) +
+        ctaButton(manageUrl, 'Gérer mon inscription') +
+        p('Modifications possibles jusqu\'au <strong>11 avril 2027 à 23:59 GMT</strong>.', 'font-size:13px;color:#6b7280;') +
+        p("Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.", 'font-size:13px;color:#6b7280;margin:0;'),
+    }),
     text: lines.join('\n'),
   };
 }
@@ -381,7 +526,15 @@ export function renderBackupEmail({ date, filename }) {
   ];
   return {
     subject: `SOLIWAYS backup ${date}`,
-    html: htmlShell(lines),
+    html: htmlShell({
+      locale: 'en',
+      title: 'SOLIWAYS 2027 • Registration backup',
+      preheader: `Nightly registration backup for ${date}.`,
+      bodyHtml:
+        p(`Nightly SOLIWAYS 2027 registration backup for <strong>${escapeHtml(date)}</strong>.`) +
+        p(`The attached file (<strong>${escapeHtml(filename)}</strong>) is the full registrations export: active and cancelled registrations, test rows excluded.`) +
+        p('This email is the fallback copy sent when the Supabase Storage upload is unavailable. Keep it with the event records.', 'margin:0;'),
+    }),
     text: lines.join('\n'),
   };
 }
@@ -399,6 +552,7 @@ export async function sendEmail({ to, subject, html, text, attachments }, deps) 
       filename: a.filename,
       content: Buffer.isBuffer(a.content) ? a.content.toString('base64') : a.content,
       ...(a.content_type ? { content_type: a.content_type } : {}),
+      ...(a.content_id ? { content_id: a.content_id } : {}),
     }));
   }
   const timeoutMs = deps.resendTimeoutMs ?? RESEND_TIMEOUT_MS;
@@ -642,7 +796,7 @@ async function processRow(db, deps, row, summary) {
       checkinUrl,
     });
     attachments = [
-      { filename: 'qr.png', content: await qrPngBuffer(checkinUrl), content_type: 'image/png' },
+      { filename: 'qr.png', content: await qrPngBuffer(checkinUrl), content_type: 'image/png', content_id: 'qr' },
     ];
   } else {
     email = renderManageLinkEmail({ attendee, registration, locale, manageUrl });
