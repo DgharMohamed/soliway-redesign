@@ -60,6 +60,8 @@ The website identifies the two organizations above as partners. This summary doe
 
 - Email: soli-ways@soli-ways.online
 - Instagram: https://www.instagram.com/soli_ways/
+- Eventbrite event page: https://www.eventbrite.com/e/soliways-2027-it-event-web-hackathon-in-tangier-morocco-tickets-2006670034090
+- EventsTangier event page: https://eventstangier.com/events/2027-04-13-soliways-2027-it-event-web-hackathon-in-tangier-13-16-april/
 - French page (default language): https://www.soli-ways.online/
 - English page: https://www.soli-ways.online/en
 - Programme (FR): https://www.soli-ways.online/programme
@@ -91,4 +93,4 @@ The website identifies the two organizations above as partners. This summary doe
 - Images in the gallery depict previous editions, not SOLIWAYS 2027.
 - The “more than 1,000” figure refers to attendance across previous editions only.
 - This file summarizes information published on the official SOLIWAYS website; details may change if the organizer updates that information.
-- Last updated: 30 November 2026.
+- Last updated: 17 December 2026.
