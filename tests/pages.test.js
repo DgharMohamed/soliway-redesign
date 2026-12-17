@@ -133,6 +133,34 @@ test('checkin page loads no external scripts', () => {
   }
 });
 
+// --- Wave A security pins (audits M3, M4, M7, L8) ---
+
+test('staff frontends send the x-sw-client header on API calls (audit M3)', () => {
+  const adminJs = read('frontend/assets/js/admin.js');
+  const checkinJs = read('frontend/assets/js/checkin.js');
+  assert.ok(adminJs.includes("'x-sw-client': '1'"), 'admin.js must send x-sw-client');
+  assert.ok(checkinJs.includes("'x-sw-client': '1'"), 'checkin.js must send x-sw-client');
+});
+
+test('staff pickers render names only — the public list has no role (audit M7)', () => {
+  const adminJs = read('frontend/assets/js/admin.js');
+  const checkinJs = read('frontend/assets/js/checkin.js');
+  assert.equal(adminJs.includes("s.role === 'admin'"), false);
+  assert.equal(checkinJs.includes('s.role'), false);
+});
+
+test('checkin test hook is loopback-only, no ?test=1 path (audit L8)', () => {
+  const checkinJs = read('frontend/assets/js/checkin.js');
+  assert.ok(checkinJs.includes("window.location.hostname === 'localhost'"));
+  assert.equal(checkinJs.includes('[?&]test=1'), false);
+});
+
+test('manage token is stripped from the URL after reading (audit M4)', () => {
+  const registrationJs = read('frontend/assets/js/registration.js');
+  assert.ok(registrationJs.includes("params.delete('manage')"));
+  assert.ok(registrationJs.includes('history.replaceState'));
+});
+
 // --- admin page structure ---
 
 test('admin page is noindex with stats, table, and actions', () => {
@@ -162,6 +190,10 @@ test('admin page is noindex with stats, table, and actions', () => {
     'checkins-refresh',
     'checkins-body',
     'checkins-count',
+    // Wave B audit log (audit M6)
+    'audit-refresh',
+    'audit-body',
+    'audit-count',
     'stat-teams',
     'teams-refresh',
     'teams-body',
@@ -179,6 +211,7 @@ test('admin page is noindex with stats, table, and actions', () => {
   ]) {
     assert.ok(adminHtml.includes(`id="${id}"`), `admin missing #${id}`);
   }
+  assert.ok(adminHtml.includes("Journal d'audit"), 'missing audit section heading');
   assert.ok(adminHtml.includes('/assets/js/admin.js'), 'missing admin.js');
   for (const match of adminHtml.matchAll(/<script[^>]+src="([^"]+)"/g)) {
     assert.ok(match[1].startsWith('/assets/'), `external script: ${match[1]}`);

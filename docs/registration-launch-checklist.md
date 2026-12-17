@@ -57,6 +57,30 @@ heads — never in chat, git, screenshots, or this file.
       door omits the date for them; only new cancels carry one).
       **Done 2026-12-16 18:22 UTC** (applied before the push;
       verify query returned the `cancelled_at` column, NULL).
+- [ ] SQL editor: run `supabase/migrations/009_record_reentry.sql`
+      (atomic `record_reentry` RPC, security audit L2 / Wave A)
+      **before pushing the Wave A code** — the door's re-entry
+      action calls this RPC, so if the Vercel deploy lands first,
+      re-entries fail until the SQL runs. Apply 009, run the verify
+      query, then push. Verify:
+      `select proname from pg_proc where proname = 'record_reentry';`
+      returns one row.
+- [ ] SQL editor: run `supabase/migrations/010_security_wave_b.sql`
+      (security audit Wave B: `staff.lockout_level` +
+      exponential `record_pin_failure`, `staff.session_version` +
+      bump RPC, `registrations.manage_token_prev_hash`,
+      `registration_audit_log`, `rate_limits` +
+      `consume_rate_limit`) **before pushing the Wave B code** —
+      login, sessions, door search, rate limits, and every audited
+      action read/write these, so if the Vercel deploy lands first
+      they fail until the SQL runs. Apply 009 then 010, run the
+      verify queries, then push. Verify:
+      `select lockout_level, session_version from staff limit 1;`,
+      `select count(*) from registration_audit_log;`, and
+      `select count(*) from rate_limits;` all run without error.
+      Note: the audit table is `registration_audit_log` — the
+      project already has a legacy `audit_log` table (old
+      platform) that must not be created over or altered.
 - [x] SQL editor: run `supabase/seed.sql`.
 - [x] Verify: `select slug, slot, sort_order from workshops order by sort_order;`
       returns exactly 6 rows with the provisional slots
@@ -198,7 +222,7 @@ and the redesign is deployed; test registrations only:
 
 ## 2. Vercel environment variables
 
-Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** on project `soliways` (team medchontof-9659s-projects): all 10 variables set, secrets generated in-browser (Secret type), TEST_MODE_PIN random 6-digit (Config type, readable in Vercel); takes effect on next deployment (section 4):
+Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** on project `soliways` (team medchontof-9659s-projects): all 10 variables set, secrets generated in-browser (Secret type), TEST_MODE_PIN random 6-digit (Config type, readable in Vercel); takes effect on next deployment (section 4). **Wave B (2026-12-17) changes two rows:** `TEST_MODE_PIN` must be a long random value (12+ chars) — the current 6-digit value is treated as unset by the code, so rotate it before the next rehearsal and unset it outside rehearsal windows; `TURNSTILE_SECRET` + `TURNSTILE_SITE_KEY` are new (set before the 20 March opening, section 8):
 
 | Name | Value source | Notes |
 | --- | --- | --- |
@@ -209,9 +233,11 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
 | `RESEND_API_KEY` | Resend dashboard (section 3) | |
 | `EMAIL_FROM` | `SOLIWAYS <soli-ways@soli-ways.online>` | Must be on the verified Resend domain |
 | `REGISTRATION_OPEN` | `0` | Flip to `1` on 20 March (section 8) |
-| `TEST_MODE_PIN` | Choose a PIN | Team test mode only; share with testers, not publicly |
+| `TEST_MODE_PIN` | `openssl rand -hex 16` (12+ chars, random — never a short numeric PIN) | Team test mode only; set only during rehearsal windows, unset otherwise. Values under 12 chars are treated as unset (Wave B / audit M11). Share with testers, not publicly |
 | `CRON_SECRET` | `openssl rand -hex 32` | Authenticates the daily cron |
 | `BACKUP_EMAIL` | `soli-ways@soli-ways.online` | Nightly backup fallback recipient |
+| `TURNSTILE_SECRET` | Cloudflare Turnstile dashboard | Secret; server-side siteverify. Set with the site key before the 20 March opening (section 8) |
+| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile dashboard | Public site key, served via `/api/config`. Both keys must be set together or the widget stays off |
 
 ## 3. Resend setup (email sending)
 
@@ -360,6 +386,14 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
 
 In this order:
 
+- [ ] Cloudflare Turnstile: create the site for soli-ways.online
+      (dashboard → Turnstile), then set `TURNSTILE_SECRET` +
+      `TURNSTILE_SITE_KEY` in Vercel Production and redeploy
+      **before opening** (Wave B / audit H7). Verify:
+      `GET /api/config` returns the site key, the widget renders
+      on both inscription pages (register + resend forms), and a
+      test registration without ticking the box is refused. The
+      CSP already allows challenges.cloudflare.com.
 - [ ] Vercel: set `REGISTRATION_OPEN=1`, redeploy. Verify
       `/api/availability` reports `registration_open:true` and the
       form is visible on both inscription pages (the pre-opening

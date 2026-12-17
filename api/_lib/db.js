@@ -146,11 +146,15 @@ export function createDb(client, { pageSize = 1000 } = {}) {
       return rows[0];
     },
 
-    async searchAttendees(q) {
+    async searchAttendees(q, options = {}) {
       // Tokenized AND search: every whitespace token must match first_name,
       // last_name, email, or a registration reference. This makes the natural
       // door query "First Last" (either order) find the attendee, matching
-      // the fake's semantics exactly.
+      // the fake's semantics exactly. The door search passes
+      // { includeEmail: false } (audit H5): checkin-role staff search by
+      // name/reference only, so the attendee base cannot be enumerated
+      // through email substrings. Admin search keeps email matching.
+      const includeEmail = options.includeEmail !== false;
       const tokens = String(q ?? '')
         .trim()
         .split(/\s+/)
@@ -163,7 +167,7 @@ export function createDb(client, { pageSize = 1000 } = {}) {
         // 200 per token: at 1,000+ attendees a common first name can
         // exceed a small cap and push the right person out of door
         // search entirely (final-review triage).
-        for (const column of ['first_name', 'last_name', 'email']) {
+        for (const column of includeEmail ? ['first_name', 'last_name', 'email'] : ['first_name', 'last_name']) {
           const rows = unwrap(
             await client.from('attendees').select('id').ilike(column, pattern).limit(200),
           );
@@ -242,6 +246,7 @@ export function createDb(client, { pageSize = 1000 } = {}) {
             status: r.status ?? 'active',
             qr_token_hash: r.qr_token_hash ?? null,
             manage_token_hash: r.manage_token_hash ?? null,
+            manage_token_prev_hash: r.manage_token_prev_hash ?? null,
             manage_token_expires_at: r.manage_token_expires_at ?? null,
             is_test: r.is_test ?? false,
             team_id: r.team_id ?? null,
@@ -276,8 +281,15 @@ export function createDb(client, { pageSize = 1000 } = {}) {
 
     async findRegistrationByManageTokenHash(hash) {
       if (!hash) return null;
+      // Dual-token window (audit H6): the current hash and the previous
+      // hash (kept across one rotation) both resolve. The caller
+      // timing-safely determines which slot matched.
       const rows = unwrap(
-        await client.from('registrations').select('*').eq('manage_token_hash', hash).limit(1),
+        await client
+          .from('registrations')
+          .select('*')
+          .or(`manage_token_hash.eq.${hash},manage_token_prev_hash.eq.${hash}`)
+          .limit(1),
       );
       return rows[0] ?? null;
     },
@@ -556,15 +568,15 @@ export function createDb(client, { pageSize = 1000 } = {}) {
     },
 
     async recordReentry(regId, day) {
-      const existing = await findCheckinRow(regId, day);
-      if (!existing) throw notFound('checkin');
+      // One atomic UPDATE via migration 009's RPC (reentries =
+      // reentries + 1), so concurrent re-entries at the door cannot
+      // lose increments the way a read-modify-write would (audit
+      // L2). Returns the updated row; no check-in for that day →
+      // not_found.
       const rows = unwrap(
-        await client
-          .from('checkins')
-          .update({ reentries: existing.reentries + 1 })
-          .eq('id', existing.id)
-          .select(),
+        await client.rpc('record_reentry', { p_registration_id: regId, p_day: day }),
       );
+      if (!rows?.[0]) throw notFound('checkin');
       return rows[0];
     },
 
@@ -580,43 +592,125 @@ export function createDb(client, { pageSize = 1000 } = {}) {
     },
 
     // --- staff ---
+    // Column lists are explicit (audit L6): pin_hash is loaded only
+    // by findStaffById, whose callers verify PINs or strip it before
+    // responding — never on list paths.
     async createStaff(s) {
       return unwrap(
         await client
           .from('staff')
           .insert({ name: s.name, role: s.role, pin_hash: s.pin_hash })
-          .select()
+          .select('id,name,role,failed_attempts,locked_until,lockout_level,session_version,created_at')
           .single(),
       );
     },
 
     async findStaffById(id) {
-      const rows = unwrap(await client.from('staff').select('*').eq('id', id).limit(1));
+      const rows = unwrap(
+        await client
+          .from('staff')
+          .select('id,name,role,pin_hash,failed_attempts,locked_until,lockout_level,session_version')
+          .eq('id', id)
+          .limit(1),
+      );
       return rows[0] ?? null;
     },
 
     async listStaff() {
-      return unwrap(await client.from('staff').select('*').order('name'));
+      return unwrap(await client.from('staff').select('id,name').order('name'));
     },
 
     async updateStaffAuth(id, patch) {
-      const rows = unwrap(await client.from('staff').update(patch).eq('id', id).select());
+      const rows = unwrap(
+        await client
+          .from('staff')
+          .update(patch)
+          .eq('id', id)
+          .select('id,name,role,failed_attempts,locked_until,lockout_level,session_version,created_at'),
+      );
       if (!rows[0]) throw notFound('staff');
       return rows[0];
     },
 
     async recordPinFailure(staffId, nowIso) {
-      // One atomic UPDATE via migration 004's RPC: increments
-      // failed_attempts (restarting at 1 past an expired lock) and sets
-      // locked_until = now + 15min when the count reaches 5, so a
-      // concurrent cohort of attempts cannot lose increments the way a
-      // read-modify-write through updateStaffAuth would. Returns the
+      // One atomic UPDATE via the record_pin_failure RPC (migrations
+      // 004/010): increments failed_attempts (restarting at 1 past an
+      // expired lock) and, at 5, locks for 15min * 4^lockout_level
+      // (capped at 24h), incrementing the level once per episode — so
+      // a concurrent cohort of attempts cannot lose increments the way
+      // a read-modify-write through updateStaffAuth would. Returns the
       // updated row; unknown staff id → not_found.
       const rows = unwrap(
         await client.rpc('record_pin_failure', { p_staff_id: staffId, p_now: nowIso }),
       );
       if (!rows?.[0]) throw notFound('staff');
       return rows[0];
+    },
+
+    async bumpStaffSessionVersion(staffId) {
+      // Atomic session_version increment (migration 010): every cookie
+      // issued under an older version stops authenticating.
+      const rows = unwrap(
+        await client.rpc('bump_staff_session_version', { p_staff_id: staffId }),
+      );
+      if (!rows?.[0]) throw notFound('staff');
+      return rows[0];
+    },
+
+    // --- audit log (migration 010, audit M6) ---
+    async insertAuditLog(entry) {
+      return unwrap(
+        await client
+          .from('registration_audit_log')
+          .insert({
+            staff_id: entry.staff_id ?? null,
+            action: entry.action,
+            detail: entry.detail ?? {},
+          })
+          .select('id, staff_id, action, detail, created_at')
+          .single(),
+      );
+    },
+
+    async listAuditLog(limit = 50) {
+      const rows = unwrap(
+        await client
+          .from('registration_audit_log')
+          .select('id, staff_id, action, detail, created_at, staff(name)')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(limit),
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        staff_id: row.staff_id ?? null,
+        staff_name: row.staff?.name ?? null,
+        action: row.action,
+        detail: row.detail ?? {},
+        created_at: row.created_at,
+      }));
+    },
+
+    // --- durable rate limits (migration 010, audit M8) ---
+    async consumeRateLimit(key, limit, windowSeconds, nowIsoValue) {
+      // One atomic upsert via consume_rate_limit: concurrent callers
+      // serialize on the key row, so the cap holds across serverless
+      // instances (the in-memory Maps it replaces multiplied limits
+      // by instance count).
+      const rows = unwrap(
+        await client.rpc('consume_rate_limit', {
+          p_key: key,
+          p_limit: limit,
+          p_window_seconds: windowSeconds,
+          p_now: nowIsoValue,
+        }),
+      );
+      if (!rows?.[0]) throw new Error('consume_rate_limit returned no row');
+      return {
+        allowed: rows[0].allowed === true,
+        count: rows[0].hit_count,
+        window_start: rows[0].window_start,
+      };
     },
 
     // --- email outbox ---

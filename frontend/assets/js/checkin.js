@@ -2,7 +2,7 @@
 //
 // Pure helpers at the top are unit-tested (tests/pages.test.js); the
 // DOM section only runs in a browser. API contract (delivered):
-//   GET  /api/staff/list        -> {staff:[{id,name,role}]}
+//   GET  /api/staff/list        -> {staff:[{id,name}]}
 //   POST /api/staff/login       -> 200 {staff} + cookie | 401 | 423 | 429
 //   GET  /api/staff/me          -> {staff} | 401
 //   POST /api/staff/logout      -> 200
@@ -543,7 +543,11 @@
     var options = opts || {};
     return fetch(path, {
       method: options.method || 'GET',
-      headers: options.body ? { 'content-type': 'application/json' } : undefined,
+      // x-sw-client marks first-party staff calls; the server
+      // rejects staff POSTs without it (CSRF defense, audit M3).
+      headers: options.body
+        ? { 'content-type': 'application/json', 'x-sw-client': '1' }
+        : { 'x-sw-client': '1' },
       body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
     }).then(
@@ -663,10 +667,12 @@
       .then(function (body) {
         var picker = $('staff-picker');
         picker.innerHTML = '';
+        // The public staff list carries id + name only (audit M7):
+        // names only in the picker, no role labels.
         (body.staff || []).forEach(function (s) {
           var opt = document.createElement('option');
           opt.value = s.id;
-          opt.textContent = s.name + (s.role === 'admin' ? ' — admin' : ' — accueil');
+          opt.textContent = s.name;
           picker.appendChild(opt);
         });
         if (!picker.options.length) {
@@ -1145,7 +1151,7 @@
   function runSearch(q) {
     lastSearchQuery = q;
     var seq = ++searchSeq;
-    if (q.trim().length < 2) {
+    if (q.trim().length < 3) {
       $('search-results').innerHTML = '';
       return Promise.resolve();
     }
@@ -1172,7 +1178,10 @@
         list.innerHTML = '';
         var li = document.createElement('li');
         li.className = 'search-empty';
-        li.textContent = 'Recherche impossible (réseau). Réessayez.';
+        li.textContent =
+          err.status === 429
+            ? 'Trop de recherches: patientez quelques minutes puis réessayez.'
+            : 'Recherche impossible (réseau). Réessayez.';
         list.appendChild(li);
       });
   }
@@ -1180,7 +1189,7 @@
   // After a successful entry, refresh the visible search markers so
   // "Déjà entré" appears without staff retyping the query.
   function refreshSearchMarkers() {
-    if (lastSearchQuery && lastSearchQuery.trim().length >= 2) runSearch(lastSearchQuery);
+    if (lastSearchQuery && lastSearchQuery.trim().length >= 3) runSearch(lastSearchQuery);
   }
 
   function manualCheckin(registrationId, btn) {
@@ -1750,12 +1759,11 @@
   });
 
   // Test hook (smoke): drive the scan pipeline without a camera.
-  // Exposed only for local rehearsals (?test=1 or a loopback host)
-  // so the production door page carries no extra surface.
+  // Loopback hosts only (audit L8): the production door page must
+  // carry no extra surface, and a ?test=1 query param is not a
+  // boundary anyone should rely on.
   var testHookEnabled =
-    /[?&]test=1\b/.test(window.location.search) ||
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1';
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
   if (testHookEnabled) {
     window.__swCheckin = {
       handleScanText: handleScanText,

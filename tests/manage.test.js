@@ -140,14 +140,32 @@ test('GET on an active registration after the freeze returns editable=false', as
   assert.equal(body.editable, false);
 });
 
-test('GET on a cancelled registration still returns 200, read-only', async () => {
+test('GET on a cancelled registration returns the minimal summary only (audit M4)', async () => {
   const db = createFakeDb();
   const { token } = await seedRegistration(db, { status: 'cancelled' });
   const res = await handleRequest(getReq(token), makeDeps(db));
   assert.equal(res.status, 200);
   const body = await res.json();
+  // Minimal cancelled summary: status + reference + day count, and
+  // no attendee/team PII behind a link that outlives cancellation.
+  assert.deepEqual(Object.keys(body).sort(), ['days_count', 'reference', 'status']);
   assert.equal(body.status, 'cancelled');
-  assert.equal(body.editable, false);
+  assert.equal(body.reference, 'SLW-2027-ABCDEF');
+  assert.equal(body.days_count, 2);
+  assert.equal('attendee' in body, false);
+  assert.equal('team' in body, false);
+});
+
+test('GET is rate-limited per IP at 60/hour (audit L14)', async () => {
+  const db = createFakeDb();
+  const { token } = await seedRegistration(db);
+  for (let i = 0; i < 60; i += 1) {
+    const res = await handleRequest(getReq(token), makeDeps(db));
+    assert.equal(res.status, 200, `GET #${i + 1} should pass`);
+  }
+  const limited = await handleRequest(getReq(token), makeDeps(db));
+  assert.equal(limited.status, 429);
+  assert.equal((await limited.json()).error, 'rate_limited');
 });
 
 test('GET with no db -> 500 server_config', async () => {
@@ -488,21 +506,83 @@ test('cancelled or frozen past the rate limit still returns 403, not 429', async
 
 // --- cancel ---
 
-test('cancel sets status cancelled; GET then read-only; second cancel -> 403 cancelled', async () => {
+test('cancel nulls both token hashes: the link dies with the cancellation (audit H6)', async () => {
   const db = createFakeDb();
   const { registration, token } = await seedRegistration(db);
   const res = await handleRequest(cancelReq(token), makeDeps(db));
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { status: 'cancelled' });
-  assert.equal((await db.findRegistrationById(registration.id)).status, 'cancelled');
+  const row = await db.findRegistrationById(registration.id);
+  assert.equal(row.status, 'cancelled');
+  assert.equal(row.manage_token_hash, null);
+  assert.equal(row.manage_token_prev_hash, null);
 
+  // Both slots dead: GET and a second cancel answer invalid_token.
   const get = await handleRequest(getReq(token), makeDeps(db));
-  assert.equal(get.status, 200);
-  assert.equal((await get.json()).editable, false);
-
+  assert.equal(get.status, 401);
+  assert.equal((await get.json()).error, 'invalid_token');
   const again = await handleRequest(cancelReq(token), makeDeps(db));
-  assert.equal(again.status, 403);
-  assert.equal((await again.json()).error, 'cancelled');
+  assert.equal(again.status, 401);
+});
+
+test('dual token: previous emailed link still works after a rotation (audit H6)', async () => {
+  const db = createFakeDb();
+  const { registration, token: oldToken } = await seedRegistration(db);
+  // Simulate a sender rotation (resend/duplicate): current -> prev,
+  // fresh token becomes current.
+  const fresh = issueManageToken();
+  await db.updateRegistration(registration.id, {
+    manage_token_prev_hash: hashManageToken(oldToken),
+    manage_token_hash: fresh.hash,
+  });
+
+  const oldGet = await handleRequest(getReq(oldToken), makeDeps(db));
+  assert.equal(oldGet.status, 200);
+  assert.equal((await oldGet.json()).reference, registration.reference);
+  const freshGet = await handleRequest(getReq(fresh.token), makeDeps(db));
+  assert.equal(freshGet.status, 200);
+});
+
+test('dual token: a prev-token save promotes — fresh current, prev = token used (audit H6)', async () => {
+  const db = createFakeDb();
+  const { registration, token: oldToken } = await seedRegistration(db);
+  const fresh = issueManageToken();
+  await db.updateRegistration(registration.id, {
+    manage_token_prev_hash: hashManageToken(oldToken),
+    manage_token_hash: fresh.hash,
+  });
+
+  const save = await handleRequest(postReq(oldToken, { city: 'Fes' }), makeDeps(db));
+  assert.equal(save.status, 200);
+
+  const row = await db.findRegistrationById(registration.id);
+  assert.equal(row.manage_token_prev_hash, hashManageToken(oldToken));
+  assert.notEqual(row.manage_token_hash, fresh.hash);
+  assert.notEqual(row.manage_token_hash, hashManageToken(oldToken));
+  // The link just used keeps working (now prev); the superseded
+  // current is dead; the fresh current is the one emailed by the
+  // save confirmation (sender keep-alive matches it).
+  assert.equal((await handleRequest(getReq(oldToken), makeDeps(db))).status, 200);
+  assert.equal((await handleRequest(getReq(fresh.token), makeDeps(db))).status, 401);
+  const [confirmation] = [...db.tables.email_outbox.values()];
+  assert.equal(confirmation.kind, 'confirmation');
+  // The confirmation carries the promoted fresh token, so the sender
+  // keep-alive matches the new current hash (payload token may
+  // already be scrubbed if the drain completed the send).
+  if (confirmation.payload?.manage_token) {
+    assert.equal(hashManageToken(confirmation.payload.manage_token), row.manage_token_hash);
+  }
+});
+
+test('dual token: a current-token save does not rotate (keep-alive unchanged)', async () => {
+  const db = createFakeDb();
+  const { registration, token } = await seedRegistration(db);
+  const before = await db.findRegistrationById(registration.id);
+  const save = await handleRequest(postReq(token, { city: 'Fes' }), makeDeps(db));
+  assert.equal(save.status, 200);
+  const after = await db.findRegistrationById(registration.id);
+  assert.equal(after.manage_token_hash, before.manage_token_hash);
+  assert.equal(after.manage_token_prev_hash, before.manage_token_prev_hash);
 });
 
 test('cancel stamps cancelled_at with the cancel instant', async () => {

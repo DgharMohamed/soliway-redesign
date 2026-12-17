@@ -9,8 +9,9 @@
 // (2027-04-11T23:59:00Z, spec D7); after that only staff change
 // registrations at the door. Days already checked in cannot be removed
 // and a registration with any check-in cannot self-cancel.
+import { timingSafeEqual } from 'node:crypto';
 import { json } from '../http.js';
-import { hashManageToken } from '../tokens.js';
+import { hashManageToken, issueManageToken } from '../tokens.js';
 import { validateManageUpdate, EVENT_DAYS, HACKATHON_DAY } from '../validate.js';
 import { processOutbox } from '../email.js';
 
@@ -19,25 +20,42 @@ export const FREEZE_AT = Date.parse('2027-04-11T23:59:00Z');
 
 // --- rate limiting (best-effort, in-memory per function instance) ---
 // 30 POSTs/hour per token hash: manage links are bearer secrets, so this
-// bounds blasting against a known token. GETs are unlimited (the page
-// polls its own state). Same sliding-window pattern as register.js.
+// bounds blasting against a known token. GETs get a light per-IP cap
+// (60/hour, audit L14): 256-bit tokens make guessing infeasible, but
+// every hit costs a DB lookup, so the endpoint is throttled for
+// symmetry. Same sliding-window pattern as register.js.
 const WINDOW_MS = 60 * 60 * 1000;
 const POST_LIMIT = 30;
+const GET_LIMIT = 60;
 const postHits = new Map();
+const getHits = new Map();
 
 export function resetManageRateLimits() {
   postHits.clear();
+  getHits.clear();
 }
 
-function allowPost(tokenHash, nowMs) {
-  const recent = (postHits.get(tokenHash) ?? []).filter((t) => nowMs - t < WINDOW_MS);
-  if (recent.length >= POST_LIMIT) {
-    postHits.set(tokenHash, recent);
+function allowHit(hits, key, nowMs, limit) {
+  const recent = (hits.get(key) ?? []).filter((t) => nowMs - t < WINDOW_MS);
+  if (recent.length >= limit) {
+    hits.set(key, recent);
     return false;
   }
   recent.push(nowMs);
-  postHits.set(tokenHash, recent);
+  hits.set(key, recent);
   return true;
+}
+
+function allowPost(tokenHash, nowMs) {
+  return allowHit(postHits, tokenHash, nowMs, POST_LIMIT);
+}
+
+function clientIp(req) {
+  // x-real-ip only (audit M8): the platform edge sets it to the
+  // connecting client, while x-forwarded-for is client-influencable
+  // and would let an attacker mint fresh limiter buckets at will.
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  return realIp || 'unknown';
 }
 
 // --- email enqueue (never fails the update; mirrors register.js) ---
@@ -62,6 +80,24 @@ function nowOf(deps) {
   return deps.now ? deps.now() : new Date();
 }
 
+// Which slot the presented hash occupies (audit H6 dual token):
+// 'current', 'prev', or null. Both comparisons always run
+// timing-safely so the answer does not leak through timing which
+// slot matched.
+function manageTokenSlot(registration, tokenHash) {
+  const presented = Buffer.from(tokenHash, 'utf8');
+  const matches = (stored) => {
+    if (typeof stored !== 'string' || stored === '') return false;
+    const expected = Buffer.from(stored, 'utf8');
+    return expected.length === presented.length && timingSafeEqual(presented, expected);
+  };
+  const isCurrent = matches(registration.manage_token_hash);
+  const isPrev = matches(registration.manage_token_prev_hash);
+  if (isCurrent) return 'current';
+  if (isPrev) return 'prev';
+  return null;
+}
+
 // Resolves a presented token to its registration, or null. Malformed,
 // unknown, and expired tokens are indistinguishable to the caller.
 async function resolveRegistration(deps, token, nowMs) {
@@ -69,6 +105,8 @@ async function resolveRegistration(deps, token, nowMs) {
   const tokenHash = hashManageToken(token);
   const registration = await deps.db.findRegistrationByManageTokenHash(tokenHash);
   if (!registration) return null;
+  const tokenSlot = manageTokenSlot(registration, tokenHash);
+  if (!tokenSlot) return null;
   // Fail closed: the expiry is the manage token's only time bound, so a
   // missing or unparseable expiry means the token is expired, never
   // immortal.
@@ -77,7 +115,7 @@ async function resolveRegistration(deps, token, nowMs) {
       ? Date.parse(registration.manage_token_expires_at)
       : NaN;
   if (Number.isNaN(expiresAt) || nowMs > expiresAt) return null;
-  return { registration, tokenHash };
+  return { registration, tokenHash, tokenSlot };
 }
 
 function pickedFrom(choices) {
@@ -147,8 +185,27 @@ async function summary(deps, registration, nowMs) {
 export async function manageGetHandler(req, deps, params) {
   if (!deps.db) return json({ error: 'server_config' }, 500);
   const nowMs = nowOf(deps).getTime();
+  if (!allowHit(getHits, clientIp(req), nowMs, GET_LIMIT)) {
+    return json({ error: 'rate_limited' }, 429);
+  }
   const resolved = await resolveRegistration(deps, params?.token, nowMs);
   if (!resolved) return json({ error: 'invalid_token' }, 401);
+  // A cancelled registration's link outlives the cancellation until
+  // token expiry (audit M4): answer with the minimum the page needs
+  // to render its cancelled state — status, reference, day count —
+  // and no attendee/team PII. Active registrations keep the full
+  // summary.
+  if (resolved.registration.status === 'cancelled') {
+    const days = await deps.db.listRegistrationDays(resolved.registration.id);
+    return json(
+      {
+        status: 'cancelled',
+        reference: resolved.registration.reference,
+        days_count: days.length,
+      },
+      200,
+    );
+  }
   const body = await summary(deps, resolved.registration, nowMs);
   if (!body) return json({ error: 'internal' }, 500);
   return json(body, 200);
@@ -176,7 +233,7 @@ async function postGate(req, deps, params) {
 export async function manageUpdateHandler(req, deps, params) {
   const gate = await postGate(req, deps, params);
   if (gate.response) return gate.response;
-  const { registration, nowMs } = gate;
+  const { registration, tokenHash, tokenSlot, nowMs } = gate;
   const db = deps.db;
 
   let body;
@@ -283,20 +340,42 @@ export async function manageUpdateHandler(req, deps, params) {
     return json({ error: 'internal' }, 500);
   }
 
+  // Prev-token promotion (audit H6): a save authenticated with the
+  // previous link proves that link is the one in use, so it stays
+  // valid (as prev) under a freshly issued current; the confirmation
+  // below carries the fresh token, and the sender keep-alive matches
+  // it. The superseded current dies. Promotion failure degrades to
+  // the pre-H6 behavior (payload carries the used token; the sender
+  // rotates) rather than failing a committed update.
+  let confirmationToken = params.token;
+  if (tokenSlot === 'prev') {
+    try {
+      const fresh = issueManageToken();
+      await db.updateRegistration(registration.id, {
+        manage_token_hash: fresh.hash,
+        manage_token_prev_hash: tokenHash,
+        manage_token_expires_at: registration.manage_token_expires_at,
+      });
+      confirmationToken = fresh.token;
+    } catch (err) {
+      console.error('manage token promotion failed:', err);
+    }
+  }
+
   // Fresh confirmation with the updated days/choices. The payload
-  // carries the token the attendee just authenticated with so the
-  // sender reuses it instead of rotating: rotating here would kill
-  // the link the attendee is actively using, and a second save from
-  // the same page would fail as invalid_token (found in live smoke
-  // 2026-12-16). The raw token is transient — the sender clears it
-  // from the payload once the row is sent or permanently failed.
-  // Enqueue failure never fails the update: the change is already
-  // committed and visible via GET.
+  // carries the token the attendee just authenticated with (or the
+  // promoted fresh one) so the sender reuses it instead of rotating:
+  // rotating here would kill the link the attendee is actively
+  // using, and a second save from the same page would fail as
+  // invalid_token (found in live smoke 2026-12-16). The raw token is
+  // transient — the sender clears it from the payload once the row
+  // is sent or permanently failed. Enqueue failure never fails the
+  // update: the change is already committed and visible via GET.
   await safeEnqueue(deps, {
     kind: 'confirmation',
     to_email: attendee.email,
     registration_id: registration.id,
-    payload: { locale: attendee.locale ?? 'fr', manage_token: params.token },
+    payload: { locale: attendee.locale ?? 'fr', manage_token: confirmationToken },
   });
   await fireOutbox(deps);
 
@@ -322,6 +401,11 @@ export async function manageCancelHandler(req, deps, params) {
   await deps.db.updateRegistration(registration.id, {
     status: 'cancelled',
     cancelled_at: nowOf(deps).toISOString(),
+    // The manage link dies with the cancellation (audit H6): both
+    // token slots null, so neither emailed link resolves anymore.
+    manage_token_hash: null,
+    manage_token_prev_hash: null,
+    manage_token_expires_at: null,
   });
   // No cancellation email: pending confirmation rows for a cancelled
   // registration are skipped by the sender, and the QR dies with the

@@ -72,7 +72,7 @@ function makeDeps(db, now = DAY1, overrides = {}) {
     qrSecret: QR_SECRET,
     staffSessionSecret: SESSION_SECRET,
     registrationOpen: true,
-    testModePin: '4242',
+    testModePin: 'test-pin-4242-long',
     resendApiKey: 'test-resend-key',
     emailFrom: 'soli-ways@soli-ways.online',
     fetchImpl: async () =>
@@ -91,6 +91,7 @@ const post = (path, body, cookie) =>
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      'x-sw-client': '1',
       ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}),
     },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -429,7 +430,7 @@ test('search finds by partial name, full name either order, and reference', asyn
   const seeded = await seedRegistration(db);
   await seedRegistration(db, { email: 'other@example.ma', first_name: 'Sara', last_name: 'Benali' });
 
-  for (const q of ['yass', 'Yassir Test', 'Test Yassir', seeded.reference, 'yassir@example']) {
+  for (const q of ['yass', 'Yassir Test', 'Test Yassir', seeded.reference]) {
     const res = await handleRequest(get(`/api/checkin/search?q=${encodeURIComponent(q)}`, doorCookie), makeDeps(db));
     assert.equal(res.status, 200, `q=${q}`);
     const { results } = await res.json();
@@ -437,7 +438,8 @@ test('search finds by partial name, full name either order, and reference', asyn
     assert.equal(results[0].registration_id, seeded.registration.id);
     assert.equal(results[0].reference, seeded.reference);
     assert.equal(results[0].name, 'Yassir Test');
-    assert.equal(results[0].email, 'yassir@example.ma');
+    // Masked at the door (audit H5): first char + domain only.
+    assert.equal(results[0].email, 'y•••@example.ma');
     assert.equal(results[0].status, 'active');
     assert.equal(results[0].is_test, false);
     assert.deepEqual(results[0].days, ['2027-04-13', '2027-04-14']);
@@ -450,10 +452,22 @@ test('search finds by partial name, full name either order, and reference', asyn
   assert.equal(after.results[0].checked_in_today, true);
 });
 
+test('search: email substrings no longer match at the door (audit H5)', async () => {
+  const { db, doorCookie } = await setup();
+  await seedRegistration(db);
+  for (const q of ['yassir@example', 'example.ma', '@example']) {
+    const { results } = await (await handleRequest(
+      get(`/api/checkin/search?q=${encodeURIComponent(q)}`, doorCookie),
+      makeDeps(db),
+    )).json();
+    assert.deepEqual(results, [], `q=${q} must not match by email`);
+  }
+});
+
 test('search: short queries are empty, cancelled registrations are shown', async () => {
   const { db, doorCookie } = await setup();
   await seedRegistration(db, { status: 'cancelled' });
-  for (const q of ['', 'y', ' ']) {
+  for (const q of ['', 'y', 'ya', ' ']) {
     const { results } = await (await handleRequest(
       get(`/api/checkin/search?q=${encodeURIComponent(q)}`, doorCookie),
       makeDeps(db),
@@ -482,6 +496,53 @@ test('search ?day= override is admin-only', async () => {
   await seedRegistration(db);
   const res = await handleRequest(get('/api/checkin/search?q=yassir&day=2027-04-14', doorCookie), makeDeps(db));
   assert.equal(res.status, 403);
+});
+
+test('search: per-staff rate limit 30/10min, every search audited without the query (audit H5+M6)', async () => {
+  const { db, doorCookie } = await setup();
+  await seedRegistration(db);
+  for (let i = 0; i < 30; i += 1) {
+    const res = await handleRequest(get('/api/checkin/search?q=yassir', doorCookie), makeDeps(db));
+    assert.equal(res.status, 200, `search ${i + 1}`);
+  }
+  const limited = await handleRequest(get('/api/checkin/search?q=yassir', doorCookie), makeDeps(db));
+  assert.equal(limited.status, 429);
+  assert.deepEqual(await limited.json(), { error: 'rate_limited' });
+
+  const audit = await db.listAuditLog(100);
+  const searches = audit.filter((r) => r.action === 'door_search');
+  assert.equal(searches.length, 31);
+  assert.ok(searches.every((r) => r.staff_name === 'Door Duty'));
+  assert.ok(searches.some((r) => r.detail.result_count === 1));
+  assert.ok(searches.some((r) => r.detail.rate_limited === true));
+  // The query text itself is never persisted.
+  assert.ok(!JSON.stringify(audit).includes('yassir'));
+});
+
+test('re-entry and walk-in write audit rows with ids only (audit M6)', async () => {
+  const { db, doorCookie } = await setup();
+  const seeded = await seedRegistration(db);
+  await handleRequest(post('/api/checkin/scan', { t: seeded.t }, doorCookie), makeDeps(db));
+  const reentry = await handleRequest(
+    post('/api/checkin/reentry', { registration_id: seeded.registration.id }, doorCookie),
+    makeDeps(db),
+  );
+  assert.equal(reentry.status, 200);
+
+  const created = await handleRequest(post('/api/checkin/walkin', walkinBody(), doorCookie), makeDeps(db));
+  assert.equal(created.status, 201);
+  const duplicate = await handleRequest(post('/api/checkin/walkin', walkinBody(), doorCookie), makeDeps(db));
+  assert.equal(duplicate.status, 200);
+
+  const audit = await db.listAuditLog(100);
+  const byAction = (action) => audit.filter((r) => r.action === action);
+  assert.equal(byAction('reentry').length, 1);
+  assert.equal(byAction('reentry')[0].detail.registration_id, seeded.registration.id);
+  assert.equal(byAction('reentry')[0].detail.reentries, 1);
+  assert.equal(byAction('walkin_create').length, 1);
+  assert.equal(byAction('walkin_duplicate').length, 1);
+  assert.ok(!JSON.stringify(audit).includes('walkin@example.ma'));
+  assert.ok(!JSON.stringify(audit).includes('yassir@example.ma'));
 });
 
 // --- walk-in ---

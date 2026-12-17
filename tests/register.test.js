@@ -25,7 +25,7 @@ function makeDeps(db, overrides = {}) {
     now: () => new Date(NOW),
     qrSecret: QR_SECRET,
     registrationOpen: true,
-    testModePin: '4242',
+    testModePin: 'test-pin-4242-long',
     ...overrides,
   };
 }
@@ -58,14 +58,16 @@ const codes = (body) => (body.errors ?? []).map((e) => e.code);
 
 // --- handler: happy path ---
 
-test('happy path: 201 with reference, QR token, persisted days/choices, confirmation enqueued', async () => {
+test('happy path: 201 with reference (no QR token, audit H1), persisted days/choices, confirmation enqueued', async () => {
   const db = createFakeDb();
   await seedWorkshops(db);
   const res = await handleRequest(registerRequest(validBody()), makeDeps(db));
   assert.equal(res.status, 201);
   const body = await res.json();
   assert.match(body.reference, /^SLW-2027-[A-Z2-9]{6}$/);
-  assert.equal(verifyQrToken(body.reference, body.qr_token, QR_SECRET), true);
+  // Audit H1: the QR token is a door credential delivered by email
+  // only — the register response must never carry it.
+  assert.equal('qr_token' in body, false);
   assert.deepEqual(body.days, ['2027-04-13', '2027-04-14']);
   assert.deepEqual(body.workshops, { am: 'w-am-1', pm: 'w-pm-2' });
 
@@ -191,7 +193,7 @@ test('closed gate: no pin -> 403, wrong pin -> 403, valid pin -> 201 is_test', a
   assert.equal(wrongPin.status, 403);
 
   const ok = await handleRequest(
-    registerRequest(validBody(), { 'x-test-pin': '4242' }),
+    registerRequest(validBody(), { 'x-test-pin': 'test-pin-4242-long' }),
     deps,
   );
   assert.equal(ok.status, 201);
@@ -461,7 +463,7 @@ test('deps.enqueueConfirmation hook is used when provided', async () => {
 test('IP rate limit: 6th registration from one IP within the hour -> 429', async () => {
   const db = createFakeDb();
   await seedWorkshops(db);
-  const headers = { 'x-forwarded-for': '203.0.113.7' };
+  const headers = { 'x-real-ip': '203.0.113.7' };
   for (let i = 0; i < 5; i += 1) {
     const res = await handleRequest(
       registerRequest(validBody({ email: `user${i}@example.ma` }), headers),
@@ -477,21 +479,178 @@ test('IP rate limit: 6th registration from one IP within the hour -> 429', async
   assert.equal((await sixth.json()).error, 'rate_limited');
 });
 
-test('email rate limit: 4th submission for one email within the hour -> 429', async () => {
+test('email rate limit: 4th submission for one email within the hour -> 429 (durable, window resets)', async () => {
   const db = createFakeDb();
   await seedWorkshops(db);
   for (let i = 0; i < 3; i += 1) {
     const res = await handleRequest(
-      registerRequest(validBody(), { 'x-forwarded-for': `198.51.100.${i + 1}` }),
+      registerRequest(validBody(), { 'x-real-ip': `198.51.100.${i + 1}` }),
       makeDeps(db),
     );
     assert.ok([200, 201].includes(res.status), `request ${i + 1}: ${res.status}`);
   }
   const fourth = await handleRequest(
-    registerRequest(validBody(), { 'x-forwarded-for': '198.51.100.99' }),
+    registerRequest(validBody(), { 'x-real-ip': '198.51.100.99' }),
     makeDeps(db),
   );
   assert.equal(fourth.status, 429);
+  // The limiter is DB-backed (audit M8): its state survives a fresh
+  // module-level reset, and the fixed window frees the email after
+  // the hour elapses.
+  resetRateLimits();
+  const stillLimited = await handleRequest(
+    registerRequest(validBody(), { 'x-real-ip': '198.51.100.100' }),
+    makeDeps(db),
+  );
+  assert.equal(stillLimited.status, 429);
+  const afterWindow = await handleRequest(
+    registerRequest(validBody(), { 'x-real-ip': '198.51.100.101' }),
+    makeDeps(db, { now: () => new Date(NOW.getTime() + 61 * 60 * 1000) }),
+  );
+  assert.ok([200, 201].includes(afterWindow.status), `after window: ${afterWindow.status}`);
+});
+
+test('short TEST_MODE_PIN is treated as unset: test mode unavailable (audit M11)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const deps = makeDeps(db, { registrationOpen: false, testModePin: '4242' });
+  const res = await handleRequest(
+    registerRequest(validBody(), { 'x-test-pin': '4242' }),
+    deps,
+  );
+  assert.equal(res.status, 403);
+  assert.equal((await res.json()).error, 'registration_closed');
+  // A long PIN works as before.
+  const longDeps = makeDeps(db, { registrationOpen: false, testModePin: 'a-long-random-pin' });
+  const ok = await handleRequest(
+    registerRequest(validBody(), { 'x-test-pin': 'a-long-random-pin' }),
+    longDeps,
+  );
+  assert.equal(ok.status, 201);
+});
+
+// --- Turnstile (audit H7) ---
+
+function turnstileDeps(db, siteverify) {
+  return makeDeps(db, {
+    turnstileSecret: 'test-turnstile-secret',
+    turnstileSiteKey: 'test-site-key',
+    fetchImpl: async (url, init) => {
+      if (String(url).includes('challenges.cloudflare.com')) return siteverify(url, init);
+      return { ok: true, status: 200, json: async () => ({ id: 'email-1' }) };
+    },
+  });
+}
+
+const siteverifyOk = async () => ({ ok: true, status: 200, json: async () => ({ success: true }) });
+
+test('Turnstile: secret set + missing token -> 400 captcha_failed, nothing persisted', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const res = await handleRequest(registerRequest(validBody()), turnstileDeps(db, siteverifyOk));
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'captcha_failed');
+  assert.equal(db.tables.registrations.size, 0);
+  assert.equal(db.tables.attendees.size, 0);
+});
+
+test('Turnstile: valid token verified against siteverify -> 201', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const seen = [];
+  const deps = turnstileDeps(db, async (url, init) => {
+    seen.push({ url: String(url), body: String(init.body) });
+    return { ok: true, status: 200, json: async () => ({ success: true }) };
+  });
+  const res = await handleRequest(
+    registerRequest(validBody({ turnstile_token: 'tok-123' }), { 'x-real-ip': '203.0.113.5' }),
+    deps,
+  );
+  assert.equal(res.status, 201);
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0].url.includes('turnstile/v0/siteverify'));
+  assert.ok(seen[0].body.includes('response=tok-123'));
+  assert.ok(seen[0].body.includes('remoteip=203.0.113.5'));
+});
+
+test('Turnstile: siteverify rejection or error fails closed -> 400', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const rejected = await handleRequest(
+    registerRequest(validBody({ turnstile_token: 'tok-bad' })),
+    turnstileDeps(db, async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: false, 'error-codes': ['invalid-input-response'] }),
+    })),
+  );
+  assert.equal(rejected.status, 400);
+  const errored = await handleRequest(
+    registerRequest(validBody({ turnstile_token: 'tok-x' })),
+    turnstileDeps(db, async () => {
+      throw new Error('network down');
+    }),
+  );
+  assert.equal(errored.status, 400);
+  assert.equal(db.tables.registrations.size, 0);
+});
+
+test('Turnstile: no secret configured -> behavior unchanged (no token needed)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const res = await handleRequest(registerRequest(validBody()), makeDeps(db));
+  assert.equal(res.status, 201);
+});
+
+test('Turnstile: resend-qr with invalid token stays neutral and sends nothing', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const deps = turnstileDeps(db, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: false }),
+  }));
+  const registered = await handleRequest(
+    registerRequest(validBody({ turnstile_token: 'tok-1' })),
+    turnstileDeps(db, siteverifyOk),
+  );
+  assert.equal(registered.status, 201);
+  const reference = (await registered.json()).reference;
+  const before = db.tables.email_outbox.size;
+  const res = await handleRequest(
+    new Request('http://x/api/resend-qr', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'yassir@example.ma', reference, turnstile_token: 'tok-bad' }),
+    }),
+    deps,
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: 'ok' });
+  assert.equal(db.tables.email_outbox.size, before);
+});
+
+test('GET /api/config exposes only the Turnstile site key (or null)', async () => {
+  const db = createFakeDb();
+  const bare = await handleRequest(new Request('http://x/api/config'), makeDeps(db));
+  assert.equal(bare.status, 200);
+  assert.deepEqual(await bare.json(), { turnstile_site_key: null });
+
+  const configured = await handleRequest(
+    new Request('http://x/api/config'),
+    makeDeps(db, { turnstileSecret: 's3cret', turnstileSiteKey: 'site-key-1' }),
+  );
+  const body = await configured.json();
+  assert.deepEqual(body, { turnstile_site_key: 'site-key-1' });
+  assert.ok(!JSON.stringify(body).includes('s3cret'));
+
+  // Site key without the secret would render a widget the server
+  // never verifies: config stays null until both are set.
+  const half = await handleRequest(
+    new Request('http://x/api/config'),
+    makeDeps(db, { turnstileSiteKey: 'site-key-1' }),
+  );
+  assert.deepEqual(await half.json(), { turnstile_site_key: null });
 });
 
 // --- availability ---
@@ -502,7 +661,7 @@ test('availability returns workshop counts excluding test registrations', async 
   const real = await handleRequest(registerRequest(validBody()), makeDeps(db));
   assert.equal(real.status, 201);
   const testReg = await handleRequest(
-    registerRequest(validBody({ email: 'team@example.ma' }), { 'x-test-pin': '4242' }),
+    registerRequest(validBody({ email: 'team@example.ma' }), { 'x-test-pin': 'test-pin-4242-long' }),
     makeDeps(db, { registrationOpen: false }),
   );
   assert.equal(testReg.status, 201);
@@ -775,7 +934,7 @@ test('test-PIN gate: wrong PINs throttled per IP after 10 failures; correct PIN 
   assert.equal(throttled.status, 429);
   // A correct PIN is not a failure: it still registers.
   const ok = await handleRequest(
-    registerRequest(validBody({ email: 'team@example.ma' }), { 'x-test-pin': '4242' }),
+    registerRequest(validBody({ email: 'team@example.ma' }), { 'x-test-pin': 'test-pin-4242-long' }),
     deps,
   );
   assert.equal(ok.status, 201);
@@ -793,7 +952,7 @@ test('test-PIN gate: correct PIN works after a few failures', async () => {
     assert.equal(res.status, 403);
   }
   const ok = await handleRequest(
-    registerRequest(validBody(), { 'x-test-pin': '4242' }),
+    registerRequest(validBody(), { 'x-test-pin': 'test-pin-4242-long' }),
     deps,
   );
   assert.equal(ok.status, 201);
@@ -885,8 +1044,11 @@ test('team registration: 3-member team creates team + 3 registrations sharing da
   assert.equal(body.team.members.length, 3);
   assert.deepEqual(
     body.team.members.map((m) => m.status),
-    ['registered', 'registered', 'registered'],
+    ['processed', 'processed', 'processed'],
   );
+  // Members carry no reference in the response (audit H2).
+  assert.equal('reference' in body.team.members[1], false);
+  assert.equal('reference' in body.team.members[2], false);
   assert.equal(body.team.members[0].name, 'Yassir Test');
   assert.equal(body.team.members[0].reference, body.reference);
   assert.equal(body.team.members[1].name, 'Amina Bennani');
@@ -944,7 +1106,7 @@ test('team registration: 2-member team (minimum size) succeeds', async () => {
   assert.equal(db.tables.teams.size, 1);
 });
 
-test('team registration: duplicate member -> already_registered outcome + manage link, no second row', async () => {
+test('team registration: duplicate member -> uniform processed outcome + manage link email, no second row (audit H2)', async () => {
   const db = createFakeDb();
   await seedWorkshops(db);
   const solo = await handleRequest(
@@ -957,12 +1119,17 @@ test('team registration: duplicate member -> already_registered outcome + manage
   const res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(db));
   assert.equal(res.status, 201);
   const body = await res.json();
+  // Audit H2: member outcomes are uniform — the duplicate member
+  // (Amina) is indistinguishable from the fresh one (Omar): same
+  // 'processed' status, no reference disclosed for either. Only the
+  // leader (the submitter) keeps a reference. No QR token anywhere.
+  assert.equal('qr_token' in body, false);
   assert.deepEqual(
-    body.team.members.map((m) => [m.name, m.status, m.reference === null]),
+    body.team.members.map((m) => [m.name, m.status, 'reference' in m]),
     [
-      ['Yassir Test', 'registered', false],
-      ['Amina Bennani', 'already_registered', true],
-      ['Omar Haddad', 'registered', false],
+      ['Yassir Test', 'processed', true],
+      ['Amina Bennani', 'processed', false],
+      ['Omar Haddad', 'processed', false],
     ],
   );
 
@@ -1033,7 +1200,7 @@ test('team registration: test-mode team registrations are all is_test', async ()
   const db = createFakeDb();
   await seedWorkshops(db);
   const res = await handleRequest(
-    registerRequest(teamSubmitBody(), { 'x-test-pin': '4242' }),
+    registerRequest(teamSubmitBody(), { 'x-test-pin': 'test-pin-4242-long' }),
     makeDeps(db, { registrationOpen: false }),
   );
   assert.equal(res.status, 201);
@@ -1098,4 +1265,55 @@ test('team registration: member day-write failure (failed flow) also rolls back 
   assert.equal(db.tables.registrations.size, 0);
   assert.equal(db.tables.attendees.size, 0);
   assert.equal(db.tables.email_outbox.size, 0);
+});
+
+test('team rollback deletes only ids the submission created, never a concurrent stranger row (audit L3)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  let dayWrites = 0;
+  let strangerInjected = false;
+  const racingDb = {
+    ...db,
+    setRegistrationDays: async (id, days) => {
+      dayWrites += 1;
+      if (dayWrites === 2) throw new Error('day write failed for member 1');
+      return db.setRegistrationDays(id, days);
+    },
+    updateRegistration: async (id, patch) => {
+      const row = await db.updateRegistration(id, patch);
+      // The compensation cancel just landed: a concurrent legitimate
+      // registration for member 1's email slips in before rollback.
+      if (patch.status === 'cancelled' && !strangerInjected) {
+        strangerInjected = true;
+        const amina = await db.findAttendeeByEmail('amina@example.ma');
+        await db.createRegistration({
+          attendee_id: amina.id,
+          reference: 'SLW-2027-STRANG',
+          status: 'active',
+          qr_token_hash: 'stranger-qr-hash',
+          manage_token_hash: 'stranger-manage-hash',
+          manage_token_expires_at: '2027-04-17T23:59:59Z',
+          is_test: false,
+        });
+      }
+      return row;
+    },
+  };
+  const originalError = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await handleRequest(registerRequest(teamSubmitBody()), makeDeps(racingDb));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(res.status, 500);
+  assert.equal(db.tables.teams.size, 0);
+  // The stranger's registration survives rollback untouched; every
+  // row this submission created is gone.
+  const remaining = [...db.tables.registrations.values()];
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].reference, 'SLW-2027-STRANG');
+  assert.equal(remaining[0].status, 'active');
+  assert.equal(remaining[0].team_id ?? null, null);
 });

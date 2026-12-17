@@ -8,7 +8,7 @@
 // Page-specific copy lives in each page's window.SW_STRINGS object;
 // this file holds logic only. API contract (delivered handlers):
 //   GET  /api/availability        -> {registration_open, workshops:[...]}
-//   POST /api/register            -> 201 {reference, qr_token, days, workshops}
+//   POST /api/register            -> 201 {reference, days, workshops[, team]}
 //                                    200 {status:'manage_link_sent'} (duplicate)
 //                                    403 {error:'registration_closed'}
 //                                    422 {error:'validation_failed', errors:[{field,code}]}
@@ -244,6 +244,11 @@
     }
     if (days.indexOf(HACKATHON_DAY) !== -1 && values.team) {
       payload.team = buildTeamPayload(values);
+    }
+    // Turnstile token (audit H7), present only when the widget is
+    // active; the server ignores it when Turnstile is unconfigured.
+    if (opts && opts.turnstileToken) {
+      payload.turnstile_token = opts.turnstileToken;
     }
     return payload;
   }
@@ -561,6 +566,19 @@
   var params = new URLSearchParams(window.location.search);
   var manageToken = params.get('manage');
   var testMode = params.get('test') === '1';
+  // The manage token is a bearer secret (audit M4): keep it in JS
+  // memory only and strip it from the address bar, so it does not
+  // linger in browser history or leak via a copied/shared URL. The
+  // emailed link still works — this runs after the token is read.
+  if (manageToken && window.history && typeof window.history.replaceState === 'function') {
+    params.delete('manage');
+    var remaining = params.toString();
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + (remaining ? '?' + remaining : ''),
+    );
+  }
   var workshopsById = {};
   var manageSummary = null;
   // Frozen (manage read-only after the 11 April freeze): once true,
@@ -942,13 +960,15 @@
   }
 
   // Team outcomes on the confirmation panel. Register responses list
-  // {name, reference, status:'registered'|'already_registered'} with
-  // the leader first; manage summaries list {name, is_leader,
-  // status:'active'|'cancelled'}. Register rows show name, role,
-  // reference chip and "QR envoyé ✓" (every member got their own
-  // confirmation e-mail); a duplicate member shows the manage-link
-  // status instead — no reference, no QR marker. Manage saves keep
-  // today's rendering (only the saver's e-mail is sent).
+  // {name, reference?, status:'processed'} with the leader first;
+  // manage summaries list {name, is_leader, status:'active'|
+  // 'cancelled'}. Register rows are uniform by design (audit H2):
+  // the leader keeps their reference chip + "QR envoyé ✓", and every
+  // other member reads "E-mail envoyé ✓" — a freshly registered
+  // member and one who already held a registration look identical,
+  // so the panel cannot reveal a third party's registration status.
+  // Manage saves keep today's rendering (only the saver's e-mail is
+  // sent).
   function renderTeamOutcomes(team, savedMode) {
     var block = $('conf-team');
     if (!block) return;
@@ -969,9 +989,7 @@
       } else if (!savedMode) {
         li.appendChild(document.createTextNode(' (' + (S.teamMemberLabel || '') + ')'));
       }
-      if (member.status === 'already_registered') {
-        li.appendChild(document.createTextNode(' — ' + (S.teamAlreadyRegistered || '')));
-      } else if (member.status === 'cancelled') {
+      if (member.status === 'cancelled') {
         li.appendChild(document.createTextNode(' — ' + (S.teamMemberCancelled || '')));
       } else if (member.reference) {
         li.appendChild(document.createTextNode(' — '));
@@ -980,13 +998,15 @@
         chip.textContent = member.reference;
         li.appendChild(chip);
         if (!savedMode) li.appendChild(document.createTextNode(' — ' + (S.qrSent || '')));
+      } else if (!savedMode) {
+        li.appendChild(document.createTextNode(' — ' + (S.teamEmailSent || '')));
       }
       list.appendChild(li);
     });
     block.hidden = false;
   }
 
-  function showConfirmation(reference, qrToken, days, workshops, savedMode, team) {
+  function showConfirmation(reference, days, workshops, savedMode, team) {
     // The entry QR is delivered by email only (organizer decision
     // 2026-12-16); the page confirms with the reference and program.
     $('conf-reference').textContent = reference;
@@ -1050,6 +1070,73 @@
     return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) });
   }
 
+  // --- Turnstile (audit H7; active only when /api/config returns a
+  // site key — otherwise no script loads and payloads are unchanged)
+  var turnstileSiteKey = null;
+  var turnstileTokens = { register: '', resend: '' };
+  var turnstileWidgetIds = { register: null, resend: null };
+
+  function renderTurnstileWidgets() {
+    if (!window.turnstile || !turnstileSiteKey) return;
+    [
+      ['register', 'turnstile-register'],
+      ['resend', 'turnstile-resend'],
+    ].forEach(function (pair) {
+      var slot = $(pair[1]);
+      if (!slot || turnstileWidgetIds[pair[0]] !== null) return;
+      slot.hidden = false;
+      turnstileWidgetIds[pair[0]] = window.turnstile.render(slot, {
+        sitekey: turnstileSiteKey,
+        theme: 'dark',
+        language: locale,
+        callback: function (token) {
+          turnstileTokens[pair[0]] = token;
+        },
+        'expired-callback': function () {
+          turnstileTokens[pair[0]] = '';
+        },
+        'error-callback': function () {
+          turnstileTokens[pair[0]] = '';
+        },
+      });
+    });
+  }
+
+  function resetTurnstile(which) {
+    turnstileTokens[which] = '';
+    if (window.turnstile && turnstileWidgetIds[which] !== null) {
+      try {
+        window.turnstile.reset(turnstileWidgetIds[which]);
+      } catch (err) {
+        // A reset failure only means the next submit asks for a
+        // fresh tick; never block the form on it.
+      }
+    }
+  }
+
+  function initTurnstile() {
+    fetch('/api/config')
+      .then(function (res) {
+        return res.ok ? res.json() : null;
+      })
+      .then(function (body) {
+        if (!body || !body.turnstile_site_key) return;
+        turnstileSiteKey = body.turnstile_site_key;
+        var script = document.createElement('script');
+        script.src =
+          'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.defer = true;
+        script.onload = renderTurnstileWidgets;
+        document.head.appendChild(script);
+      })
+      .catch(function () {
+        // Config is an enhancement probe: without it the form works
+        // exactly as before (the server enforces only when its own
+        // secret is set, and keys are set together).
+      });
+  }
+
   function handleRegisterSubmit(event) {
     event.preventDefault();
     // A submit attempt lifts the error-display gate: from here on,
@@ -1063,12 +1150,23 @@
       showErrors(errors);
       return;
     }
+    if (turnstileSiteKey && !turnstileTokens.register) {
+      showSummaryError(S.captchaFailed || S.genericError || '');
+      return;
+    }
     var btn = $('submit-btn');
     btn.disabled = true;
     btn.textContent = S.submitting || btn.textContent;
     var headers = {};
     if (testMode) headers['x-test-pin'] = testPin();
-    postJson('/api/register', buildRegisterPayload(values, { workshopsReady: workshopsReady }), headers)
+    postJson(
+      '/api/register',
+      buildRegisterPayload(values, {
+        workshopsReady: workshopsReady,
+        turnstileToken: turnstileTokens.register,
+      }),
+      headers,
+    )
       .then(function (res) {
         return res.json().then(
           function (body) {
@@ -1081,7 +1179,7 @@
       })
       .then(function (r) {
         if (r.status === 201) {
-          showConfirmation(r.body.reference, r.body.qr_token, r.body.days, r.body.workshops, false, r.body.team);
+          showConfirmation(r.body.reference, r.body.days, r.body.workshops, false, r.body.team);
         } else if (r.status === 200 && r.body.status === 'manage_link_sent') {
           showPanel('neutral-panel');
         } else if (r.status === 403 && testMode) {
@@ -1098,6 +1196,8 @@
           showErrors(r.body.errors);
         } else if (r.status === 429) {
           showSummaryError(S.rateLimited || msg('rate_limited'));
+        } else if (r.status === 400 && r.body.error === 'captcha_failed') {
+          showSummaryError(S.captchaFailed || S.genericError || '');
         } else {
           showSummaryError(S.genericError || '');
         }
@@ -1108,6 +1208,9 @@
       .finally(function () {
         btn.disabled = false;
         btn.textContent = S.submitLabel || btn.textContent;
+        // Turnstile tokens are single-use: every attempt consumes
+        // the tick, so re-arm the widget for the next one.
+        resetTurnstile('register');
       });
   }
 
@@ -1605,9 +1708,15 @@
         message.textContent = S.resendMissing || '';
         return;
       }
+      if (turnstileSiteKey && !turnstileTokens.resend) {
+        message.textContent = S.captchaFailed || S.genericError || '';
+        return;
+      }
       var btn = $('resend-btn');
       if (btn) btn.disabled = true;
-      postJson('/api/resend-qr', { email: email, reference: reference })
+      var resendBody = { email: email, reference: reference };
+      if (turnstileTokens.resend) resendBody.turnstile_token = turnstileTokens.resend;
+      postJson('/api/resend-qr', resendBody)
         .then(function () {
           message.textContent = S.resendDone || '';
         })
@@ -1616,6 +1725,7 @@
         })
         .finally(function () {
           if (btn) btn.disabled = false;
+          resetTurnstile('resend');
         });
     });
   }
@@ -2372,6 +2482,7 @@
     syncTeamSection();
     initDirectionC();
     initResend();
+    initTurnstile();
 
     fetch('/api/availability')
       .then(function (res) {

@@ -195,6 +195,7 @@
     .recap-edit{flex:0 0 auto;font-size:14px;font-weight:600}
     .recap-blocker{color:var(--amber);font-size:14px;margin:12px 0 0}
     #sec-recap #submit-btn{width:100%;margin-top:16px}
+    .turnstile-slot{margin-top:16px}
     .conf-icon{display:inline-flex;width:56px;height:56px;border-radius:50%;background:rgba(66,213,207,.15);border:2px solid var(--teal);color:var(--teal);align-items:center;justify-content:center;font-size:28px;font-weight:800;margin:0 0 12px}
     .reg-layout:has(>#progress-rail[hidden]){grid-template-columns:1fr}
     .manage-card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px;margin:0 0 20px}
@@ -529,7 +530,7 @@
               <label class="choice consent-choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> J’accepte que mes données soient utilisées pour l’organisation de SOLIWAYS 2027 : gestion de mon inscription, envoi de ma confirmation et de mon QR code par e-mail, et contrôle d’entrée le jour de l’événement.</label>
               <p class="field-error" id="err-consent" hidden></p>
             </div>
-            <div class="reg-section" id="sec-recap"><h3>Récapitulatif</h3><div class="recap-card"><div class="recap-row"><span class="recap-label">Coordonnées</span><span class="recap-value"><span id="recap-identity">—</span></span><a class="recap-edit" href="#sec-coords">Modifier</a></div><div class="recap-row"><span class="recap-label">Journées</span><span class="recap-value"><span id="recap-days">—</span></span><a class="recap-edit" href="#sec-days">Modifier</a></div><div class="recap-row"><span class="recap-label">Ateliers</span><span class="recap-value"><span id="recap-workshops">—</span></span><a class="recap-edit" href="#sec-workshops">Modifier</a></div><div class="recap-row"><span class="recap-label">Équipe</span><span class="recap-value"><span id="recap-team">—</span></span><a class="recap-edit" href="#sec-team">Modifier</a></div><div class="recap-row"><span class="recap-label">Confirmation</span><span class="recap-value">QR code par e-mail pour chaque personne</span></div></div><p class="recap-blocker" id="recap-blocker" hidden></p><button id="submit-btn" type="submit">Je m’inscris</button></div></div></div><div id="manage-save-bar" class="manage-save-bar" hidden><div id="manage-changes" role="status" aria-live="polite"><span id="manage-changes-summary"></span><ul id="manage-changes-list"></ul></div></div><div class="field" id="test-pin-row" hidden>
+            <div class="reg-section" id="sec-recap"><h3>Récapitulatif</h3><div class="recap-card"><div class="recap-row"><span class="recap-label">Coordonnées</span><span class="recap-value"><span id="recap-identity">—</span></span><a class="recap-edit" href="#sec-coords">Modifier</a></div><div class="recap-row"><span class="recap-label">Journées</span><span class="recap-value"><span id="recap-days">—</span></span><a class="recap-edit" href="#sec-days">Modifier</a></div><div class="recap-row"><span class="recap-label">Ateliers</span><span class="recap-value"><span id="recap-workshops">—</span></span><a class="recap-edit" href="#sec-workshops">Modifier</a></div><div class="recap-row"><span class="recap-label">Équipe</span><span class="recap-value"><span id="recap-team">—</span></span><a class="recap-edit" href="#sec-team">Modifier</a></div><div class="recap-row"><span class="recap-label">Confirmation</span><span class="recap-value">QR code par e-mail pour chaque personne</span></div></div><p class="recap-blocker" id="recap-blocker" hidden></p><div id="turnstile-register" class="turnstile-slot" hidden></div><button id="submit-btn" type="submit">Je m’inscris</button></div></div></div><div id="manage-save-bar" class="manage-save-bar" hidden><div id="manage-changes" role="status" aria-live="polite"><span id="manage-changes-summary"></span><ul id="manage-changes-list"></ul></div></div><div class="field" id="test-pin-row" hidden>
               <label for="f-test-pin">Code PIN du mode test (équipe)</label>
               <input id="f-test-pin" type="password" inputmode="numeric" autocomplete="off">
               <p class="hint">Champ visible uniquement en mode test : saisissez le code PIN de l’équipe pour créer une inscription de test.</p>
@@ -588,7 +589,7 @@
               <label for="resend-reference">Référence d’inscription</label>
               <input id="resend-reference" name="resend_reference" type="text" autocomplete="off">
             </div>
-            <div class="form-actions"><button id="resend-btn" type="submit">Renvoyer l’e-mail de confirmation</button></div>
+            <div id="turnstile-resend" class="turnstile-slot" hidden></div><div class="form-actions"><button id="resend-btn" type="submit">Renvoyer l’e-mail de confirmation</button></div>
             <p id="resend-message" role="status" aria-live="polite"></p>
           </form>
         </section>
@@ -648,6 +649,7 @@
       genericError: 'Une erreur est survenue. Réessayez dans un instant ; si le problème persiste, écrivez-nous à soli-ways@soli-ways.online.',
       networkError: 'La connexion a échoué. Vérifiez votre connexion puis réessayez : vos réponses sont conservées.',
       rateLimited: 'Trop de tentatives en peu de temps. Attendez quelques minutes puis réessayez.',
+      captchaFailed: 'La vérification anti-robot a échoué : cochez la case puis réessayez.',
       frozenError: 'Les modifications en ligne ont fermé le 11 avril 2027 à 23 h 59. Présentez-vous à l’accueil le jour de l’événement pour tout changement.',
       dayCheckedIn: 'Vous avez déjà été enregistré à l’entrée pour une journée que vous essayez de retirer : elle ne peut plus être modifiée en ligne. L’équipe d’accueil pourra vous aider sur place.',
       cancelCheckedIn: 'Vous avez déjà été enregistré à l’entrée : l’annulation en ligne n’est plus possible. L’équipe d’accueil pourra vous aider sur place.',
@@ -659,7 +661,7 @@
       teamLeaderLabel: 'chef d’équipe',
       teamMemberLabel: 'membre',
       teamLineManage: 'Équipe : {name} — vous êtes {role}.',
-      teamAlreadyRegistered: 'Déjà inscrit — lien de gestion envoyé par e-mail',
+      teamEmailSent: 'E-mail envoyé ✓',
       qrSent: 'QR envoyé ✓',
       memberComplete: 'Membre · complet ✓',
       memberIncomplete: 'À compléter',
@@ -728,6 +730,6 @@
       }
     };
   </script>
-  <script src="/assets/js/registration.js?v=20261216e"></script>
+  <script src="/assets/js/registration.js?v=20261217b"></script>
 </body>
 </html>

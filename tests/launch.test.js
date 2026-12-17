@@ -42,7 +42,7 @@ function makeDeps(db, overrides = {}) {
     qrSecret: QR_SECRET,
     staffSessionSecret: SESSION_SECRET,
     registrationOpen: true,
-    testModePin: '4242',
+    testModePin: 'test-pin-4242-long',
     resendApiKey: 'test-resend-key',
     emailFrom: 'SOLIWAYS <soli-ways@soli-ways.online>',
     fetchImpl: okFetch([]),
@@ -104,6 +104,7 @@ function adminPost(path, staff, body) {
   return new Request(`http://x${path}`, {
     method: 'POST',
     headers: {
+      'x-sw-client': '1',
       cookie: `${SESSION_COOKIE}=${cookieFor(staff)}`,
       'content-type': 'application/json',
     },
@@ -191,9 +192,12 @@ test('processOutbox reminder: sent with QR attachment, manage hash rotated to em
   assert.equal(calls.length, 1);
   const body = calls[0].body;
   assert.equal(body.subject, "SOLIWAYS 2027 — votre badge d'entrée (13–16 avril)");
-  assert.equal(body.attachments?.length, 1);
+  // Inline (cid) copy for the HTML body + regular attachment copy.
+  assert.equal(body.attachments?.length, 2);
   assert.equal(body.attachments[0].filename, 'qr.png');
   assert.equal(body.attachments[0].content_type, 'image/png');
+  assert.equal(body.attachments[0].content_id, 'qr');
+  assert.equal(body.attachments[1].filename, 'qr.png');
   // The badge is the QR attachment; the staff check-in URL is not
   // emailed as an attendee link (fix wave item 7). The attachment
   // must encode the check-in URL for this reference.
@@ -509,7 +513,8 @@ test('gate: REGISTRATION_OPEN off without pin -> 403; on -> 201', async () => {
     handleRequest(
       new Request('http://x/api/register', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+      'x-sw-client': '1', 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       }),
       deps,
@@ -523,11 +528,16 @@ test('gate: REGISTRATION_OPEN off without pin -> 403; on -> 201', async () => {
 // --- create-staff script ---
 
 test('create-staff: input validation rejects bad role, bad PIN, mismatch, empty name', () => {
-  assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '1234', pinConfirm: '1234' }).ok, true);
-  assert.equal(validateStaffInput({ name: 'A', role: 'boss', pin: '1234', pinConfirm: '1234' }).ok, false);
+  // PIN policy (audit H3): admin needs 8+ digits, checkin 6+.
+  assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '12345678', pinConfirm: '12345678' }).ok, true);
+  assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '1234', pinConfirm: '1234' }).ok, false);
+  assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '1234567', pinConfirm: '1234567' }).ok, false);
+  assert.equal(validateStaffInput({ name: 'A', role: 'boss', pin: '12345678', pinConfirm: '12345678' }).ok, false);
   assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '12', pinConfirm: '12' }).ok, false);
-  assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '1234', pinConfirm: '9999' }).ok, false);
-  assert.equal(validateStaffInput({ name: '  ', role: 'admin', pin: '1234', pinConfirm: '1234' }).ok, false);
+  assert.equal(validateStaffInput({ name: 'A', role: 'admin', pin: '12345678', pinConfirm: '99999999' }).ok, false);
+  assert.equal(validateStaffInput({ name: '  ', role: 'admin', pin: '12345678', pinConfirm: '12345678' }).ok, false);
+  assert.equal(validateStaffInput({ name: 'A', role: 'checkin', pin: '12345', pinConfirm: '12345' }).ok, false);
+  assert.equal(validateStaffInput({ name: 'A', role: 'checkin', pin: '123456', pinConfirm: '123456' }).ok, true);
   assert.equal(validateStaffInput({ name: 'A', role: 'checkin', pin: '12345678', pinConfirm: '12345678' }).ok, true);
 });
 

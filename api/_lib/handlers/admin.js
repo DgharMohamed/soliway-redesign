@@ -5,6 +5,7 @@
 //   GET  /api/admin/attendees      searchable, filterable registration rows
 //   GET  /api/admin/checkins       per-entry door log for one day
 //   GET  /api/admin/export.csv     spreadsheet download (also the door-list source)
+//   GET  /api/admin/audit          recent audit-log rows (audit M6)
 //   POST /api/admin/anonymize      scrub PII and kill admission for a registration
 //   POST /api/admin/purge-test     delete is_test registrations
 //   POST /api/admin/process-outbox drain the email outbox now
@@ -20,6 +21,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { json } from '../http.js';
 import { requireRole } from '../auth.js';
+import { writeAudit } from '../audit.js';
 import { drainOutbox } from '../email.js';
 import { buildRegistrationsCsv } from '../csv.js';
 import { EVENT_DAYS } from '../validate.js';
@@ -307,14 +309,22 @@ export async function adminAttendeesHandler(req, deps) {
 
 export async function adminExportCsvHandler(req, deps) {
   try {
-    await requireAdmin(req, deps);
+    const staff = await requireAdmin(req, deps);
     const includeTest = includeTestFromQuery(req);
     const { rows, workshopsById } = await loadRegistrationData(deps, { includeTest });
     const csv = buildRegistrationsCsv(rows, workshopsById);
+    // Audit before the PII leaves (audit M6): if the trail cannot be
+    // written, the export does not happen.
+    await writeAudit(deps.db, staff.id, 'csv_export', {
+      include_test: includeTest,
+      row_count: rows.length,
+    });
     return new Response(csv, {
       status: 200,
       headers: {
         'content-type': 'text/csv; charset=utf-8',
+        // Full attendee PII: never storable by any cache (audit H4).
+        'cache-control': 'private, no-store',
         'content-disposition': `attachment; filename="soliways-registrations-${dateOf(deps)}.csv"`,
       },
     });
@@ -325,7 +335,7 @@ export async function adminExportCsvHandler(req, deps) {
 
 export async function adminAnonymizeHandler(req, deps) {
   try {
-    await requireAdmin(req, deps);
+    const staff = await requireAdmin(req, deps);
     const { body, response } = await readJsonBody(req);
     if (response) return response;
 
@@ -359,6 +369,7 @@ export async function adminAnonymizeHandler(req, deps) {
         // rewrite history with the anonymize instant.
         cancelled_at: reg.cancelled_at ?? nowOf(deps).toISOString(),
         manage_token_hash: null,
+        manage_token_prev_hash: null,
         manage_token_expires_at: null,
       });
     }
@@ -368,6 +379,11 @@ export async function adminAnonymizeHandler(req, deps) {
         : `anonymized+${attendee.id}@invalid`,
     });
 
+    await writeAudit(deps.db, staff.id, 'anonymize', {
+      registration_id: registration?.id ?? null,
+      attendee_id: attendee.id,
+      registrations_cancelled: registrations.length,
+    });
     return json({ status: 'anonymized', reference: registration?.reference ?? null });
   } catch (err) {
     return mapAuthError(err);
@@ -376,8 +392,9 @@ export async function adminAnonymizeHandler(req, deps) {
 
 export async function adminPurgeTestHandler(req, deps) {
   try {
-    await requireAdmin(req, deps);
+    const staff = await requireAdmin(req, deps);
     const deleted = await deps.db.deleteTestRegistrations();
+    await writeAudit(deps.db, staff.id, 'purge_test', { deleted });
     return json({ deleted });
   } catch (err) {
     return mapAuthError(err);
@@ -446,7 +463,7 @@ const LIVE_EMAIL_STATUSES = new Set(['pending', 'sending', 'sent']);
 
 export async function adminSendRemindersHandler(req, deps) {
   try {
-    await requireAdmin(req, deps);
+    const staff = await requireAdmin(req, deps);
 
     // The 10 April badge reminder: one per ACTIVE, non-test
     // registration. Idempotent — re-running (double click, second
@@ -501,6 +518,11 @@ export async function adminSendRemindersHandler(req, deps) {
     // immediately; whatever the Resend free-tier daily cap leaves
     // behind stays queued (429s reschedule to the next UTC day).
     await drainOutbox(deps.db, deps, { limit: 200 });
+    await writeAudit(deps.db, staff.id, 'send_reminders', {
+      enqueued,
+      skipped_existing: skippedExisting,
+      skipped_failed: skippedFailed,
+    });
     return json({ enqueued, skipped_existing: skippedExisting, skipped_failed: skippedFailed });
   } catch (err) {
     return mapAuthError(err);
@@ -584,7 +606,7 @@ export function parseAnnouncementCsv(csv) {
 
 export async function adminSendAnnouncementHandler(req, deps) {
   try {
-    await requireAdmin(req, deps);
+    const staff = await requireAdmin(req, deps);
     const { body, response } = await readJsonBody(req);
     if (response) return response;
     // The CSV arrives in the request body only: it is parsed in
@@ -629,7 +651,26 @@ export async function adminSendAnnouncementHandler(req, deps) {
     }
 
     await drainOutbox(deps.db, deps, { limit: 200 });
+    await writeAudit(deps.db, staff.id, 'send_announcement', {
+      enqueued,
+      skipped_existing: skippedExisting,
+      invalid: parsed.invalid,
+    });
     return json({ enqueued, skipped_existing: skippedExisting, invalid: parsed.invalid });
+  } catch (err) {
+    return mapAuthError(err);
+  }
+}
+
+// GET /api/admin/audit?limit=50 — the append-only staff action trail
+// (audit M6), newest first. Read-only; details carry ids/counts only.
+export async function adminAuditHandler(req, deps) {
+  try {
+    await requireAdmin(req, deps);
+    const raw = Number(new URL(req.url).searchParams.get('limit'));
+    const limit = Number.isFinite(raw) && raw >= 1 ? Math.min(Math.floor(raw), 200) : 50;
+    const audit = await deps.db.listAuditLog(limit);
+    return json({ audit });
   } catch (err) {
     return mapAuthError(err);
   }

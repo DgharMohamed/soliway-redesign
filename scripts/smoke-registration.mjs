@@ -205,7 +205,10 @@ try {
   check('team registration confirmed', docTeam.getElementById('confirmation-panel').hidden === false);
   check('team outcomes listed', docTeam.getElementById('conf-team').hidden === false && docTeam.querySelectorAll('#conf-team-list li').length === 3);
   check('team name shown on confirmation', docTeam.getElementById('conf-team-name').textContent === 'Code Atlas');
-  check('team outcomes carry references', (docTeam.getElementById('conf-team-list').textContent.match(/SLW-2027-/g) ?? []).length === 3);
+  // Audit H2: only the leader row carries a reference chip; member
+  // rows read the uniform e-mail-sent line.
+  const teamRows = [...docTeam.querySelectorAll('#conf-team-list li')].map((li) => li.textContent);
+  check('team outcomes: leader reference only, members uniform', (docTeam.getElementById('conf-team-list').textContent.match(/SLW-2027-/g) ?? []).length === 1 && teamRows.slice(1).every((r) => r.includes('E-mail envoyé ✓') && !/SLW-2027-/.test(r)));
   domTeam.window.close();
 
   // duplicate member: already-registered outcome, no duplicate row
@@ -218,9 +221,12 @@ try {
   fillTeam(docDup, 'Second Team', 'amina@example.ma');
   submitForm(domDup);
   await sleep(1500);
-  check('duplicate member outcome shown', docDup.getElementById('confirmation-panel').hidden === false && docDup.getElementById('conf-team-list').textContent.includes('Déjà inscrit — lien de gestion envoyé par e-mail'));
+  // Audit H2: the duplicate member renders exactly like a fresh
+  // member — uniform e-mail-sent line, nothing reveals the
+  // pre-existing registration.
+  check('duplicate member outcome is uniform', docDup.getElementById('confirmation-panel').hidden === false && docDup.getElementById('conf-team-list').textContent.includes('E-mail envoyé ✓') && !docDup.getElementById('conf-team-list').textContent.includes('Déjà inscrit'));
   const dupRows = [...docDup.querySelectorAll('#conf-team-list li')].map((li) => li.textContent);
-  check('duplicate member row has no reference or QR marker', dupRows.length === 2 && !/SLW-2027-/.test(dupRows[1]) && !dupRows[1].includes('QR envoyé'));
+  check('duplicate member row has no reference or QR marker', dupRows.length === 2 && !/SLW-2027-/.test(dupRows[1]) && !dupRows[1].includes('QR envoyé') && dupRows[1].includes('E-mail envoyé ✓'));
   check('leader row carries reference chip + QR marker', /SLW-2027-/.test(dupRows[0]) && dupRows[0].includes('QR envoyé ✓'));
   domDup.window.close();
 
@@ -603,7 +609,9 @@ try {
   submitForm(domR);
   await sleep(1500);
   check('C: roster team of 3 registers with 3 outcomes', docR.getElementById('confirmation-panel').hidden === false && docR.querySelectorAll('#conf-team-list li').length === 3);
-  check('C: member rows carry role + QR marker', docR.getElementById('conf-team-list').textContent.includes('(membre)') && (docR.getElementById('conf-team-list').textContent.match(/QR envoyé ✓/g) ?? []).length === 3);
+  // Audit H2: leader row keeps the QR marker; member rows carry
+  // role + the uniform e-mail-sent line (no per-member QR marker).
+  check('C: member rows carry role + uniform e-mail line', docR.getElementById('conf-team-list').textContent.includes('(membre)') && (docR.getElementById('conf-team-list').textContent.match(/QR envoyé ✓/g) ?? []).length === 1 && (docR.getElementById('conf-team-list').textContent.match(/E-mail envoyé ✓/g) ?? []).length === 2);
   domR.window.close();
 
   const domR2 = await loadPage('http://127.0.0.1:4176/inscription');
@@ -721,7 +729,7 @@ try {
   const docT = domT.window.document;
   check('test mode: banner + form visible', docT.getElementById('test-mode-banner').hidden === false && docT.getElementById('registration-form-wrap').hidden === false);
   fillForm(docT, 'test@example.ma');
-  docT.getElementById('f-test-pin').value = '1234';
+  docT.getElementById('f-test-pin').value = 'dev-test-pin-1234';
   docT.getElementById('day-2027-04-16').checked = true;
   fillTeam(docT, 'Test Team', 'testmate@example.ma');
   submitForm(domT);
@@ -742,7 +750,7 @@ try {
   check('test PIN rejected: form stays, error shown', docP.getElementById('registration-form-wrap').hidden === false && docP.getElementById('form-error-summary').hidden === false);
   check('test PIN rejected: closed panel not shown', docP.getElementById('closed-panel').hidden === true);
   check('test PIN rejected: field cleared', docP.getElementById('f-test-pin').value === '');
-  docP.getElementById('f-test-pin').value = '1234';
+  docP.getElementById('f-test-pin').value = 'dev-test-pin-1234';
   submitForm(domP);
   await sleep(1500);
   check('test PIN corrected: registration succeeds', docP.getElementById('confirmation-panel').hidden === false);

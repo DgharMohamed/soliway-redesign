@@ -531,7 +531,9 @@ try {
   });
   const adoc = adom.window.document;
   const pickerText = adoc.getElementById('staff-picker').textContent;
-  check('admin: picker lists admins only', pickerText.includes('Admin Démo') && !pickerText.includes('Accueil Démo'));
+  // Audit M7: the public list is id+name only, so the picker lists
+  // every staff account by name with no role labels.
+  check('admin: picker lists staff names without roles', pickerText.includes('Admin Démo') && pickerText.includes('Accueil Démo') && !pickerText.includes('— admin') && !pickerText.includes('— accueil'));
 
   await login(adom, 'staff-admin', '9999');
   check('admin: wrong PIN error', adoc.getElementById('login-error').textContent.includes('PIN incorrect'));
@@ -671,7 +673,8 @@ try {
   const doorFetch = makeFetch(doorJar);
   await doorFetch('/api/staff/login', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    // Staff POSTs require the first-party client header (audit M3).
+    headers: { 'content-type': 'application/json', 'x-sw-client': '1' },
     body: JSON.stringify({ staff_id: 'staff-door', pin: '5678' }),
   });
   const ddom = await loadPage('/admin', doorJar);

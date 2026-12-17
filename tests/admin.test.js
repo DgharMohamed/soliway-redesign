@@ -100,7 +100,7 @@ function makeDeps(db, overrides = {}) {
     qrSecret: QR_SECRET,
     staffSessionSecret: SESSION_SECRET,
     registrationOpen: true,
-    testModePin: '4242',
+    testModePin: 'test-pin-4242-long',
     resendApiKey: 'test-resend-key',
     emailFrom: 'soli-ways@soli-ways.online',
     cronSecret: CRON_SECRET,
@@ -127,6 +127,7 @@ const post = (path, body = {}, cookie) =>
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      'x-sw-client': '1',
       ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}),
     },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -281,6 +282,8 @@ test('export.csv: BOM, exact header, hostile escaping, test excluded unless requ
   const res = await handleRequest(get('/api/admin/export.csv', bossCookie), makeDeps(db));
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'text/csv; charset=utf-8');
+  // Full PII export: never storable by shared caches (audit H4).
+  assert.equal(res.headers.get('cache-control'), 'private, no-store');
   assert.equal(
     res.headers.get('content-disposition'),
     'attachment; filename="soliways-registrations-2027-04-13.csv"',
@@ -428,6 +431,68 @@ test('anonymize accepts attendee_id and 404s unknown registrations', async () =>
   const missing = await handleRequest(post('/api/admin/anonymize', { registration_id: 'nope' }, bossCookie), makeDeps(db));
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: 'not_found' });
+});
+
+test('audit: export, anonymize, purge, reminders, announcement write audit rows (audit M6)', async () => {
+  const { db, bossCookie } = await setup();
+  const seeded = await seedRegistration(db);
+  await seedRegistration(db, { email: 'test@example.ma', is_test: true });
+
+  const exported = await handleRequest(get('/api/admin/export.csv', bossCookie), makeDeps(db));
+  assert.equal(exported.status, 200);
+  await handleRequest(
+    post('/api/admin/anonymize', { registration_id: seeded.registration.id }, bossCookie),
+    makeDeps(db),
+  );
+  await handleRequest(post('/api/admin/purge-test', {}, bossCookie), makeDeps(db));
+  await handleRequest(post('/api/admin/send-reminders', {}, bossCookie), makeDeps(db));
+  await handleRequest(
+    post('/api/admin/send-announcement', { csv: 'someone@example.ma' }, bossCookie),
+    makeDeps(db),
+  );
+
+  const audit = await db.listAuditLog(100);
+  const byAction = (action) => audit.filter((r) => r.action === action);
+  assert.equal(byAction('csv_export').length, 1);
+  assert.equal(byAction('csv_export')[0].detail.row_count, 1);
+  assert.equal(byAction('anonymize').length, 1);
+  assert.equal(byAction('anonymize')[0].detail.registration_id, seeded.registration.id);
+  assert.equal(byAction('anonymize')[0].detail.registrations_cancelled, 1);
+  assert.equal(byAction('purge_test').length, 1);
+  assert.equal(byAction('purge_test')[0].detail.deleted, 1);
+  assert.equal(byAction('send_reminders').length, 1);
+  assert.equal(byAction('send_announcement').length, 1);
+  assert.equal(byAction('send_announcement')[0].detail.enqueued, 1);
+  assert.ok(audit.every((r) => r.staff_name === 'Organizer'));
+  // No attendee PII in the trail.
+  const serialized = JSON.stringify(audit);
+  assert.ok(!serialized.includes('yassir@example.ma'));
+  assert.ok(!serialized.includes('someone@example.ma'));
+  assert.ok(!serialized.includes('Yassir'));
+});
+
+test('GET /api/admin/audit: admin-only, newest first, limit clamped (audit M6)', async () => {
+  const { db, bossCookie, doorCookie } = await setup();
+  await db.insertAuditLog({ staff_id: 'staff-door', action: 'door_search', detail: { result_count: 3 } });
+  await db.insertAuditLog({ staff_id: 'staff-admin', action: 'csv_export', detail: { row_count: 2 } });
+
+  const anon = await handleRequest(get('/api/admin/audit'), makeDeps(db));
+  assert.equal(anon.status, 401);
+  const door = await handleRequest(get('/api/admin/audit', doorCookie), makeDeps(db));
+  assert.equal(door.status, 403);
+
+  const res = await handleRequest(get('/api/admin/audit?limit=1', bossCookie), makeDeps(db));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.audit.length, 1);
+  assert.equal(body.audit[0].action, 'csv_export');
+  assert.equal(body.audit[0].staff_name, 'Organizer');
+  assert.deepEqual(body.audit[0].detail, { row_count: 2 });
+
+  const clamped = await handleRequest(get('/api/admin/audit?limit=9999', bossCookie), makeDeps(db));
+  assert.equal((await clamped.json()).audit.length, 2);
+  const fallback = await handleRequest(get('/api/admin/audit?limit=abc', bossCookie), makeDeps(db));
+  assert.equal((await fallback.json()).audit.length, 2);
 });
 
 test('purge-test deletes only test registrations', async () => {

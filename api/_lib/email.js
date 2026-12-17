@@ -642,6 +642,13 @@ async function retryOrFail(db, deps, row, err) {
       attempts: row.attempts ?? 0,
       next_attempt_at: nextUtcDay005(now),
       last_error: lastError,
+      // A manage-save confirmation may carry the raw manage token
+      // (transient keep-alive exception): a 429 reschedule can park
+      // the row for days under a sustained quota wall, so the bearer
+      // secret must not rest in the payload (audit M5). Dropping it
+      // makes the next send rotate normally — the attendee's current
+      // link dies only when that replacement actually sends.
+      ...(row.payload?.manage_token ? { payload: payloadWithoutManageToken(row) } : {}),
     });
     return 'retried';
   }
@@ -887,6 +894,10 @@ async function processRow(db, deps, row, summary) {
     try {
       await db.updateRegistration(registration.id, {
         manage_token_hash: manage.hash,
+        // Dual-token window (audit H6): the replaced hash becomes
+        // prev, so the previously emailed link keeps working until
+        // the replacement is first used (then it promotes).
+        manage_token_prev_hash: registration.manage_token_hash ?? null,
         manage_token_expires_at: MANAGE_TOKEN_EXPIRES_AT,
       });
     } catch (err) {

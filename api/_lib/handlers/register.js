@@ -2,8 +2,11 @@
 //
 // Registration commits first (attendee + registration + days + choices),
 // then the confirmation email is enqueued in the outbox (Task 6 sends it).
-// The response carries the QR token so the confirmation page can render the
-// QR immediately, even if email is delayed.
+// The response never carries the QR token (audit H1): the QR is a door
+// credential delivered by email only, and returning it here would hand
+// it to whoever submitted the form — including someone registering a
+// victim's address. The confirmation page shows the reference and
+// program; the QR arrives with the confirmation email.
 //
 // Duplicate active email never overwrites: the response is a neutral
 // "manage_link_sent" and a fresh manage link is emailed to the address on
@@ -17,29 +20,36 @@ import { json } from '../http.js';
 import { validateRegistration, WORKSHOP_DAY } from '../validate.js';
 import { generateReference, signQrToken, issueManageToken, hashManageToken } from '../tokens.js';
 import { processOutbox } from '../email.js';
+import { verifyTurnstile } from '../turnstile.js';
 
 export const CONSENT_VERSION = 'v1-2026-12';
 const MANAGE_TOKEN_EXPIRES_AT = '2027-04-17T23:59:59Z';
 const MAX_REFERENCE_ATTEMPTS = 5;
 
-// --- rate limiting (best-effort, in-memory per function instance) ---
-// Counters record allowed hits within a sliding one-hour window; a rejected
-// hit is not recorded, so the window slides from real traffic. State lives
-// in this module, so tests isolate cases via resetRateLimits().
+// --- rate limiting ---
+// Two layers (audit M8):
+// - Durable per-email limits (register/duplicate sends, resend-QR)
+//   live in Postgres fixed windows (migration 010): they protect
+//   attendee inboxes and the Resend quota, so they must hold across
+//   serverless instances. Keys hash the subject, so the limiter
+//   table stores no raw emails.
+// - In-memory per-IP limits (register first layer, test-PIN
+//   failures) stay module-local: cheap flood shedding in front of
+//   the DB, with the durable limits behind them. Counters record
+//   allowed hits within a sliding one-hour window; a rejected hit
+//   is not recorded. Tests isolate the in-memory layer via
+//   resetRateLimits() (DB state is per-fake-db).
 const WINDOW_MS = 60 * 60 * 1000;
+const WINDOW_SECONDS = 60 * 60;
 const IP_LIMIT = 5;
 const EMAIL_LIMIT = 3;
 const ipHits = new Map();
-const emailHits = new Map();
-const resendHits = new Map();
 const RESEND_LIMIT = 3;
 const pinFailHits = new Map();
 const PIN_FAIL_LIMIT = 10;
 
 export function resetRateLimits() {
   ipHits.clear();
-  emailHits.clear();
-  resendHits.clear();
   pinFailHits.clear();
 }
 
@@ -54,14 +64,26 @@ function allowHit(hits, key, nowMs, limit) {
   return true;
 }
 
+function limiterKey(scope, subject) {
+  return `${scope}:${createHash('sha256').update(String(subject)).digest('hex')}`;
+}
+
+async function allowDbHit(deps, scope, subject, limit, now) {
+  const gate = await deps.db.consumeRateLimit(
+    limiterKey(scope, subject),
+    limit,
+    WINDOW_SECONDS,
+    now.toISOString(),
+  );
+  return gate.allowed;
+}
+
 function clientIp(req) {
-  // x-real-ip (set by the platform edge to the connecting client)
-  // wins over the client-influencable x-forwarded-for chain — same
-  // keying as the staff login limiter.
+  // x-real-ip only (audit M8): the platform edge sets it to the
+  // connecting client, while x-forwarded-for is client-influencable
+  // and would let an attacker mint fresh limiter buckets at will.
   const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-  const forwarded = req.headers.get('x-forwarded-for');
-  return forwarded?.split(',')[0]?.trim() || 'unknown';
+  return realIp || 'unknown';
 }
 
 // Constant-time PIN compare (digest both sides first, like the cron
@@ -72,6 +94,17 @@ function pinMatches(provided, expected) {
   if (!expected) return false;
   const digest = (value) => createHash('sha256').update(String(value ?? '')).digest();
   return timingSafeEqual(digest(provided), digest(expected));
+}
+
+// The test-mode PIN must be a long random value (audit M11): a short
+// configured value (the old 6-digit rehearsal PIN) is treated as
+// unset — test mode unavailable — rather than guessable. Set a
+// 12+ char random value only during rehearsal windows.
+export const MIN_TEST_PIN_LENGTH = 12;
+
+function effectiveTestPin(deps) {
+  const pin = deps.testModePin;
+  return typeof pin === 'string' && pin.length >= MIN_TEST_PIN_LENGTH ? pin : undefined;
 }
 
 // --- email enqueue (never fails the registration) ---
@@ -249,7 +282,10 @@ async function writeDaysAndChoices(deps, registration, value) {
 // (enqueueConfirmationAndFire). Returns one of:
 //   { kind: 'created', attendee, registration, qrToken }
 //   { kind: 'duplicate', attendee, registration } — active already exists
-//   { kind: 'failed' } — attempts exhausted or write failed (compensated)
+//   { kind: 'failed', registrationId? } — attempts exhausted, or the
+//     days/choices write failed and the created row was compensated
+//     (cancelled); registrationId then names that row so callers can
+//     delete exactly what they created (audit L3)
 export async function createRegistrationFlow(deps, value, { isTest, now, teamId, isTeamLeader }) {
   const flowNow = now ?? (deps.now ? deps.now() : new Date());
   const { attendee, active } = await prepareAttendee(deps, value, flowNow);
@@ -260,7 +296,10 @@ export async function createRegistrationFlow(deps, value, { isTest, now, teamId,
     return { kind: 'duplicate', attendee, registration: created.activeRace };
   }
   const written = await writeDaysAndChoices(deps, created.registration, value);
-  if (!written) return { kind: 'failed' };
+  // The compensated (cancelled) row is still a row this flow created:
+  // report its id so team rollback can delete exactly the rows the
+  // submission itself created (audit L3) without snapshot-diffing.
+  if (!written) return { kind: 'failed', registrationId: created.registration.id };
   return {
     kind: 'created',
     attendee,
@@ -290,22 +329,15 @@ export async function enqueueConfirmationAndFire(deps, { registration, attendee,
 // after every row exists.
 async function rollbackTeamCreation(deps, created) {
   const db = deps.db;
-  // Snapshot-diff rollback: each person's pre-submission registration
-  // ids were recorded before their flow ran, so rollback deletes
-  // exactly the registrations this submission created — including a
-  // failed flow's compensated (cancelled) row, which the flow never
-  // returns — and never a pre-existing or concurrently-won row
-  // (duplicate outcomes protect their registration id in the snapshot).
-  for (const [email, snapshot] of created.snapshots) {
+  // Rollback deletes exactly the registration ids this submission's
+  // own flows created and returned (including a failed flow's
+  // compensated row, reported via registrationId) — never a
+  // snapshot-diff of "everything new since we looked", which could
+  // delete a concurrent legitimate registration for the same email
+  // that landed inside the submission window (audit L3).
+  for (const registrationId of created.registrationIds) {
     try {
-      const attendee = await db.findAttendeeByEmail(email);
-      if (!attendee) continue;
-      const registrations = await db.findRegistrationsByAttendeeId(attendee.id);
-      for (const registration of registrations) {
-        if (!snapshot.ids.has(registration.id)) {
-          await db.deleteRegistration(registration.id);
-        }
-      }
+      await db.deleteRegistration(registrationId);
     } catch (err) {
       console.error('team rollback: registration delete failed:', err);
     }
@@ -332,8 +364,7 @@ async function rollbackTeamCreation(deps, created) {
       console.error('team rollback: team delete failed:', err);
     }
   }
-  for (const [email, snapshot] of created.snapshots) {
-    if (!snapshot.isNew) continue;
+  for (const email of created.newAttendees) {
     try {
       const attendee = await db.findAttendeeByEmail(email);
       if (!attendee) continue;
@@ -366,7 +397,7 @@ async function rollbackTeamCreation(deps, created) {
 //     created (and any leader mutation) was rolled back.
 export async function createTeamRegistration(deps, value, { isTest, now, attachLeaderDuplicate = false }) {
   const db = deps.db;
-  const created = { snapshots: new Map(), team: null, restores: [] };
+  const created = { newAttendees: new Set(), registrationIds: [], team: null, restores: [] };
   // Door attach (attachLeaderDuplicate) mutates pre-existing
   // registrations — the leader's and duplicate members' — linking
   // them to the new team. Snapshot each one's team link, days and
@@ -411,22 +442,25 @@ export async function createTeamRegistration(deps, value, { isTest, now, attachL
     choices: value.choices,
     workshops: value.workshops,
   });
+  // Rollback bookkeeping: remember which attendees did not exist
+  // before this submission (so rollback can remove the ones it
+  // created), and collect every registration id the flows below
+  // create — the only ids rollback may delete (audit L3).
   const trackAttendee = async (email) => {
     const existing = await db.findAttendeeByEmail(email);
-    if (!existing) {
-      created.snapshots.set(email, { isNew: true, ids: new Set() });
-      return;
+    if (!existing) created.newAttendees.add(email);
+  };
+  const trackFlow = (flow) => {
+    if (flow.kind === 'created') created.registrationIds.push(flow.registration.id);
+    else if (flow.kind === 'failed' && flow.registrationId) {
+      created.registrationIds.push(flow.registrationId);
     }
-    const registrations = await db.findRegistrationsByAttendeeId(existing.id);
-    created.snapshots.set(email, {
-      isNew: false,
-      ids: new Set(registrations.map((r) => r.id)),
-    });
   };
 
   try {
     await trackAttendee(value.email);
     const leaderFlow = await createRegistrationFlow(deps, value, { isTest, now });
+    trackFlow(leaderFlow);
     let leaderPerson;
     if (leaderFlow.kind === 'duplicate') {
       if (!attachLeaderDuplicate || leaderFlow.registration.team_id) {
@@ -488,10 +522,8 @@ export async function createTeamRegistration(deps, value, { isTest, now, attachL
         now,
         teamId: created.team.id,
       });
+      trackFlow(flow);
       if (flow.kind === 'duplicate') {
-        // Protect the pre-existing (or concurrently won) registration
-        // from a later rollback: it is not this submission's row.
-        created.snapshots.get(member.email)?.ids.add(flow.registration.id);
         if (attachLeaderDuplicate && !flow.registration.team_id) {
           // Door only: a teamless duplicate member attaches like the
           // leader — team link, submitted days unioned in (so Day 4
@@ -549,7 +581,7 @@ async function registerTeam(deps, value, { isTest, now }) {
   // The per-email limiter applies to every member, checked up front so
   // a limited member rejects the submission before anything is created.
   for (const member of value.team.members) {
-    if (!allowHit(emailHits, member.email, now.getTime(), EMAIL_LIMIT)) {
+    if (!(await allowDbHit(deps, 'register_email', member.email, EMAIL_LIMIT, now))) {
       return json({ error: 'rate_limited' }, 429);
     }
   }
@@ -581,20 +613,27 @@ async function registerTeam(deps, value, { isTest, now }) {
   await fireOutbox(deps);
 
   const leader = result.people[0];
+  // Response hygiene (audits H1/H2): no QR token (the QR travels by
+  // email only), and member outcomes are uniform — a duplicate member
+  // is indistinguishable from a freshly registered one, so this
+  // endpoint cannot be used to probe whether a third party already
+  // holds a registration. The duplicate still receives their
+  // manage-link email server-side; only the disclosure stops. The
+  // leader's own reference stays (it is the submitter's own booking,
+  // also shown on their confirmation panel).
   return json(
     {
       status: 'registered',
       reference: leader.reference,
-      qr_token: leader.qrToken,
       days: value.days,
       workshops: value.workshops,
       team: {
         name: result.team.name,
-        members: result.people.map((p) => ({
-          name: p.name,
-          reference: p.status === 'registered' ? p.reference : null,
-          status: p.status,
-        })),
+        members: result.people.map((p, i) =>
+          i === 0
+            ? { name: p.name, reference: p.reference, status: 'processed' }
+            : { name: p.name, status: 'processed' },
+        ),
       },
     },
     201,
@@ -611,7 +650,7 @@ export async function registerHandler(req, deps) {
   const testMode = deps.registrationOpen !== true;
   if (testMode) {
     const pin = req.headers.get('x-test-pin');
-    if (!pinMatches(pin, deps.testModePin)) {
+    if (!pinMatches(pin, effectiveTestPin(deps))) {
       if (!allowHit(pinFailHits, clientIp(req), now.getTime(), PIN_FAIL_LIMIT)) {
         return json({ error: 'rate_limited' }, 429);
       }
@@ -635,6 +674,14 @@ export async function registerHandler(req, deps) {
     return json({ error: 'invalid_json' }, 400);
   }
 
+  // Turnstile (audit H7), when configured: verified before any
+  // validation work or limiter consumption, so scripted floods cost
+  // one siteverify call and nothing else. 400 (never 403: the form
+  // reads 403 as "registration closed").
+  if (!(await verifyTurnstile(deps, body?.turnstile_token, clientIp(req)))) {
+    return json({ error: 'captcha_failed' }, 400);
+  }
+
   const workshops = await deps.db.listWorkshops();
   const result = validateRegistration(body, workshops);
   if (!result.ok) {
@@ -642,7 +689,7 @@ export async function registerHandler(req, deps) {
   }
   const value = result.value;
 
-  if (!allowHit(emailHits, value.email, now.getTime(), EMAIL_LIMIT)) {
+  if (!(await allowDbHit(deps, 'register_email', value.email, EMAIL_LIMIT, now))) {
     return json({ error: 'rate_limited' }, 429);
   }
 
@@ -669,10 +716,11 @@ export async function registerHandler(req, deps) {
     locale: value.locale,
   });
 
+  // No qr_token here (audit H1): the QR is emailed, never returned
+  // to whoever submitted the form.
   return json(
     {
       reference: flow.registration.reference,
-      qr_token: flow.qrToken,
       days: value.days,
       workshops: value.workshops,
     },
@@ -727,14 +775,27 @@ export async function availabilityHandler(req, deps) {
 // registration), rate-limited to 3/hour per email+reference pair. The
 // manage token rotates at send time (see email.js), so the re-sent email
 // always carries a working manage link.
+//
+// The neutral answer is padded to a constant time floor (audit M12):
+// the match path performs DB lookups and an inline send attempt while
+// the no-match path returns immediately, so response time alone would
+// confirm a valid pair. Every neutral return waits until at least
+// RESEND_FLOOR_MS after the request started.
+const RESEND_FLOOR_MS = 800;
+
 export async function resendQrHandler(req, deps) {
+  const startedAt = Date.now();
+  const neutral = async () => {
+    const waitMs = RESEND_FLOOR_MS - (Date.now() - startedAt);
+    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    return json({ status: 'ok' }, 200);
+  };
   let body;
   try {
     body = await req.json();
   } catch {
     return json({ error: 'invalid_json' }, 400);
   }
-  const neutral = () => json({ status: 'ok' }, 200);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   // References are generated uppercase; accept any case the attendee typed.
   const reference =
@@ -742,11 +803,15 @@ export async function resendQrHandler(req, deps) {
   if (!email || !reference || !deps.db) return neutral();
 
   const now = deps.now ? deps.now() : new Date();
-  if (!allowHit(resendHits, `${email}|${reference}`, now.getTime(), RESEND_LIMIT)) {
-    return neutral();
-  }
-
   try {
+    // Turnstile (audit H7): a failed check answers with the same
+    // neutral 200 as every other resend outcome — no oracle, no send.
+    if (!(await verifyTurnstile(deps, body?.turnstile_token, clientIp(req)))) {
+      return neutral();
+    }
+    if (!(await allowDbHit(deps, 'resend_qr', `${email}|${reference}`, RESEND_LIMIT, now))) {
+      return neutral();
+    }
     const registration = await deps.db.findRegistrationByReference(reference);
     if (registration?.status === 'active') {
       const attendee = await deps.db.findAttendeeById(registration.attendee_id);
@@ -764,4 +829,16 @@ export async function resendQrHandler(req, deps) {
     console.error('resend-qr failed:', err);
   }
   return neutral();
+}
+
+// GET /api/config — public frontend configuration. Carries the
+// Turnstile site key (public by design) only when BOTH keys are
+// configured: rendering a widget the server never verifies would be
+// security theater. No secrets ever leave through here.
+export async function configHandler(req, deps) {
+  const siteKey =
+    deps.turnstileSecret && deps.turnstileSiteKey ? deps.turnstileSiteKey : null;
+  return json({ turnstile_site_key: siteKey }, 200, {
+    'cache-control': 'public, max-age=300',
+  });
 }

@@ -5,7 +5,7 @@
 //
 // Usage: node scripts/dev-api.mjs [port]
 //   REGISTRATION_OPEN=1 node scripts/dev-api.mjs   -> public form
-//   (default: closed; use /inscription?test=1 with PIN 1234)
+//   (default: closed; use /inscription?test=1 with PIN dev-test-pin-1234)
 //   DEV_NOW=2027-04-13T09:00:00Z node scripts/dev-api.mjs
 //     -> pins "today" to an event day so door flows (check-in,
 //        walk-in) can be rehearsed before April 2027.
@@ -145,7 +145,7 @@ const deps = {
   now: () => (DEV_NOW ? new Date(DEV_NOW) : new Date()),
   qrSecret: QR_SECRET,
   registrationOpen: process.env.REGISTRATION_OPEN === '1',
-  testModePin: '1234',
+  testModePin: 'dev-test-pin-1234',
   staffSessionSecret: 'dev-staff-secret',
   cronSecret: 'dev-cron-secret',
   fetchImpl: fetch,

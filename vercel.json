@@ -42,6 +42,10 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.googletagmanager.com 'unsafe-eval' 'unsafe-hashes' 'sha256-+euAI2n6yCnQKtEzk1JLRSe3czU271b7sRcEeQGNBIA=' 'sha256-/g8c7ds0UkGFvnq0A1ciQFJjga9BrrbaK6vtdVhjME4=' 'sha256-1vhbRlkmEvip7CZfmqfq5R8HyfcO8vWUMnDFsivnELQ=' 'sha256-3lLkHSrJl0GquPFGK2v30J3cyCEmckfyToPKki1yVrY=' 'sha256-Oo8fZXf0L0LyKTZPe5PSIw1QPQlq3Ulj5P3nayCWagg=' 'sha256-5b4jyuKEdz/E9C5+trP3uvG68dgZLFT0C19V4QL+HPM=' 'sha256-8OyMkPxAghkQMeqJb/DRF70lm1AU0jFfMOS5ULiSjro=' 'sha256-BP766t/R9fo9lObAiPqU5eWJef3CSfZoKMASlp5bFAU=' 'sha256-CI/d2cnQFRgv4WsJ5ykuBRKv+NpPyKuY3tiPelrpYsM=' 'sha256-KgahkYPgXXzsOU90FM3CQcB7yNfhiERborWyAprIXyc=' 'sha256-L790MqyyayDZ5KvDLg7GWdQGh7AoXCCd4oeBEODJ108=' 'sha256-NCaezaqlcaKm1+5r1X9YgzQu+kpRytAuyZVKmdVomdo=' 'sha256-SekbEBTX4TZsNU+Pr14XRzyw5zVFdiq7fGBLXcmMZCM=' 'sha256-W5ngUpDRGA40Z575pJ6+JjaCKJFBvLQvfuBQoB5RHO8=' 'sha256-W6DmPL1EAwFwWQLRb7fCBztyJQNodma91ASd0JB1EIQ=' 'sha256-YBBbUIW88HRsS9QGjXtNpJwCNm+17uLntFw0lmmJhq0=' 'sha256-ZrgGME6FBKeEM4DIuIc1TUDlvTcXMicAhm4/yNfffq4=' 'sha256-bGzgE8lWMAAwfJP43rg52EF4Obq/5FUcouhiZA4laOQ=' 'sha256-bkxH5Nj82KzEYP5YgaUMlwZfawKe5mQyT5zw7/VePUA=' 'sha256-frvtS24nXKSYtU4CaUpXSO6nvLyM/MeMP1hX7itB08A=' 'sha256-iLpBqioNDMTGqNxM+fvFy/mz1fvawThXTVnf4BTtxRc=' 'sha256-oC3SMkdALaBX2h839gbpB6hEOWZCiQMBgiZCUm3oZ+c=' 'sha256-xBY5afzeFszy0vh35WKA0PTKG4enjiWpUe/kEM+889M=' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://www.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; frame-src https://challenges.cloudflare.com"
         }
       ]
     },
@@ -78,6 +82,24 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(inscription|admin|checkin)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' 'sha256-/g8c7ds0UkGFvnq0A1ciQFJjga9BrrbaK6vtdVhjME4=' 'sha256-Oo8fZXf0L0LyKTZPe5PSIw1QPQlq3Ulj5P3nayCWagg=' 'sha256-5b4jyuKEdz/E9C5+trP3uvG68dgZLFT0C19V4QL+HPM=' 'sha256-bkxH5Nj82KzEYP5YgaUMlwZfawKe5mQyT5zw7/VePUA=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; frame-src https://challenges.cloudflare.com"
+        }
+      ]
+    },
+    {
+      "source": "/en/registration",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' 'sha256-/g8c7ds0UkGFvnq0A1ciQFJjga9BrrbaK6vtdVhjME4=' 'sha256-Oo8fZXf0L0LyKTZPe5PSIw1QPQlq3Ulj5P3nayCWagg=' 'sha256-5b4jyuKEdz/E9C5+trP3uvG68dgZLFT0C19V4QL+HPM=' 'sha256-bkxH5Nj82KzEYP5YgaUMlwZfawKe5mQyT5zw7/VePUA=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; frame-src https://challenges.cloudflare.com"
         }
       ]
     }

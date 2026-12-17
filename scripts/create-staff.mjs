@@ -16,16 +16,18 @@
 // readline prompt.
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { hashPin, isWellFormedPin } from '../api/_lib/auth.js';
+import { hashPin, isValidPinForRole, MIN_PIN_LENGTH, MAX_PIN_LENGTH } from '../api/_lib/auth.js';
 
 export const STAFF_ROLES = ['checkin', 'admin'];
 
-// Pure validation, unit-tested (tests/launch.test.js).
+// Pure validation, unit-tested (tests/launch.test.js). PIN policy
+// (audit H3): new PINs need 6+ digits for checkin, 8+ for admin —
+// verification of pre-policy PINs stays permissive in auth.js.
 export function validateStaffInput({ name, role, pin, pinConfirm } = {}) {
   const errors = [];
   if (typeof name !== 'string' || !name.trim()) errors.push('name_required');
   if (!STAFF_ROLES.includes(role)) errors.push('role_invalid');
-  if (!isWellFormedPin(pin)) errors.push('pin_invalid');
+  if (!isValidPinForRole(pin, role)) errors.push('pin_invalid');
   else if (pin !== pinConfirm) errors.push('pin_mismatch');
   return { ok: errors.length === 0, errors };
 }
@@ -82,7 +84,8 @@ async function main() {
   try {
     const name = await ask('Staff name (as shown in the picker): ');
     const role = (await ask('Role (checkin|admin): ')).trim().toLowerCase();
-    const pin = await ask('PIN (4-8 digits): ');
+    const minPin = MIN_PIN_LENGTH[role] ?? MIN_PIN_LENGTH.checkin;
+    const pin = await ask(`PIN (${minPin}-${MAX_PIN_LENGTH} digits for ${role || 'checkin'}): `);
     const pinConfirm = await ask('PIN again: ');
 
     const validation = validateStaffInput({ name, role, pin, pinConfirm });

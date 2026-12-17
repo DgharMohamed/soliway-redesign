@@ -31,7 +31,7 @@ function makeDeps(db, overrides = {}) {
     now: () => new Date(NOW),
     qrSecret: QR_SECRET,
     registrationOpen: true,
-    testModePin: '4242',
+    testModePin: 'test-pin-4242-long',
     resendApiKey: 'test-resend-key',
     emailFrom: 'SOLIWAYS <inscription@soli-ways.online>',
     fetchImpl: okFetch([]),
@@ -472,6 +472,9 @@ test('processOutbox ok fetch: sent, QR attachment + verifiable token, manage has
   const stored = await db.findRegistrationById(registration.id);
   assert.notEqual(stored.manage_token_hash, 'initial-hash');
   assert.equal(stored.manage_token_hash, hashManageToken(manageMatch[1]));
+  // Dual-token window (audit H6): the replaced hash survives as prev
+  // so the previously emailed link keeps working.
+  assert.equal(stored.manage_token_prev_hash, 'initial-hash');
   assert.equal(stored.manage_token_expires_at, '2027-04-17T23:59:59Z');
   // The raw token is never persisted in the outbox payload.
   assert.deepEqual(row.payload, { locale: 'fr' });
@@ -511,6 +514,28 @@ test('processOutbox Resend 429: rescheduled to next UTC day 00:05 without consum
   assert.equal(row.attempts, 0);
   assert.equal(row.next_attempt_at, '2027-03-21T00:05:00.000Z');
   assert.match(row.last_error, /HTTP 429/);
+});
+
+test('processOutbox Resend 429: a transient manage token is dropped from the parked payload (audit M5)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  const { attendee, registration } = await seedRegistration(db);
+  // Manage-save style payload: carries the just-authenticated token.
+  await db.enqueueEmail({
+    kind: 'confirmation',
+    to_email: attendee.email,
+    registration_id: registration.id,
+    payload: { locale: 'fr', manage_token: 'kept-token-123' },
+  });
+  const summary = await processOutbox(db, makeDeps(db, { fetchImpl: failingFetch([], 429) }));
+  assert.equal(summary.retried, 1);
+  const [row] = outboxRows(db);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.attempts, 0);
+  // The bearer secret must not rest in the outbox while the row is
+  // parked until tomorrow: the next send rotates normally.
+  assert.equal('manage_token' in (row.payload ?? {}), false);
+  assert.equal(row.payload.locale, 'fr');
 });
 
 test('processOutbox: successful send after a failure clears last_error', async () => {
@@ -912,6 +937,31 @@ test('resend-qr malformed JSON → 400 invalid_json', async () => {
   assert.equal((await res.json()).error, 'invalid_json');
 });
 
+test('resend-qr answers no faster than the constant time floor, match or not (audit M12)', async () => {
+  const db = createFakeDb();
+  await seedWorkshops(db);
+  await seedRegistration(db);
+  const deps = makeDeps(db, { fetchImpl: okFetch([]) });
+
+  const noMatchStart = Date.now();
+  const noMatch = await handleRequest(
+    resendRequest({ email: 'nobody@example.ma', reference: 'SLW-2027-ZZZZZZ' }),
+    deps,
+  );
+  const noMatchMs = Date.now() - noMatchStart;
+  assert.equal(noMatch.status, 200);
+  assert.ok(noMatchMs >= 750, `no-match answered in ${noMatchMs}ms, below the 800ms floor`);
+
+  const matchStart = Date.now();
+  const match = await handleRequest(
+    resendRequest({ email: 'yassir@example.ma', reference: 'SLW-2027-ABC234' }),
+    deps,
+  );
+  const matchMs = Date.now() - matchStart;
+  assert.equal(match.status, 200);
+  assert.ok(matchMs >= 750, `match answered in ${matchMs}ms, below the 800ms floor`);
+});
+
 test('resend-qr rate limit: 4th request in an hour enqueues nothing', async () => {
   const db = createFakeDb();
   await seedWorkshops(db);
@@ -952,7 +1002,7 @@ const validBody = {
   locale: 'fr',
 };
 
-test('register with Resend down: still 201, QR token in response, outbox pending attempts=1', async () => {
+test('register with Resend down: still 201, no QR token in response (audit H1), outbox pending attempts=1', async () => {
   const db = createFakeDb();
   await seedWorkshops(db);
   const res = await handleRequest(
@@ -961,7 +1011,7 @@ test('register with Resend down: still 201, QR token in response, outbox pending
   );
   assert.equal(res.status, 201);
   const body = await res.json();
-  assert.equal(verifyQrToken(body.reference, body.qr_token, QR_SECRET), true);
+  assert.equal('qr_token' in body, false);
   const reg = await db.findRegistrationByReference(body.reference);
   assert.equal(reg.status, 'active');
   const [row] = outboxRows(db);

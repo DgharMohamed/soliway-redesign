@@ -29,6 +29,8 @@ export function createFakeDb() {
     staff: new Map(),
     email_outbox: new Map(),
     teams: new Map(),
+    registration_audit_log: new Map(),
+    rate_limits: new Map(), // key: limiter key -> {key, window_start, count}
   };
 
   const daysOf = (regId) =>
@@ -98,10 +100,12 @@ export function createFakeDb() {
       return clone(row);
     },
 
-    async searchAttendees(q) {
+    async searchAttendees(q, options = {}) {
       // Tokenized AND search, mirroring the real layer: every whitespace
       // token must match first_name, last_name, email, or a registration
-      // reference. "First Last" (either order) finds the attendee.
+      // reference. "First Last" (either order) finds the attendee. The
+      // door search passes { includeEmail: false } (audit H5).
+      const includeEmail = options.includeEmail !== false;
       const tokens = String(q ?? '')
         .trim()
         .toLowerCase()
@@ -119,7 +123,7 @@ export function createFakeDb() {
         const fields = [
           row.first_name ?? '',
           row.last_name ?? '',
-          row.email,
+          ...(includeEmail ? [row.email] : []),
           ...(referencesByAttendee.get(row.id) ?? []),
         ].map((f) => f.toLowerCase());
         if (tokens.every((token) => fields.some((f) => f.includes(token)))) {
@@ -179,6 +183,7 @@ export function createFakeDb() {
         status: r.status ?? 'active',
         qr_token_hash: r.qr_token_hash ?? null,
         manage_token_hash: r.manage_token_hash ?? null,
+        manage_token_prev_hash: r.manage_token_prev_hash ?? null,
         manage_token_expires_at: r.manage_token_expires_at ?? null,
         is_test: r.is_test ?? false,
         team_id: r.team_id ?? null,
@@ -211,8 +216,11 @@ export function createFakeDb() {
 
     async findRegistrationByManageTokenHash(hash) {
       if (!hash) return null;
+      // Dual-token window (audit H6): current or previous hash resolves.
       for (const row of tables.registrations.values()) {
-        if (row.manage_token_hash === hash) return clone(row);
+        if (row.manage_token_hash === hash || row.manage_token_prev_hash === hash) {
+          return clone(row);
+        }
       }
       return null;
     },
@@ -451,6 +459,9 @@ export function createFakeDb() {
     },
 
     async recordReentry(regId, day) {
+      // Synchronous increment (no await between read and mutation),
+      // mirroring migration 009's single atomic UPDATE: concurrent
+      // callers serialize on the event loop, so no increment is lost.
       for (const row of tables.checkins.values()) {
         if (row.registration_id === regId && row.day === day) {
           row.reentries += 1;
@@ -475,6 +486,8 @@ export function createFakeDb() {
         pin_hash: s.pin_hash,
         failed_attempts: 0,
         locked_until: null,
+        lockout_level: 0,
+        session_version: 1,
         created_at: nowIso(),
       };
       tables.staff.set(row.id, row);
@@ -500,10 +513,12 @@ export function createFakeDb() {
 
     async recordPinFailure(staffId, nowIso) {
       // Synchronous read-modify-write (no await between read and
-      // mutation), mirroring migration 004's single atomic UPDATE: an
-      // expired lock restarts the counter at 1 and clears; reaching 5
-      // sets locked_until = now + 15 minutes. Concurrent callers
-      // serialize on the event loop, so no increment is lost.
+      // mutation), mirroring migrations 004/010's single atomic
+      // UPDATE: an expired lock restarts the counter at 1 and clears;
+      // reaching 5 locks for 15min * 4^lockout_level (cap 24h) and
+      // increments the level once per episode (a still-active lock is
+      // neither extended nor re-leveled). Concurrent callers serialize
+      // on the event loop, so no increment is lost.
       const row = tables.staff.get(staffId);
       if (!row) throw notFound('staff');
       const nowMs = Date.parse(nowIso);
@@ -511,12 +526,75 @@ export function createFakeDb() {
       const lockExpired = !Number.isNaN(lockMs) && lockMs <= nowMs;
       const newCount = lockExpired ? 1 : (row.failed_attempts ?? 0) + 1;
       row.failed_attempts = newCount;
-      if (newCount >= 5) {
-        row.locked_until = new Date(nowMs + 15 * 60 * 1000).toISOString();
+      const shouldLock = newCount >= 5 && (row.locked_until == null || lockExpired);
+      if (shouldLock) {
+        const level = row.lockout_level ?? 0;
+        const minutes = [15, 60, 240, 960][level] ?? 1440;
+        row.locked_until = new Date(nowMs + minutes * 60 * 1000).toISOString();
+        row.lockout_level = Math.min(level + 1, 4);
       } else if (lockExpired) {
         row.locked_until = null;
       }
       return clone(row);
+    },
+
+    async bumpStaffSessionVersion(staffId) {
+      const row = tables.staff.get(staffId);
+      if (!row) throw notFound('staff');
+      row.session_version = (row.session_version ?? 1) + 1;
+      return clone(row);
+    },
+
+    // --- audit log (migration 010, audit M6) ---
+    async insertAuditLog(entry) {
+      const row = {
+        id: entry.id ?? randomUUID(),
+        staff_id: entry.staff_id ?? null,
+        action: entry.action,
+        detail: { ...(entry.detail ?? {}) },
+        created_at: entry.created_at ?? nowIso(),
+      };
+      tables.registration_audit_log.set(row.id, row);
+      return clone(row);
+    },
+
+    async listAuditLog(limit = 50) {
+      // Newest first; insertion order breaks created_at ties (the real
+      // layer orders by created_at desc, id desc — same observable
+      // newest-first contract for distinct timestamps).
+      return [...tables.registration_audit_log.values()]
+        .map((row, index) => ({ row, index }))
+        .sort(
+          (a, b) =>
+            b.row.created_at.localeCompare(a.row.created_at) || b.index - a.index,
+        )
+        .slice(0, limit)
+        .map(({ row }) => ({
+          id: row.id,
+          staff_id: row.staff_id ?? null,
+          staff_name: row.staff_id ? (tables.staff.get(row.staff_id)?.name ?? null) : null,
+          action: row.action,
+          detail: { ...(row.detail ?? {}) },
+          created_at: row.created_at,
+        }));
+    },
+
+    // --- durable rate limits (migration 010, audit M8) ---
+    async consumeRateLimit(key, limit, windowSeconds, nowIsoValue) {
+      // Synchronous upsert mirroring consume_rate_limit: an elapsed
+      // window resets to count 1 at the new start; otherwise the
+      // count increments (denied hits count too — the window is fixed
+      // from its start, so they never extend it).
+      const nowMs = Date.parse(nowIsoValue);
+      const windowMs = windowSeconds * 1000;
+      let row = tables.rate_limits.get(key);
+      if (!row || Date.parse(row.window_start) + windowMs <= nowMs) {
+        row = { key, window_start: new Date(nowMs).toISOString(), count: 1 };
+      } else {
+        row.count += 1;
+      }
+      tables.rate_limits.set(key, row);
+      return { allowed: row.count <= limit, count: row.count, window_start: row.window_start };
     },
 
     // --- email outbox ---

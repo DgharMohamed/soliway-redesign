@@ -180,6 +180,22 @@ test('check-in is unique per day; re-entry increments the same row', async () =>
   assert.equal(await db.findCheckin(r.id, '2027-04-14'), null);
 });
 
+test('concurrent re-entries lose no increment (audit L2)', async () => {
+  const db = createFakeDb();
+  const a = await db.createAttendee({ email: 'race@x.ma' });
+  const r = await db.createRegistration({ attendee_id: a.id, reference: 'SLW-2027-RACE01' });
+  await db.insertCheckin({ registration_id: r.id, day: '2027-04-13', staff_id: 's1' });
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () => db.recordReentry(r.id, '2027-04-13')),
+  );
+  assert.deepEqual(
+    results.map((row) => row.reentries).sort((x, y) => x - y),
+    [1, 2, 3, 4, 5],
+  );
+  assert.equal((await db.findCheckin(r.id, '2027-04-13')).reentries, 5);
+  await assert.rejects(db.recordReentry(r.id, '2027-04-14'), (err) => err?.code === 'not_found');
+});
+
 test('staff round-trip and auth patch', async () => {
   const db = createFakeDb();
   const s = await db.createStaff({ name: 'Door One', role: 'checkin', pin_hash: 'scrypt$x$y' });
@@ -218,6 +234,92 @@ test('recordPinFailure: atomic increment, lock at 5, expired lock restarts', asy
     () => db.recordPinFailure('no-such-staff', now),
     (err) => err.code === 'not_found',
   );
+});
+
+test('recordPinFailure: exponential lockout levels 15m → 1h → 4h → 16h → 24h cap (audit H3)', async () => {
+  const db = createFakeDb();
+  const s = await db.createStaff({ name: 'Door One', role: 'checkin', pin_hash: 'scrypt$x$y' });
+  assert.equal(s.lockout_level, 0);
+  assert.equal(s.session_version, 1);
+  const t0 = Date.parse('2027-04-13T08:00:00Z');
+  const at = (ms) => new Date(ms).toISOString();
+  const fail5 = async (ms) => {
+    let row;
+    for (let i = 0; i < 5; i += 1) row = await db.recordPinFailure(s.id, at(ms));
+    return row;
+  };
+
+  let row = await fail5(t0);
+  assert.equal(row.locked_until, at(t0 + 15 * 60 * 1000));
+  assert.equal(row.lockout_level, 1);
+
+  row = await fail5(t0 + 16 * 60 * 1000);
+  assert.equal(row.locked_until, at(t0 + 16 * 60 * 1000 + 60 * 60 * 1000));
+  assert.equal(row.lockout_level, 2);
+
+  row = await fail5(t0 + 77 * 60 * 1000);
+  assert.equal(row.locked_until, at(t0 + 77 * 60 * 1000 + 240 * 60 * 1000));
+  assert.equal(row.lockout_level, 3);
+
+  row = await fail5(t0 + 318 * 60 * 1000);
+  assert.equal(row.locked_until, at(t0 + 318 * 60 * 1000 + 960 * 60 * 1000));
+  assert.equal(row.lockout_level, 4);
+
+  // Level 4 would be 64h uncapped: the cap holds it at 24h, and the
+  // level stops growing.
+  row = await fail5(t0 + 1279 * 60 * 1000);
+  assert.equal(row.locked_until, at(t0 + 1279 * 60 * 1000 + 24 * 60 * 60 * 1000));
+  assert.equal(row.lockout_level, 4);
+});
+
+test('bumpStaffSessionVersion increments atomically (audit M2)', async () => {
+  const db = createFakeDb();
+  const s = await db.createStaff({ name: 'Door One', role: 'checkin', pin_hash: 'scrypt$x$y' });
+  const bumped = await db.bumpStaffSessionVersion(s.id);
+  assert.equal(bumped.session_version, 2);
+  const again = await db.bumpStaffSessionVersion(s.id);
+  assert.equal(again.session_version, 3);
+  await assert.rejects(
+    () => db.bumpStaffSessionVersion('no-such-staff'),
+    (err) => err.code === 'not_found',
+  );
+});
+
+test('consumeRateLimit: fixed window counts, cap, and reset at the boundary (audit M8)', async () => {
+  const db = createFakeDb();
+  const t0 = '2027-03-20T10:00:00.000Z';
+  assert.deepEqual(await db.consumeRateLimit('k', 3, 3600, t0), {
+    allowed: true,
+    count: 1,
+    window_start: t0,
+  });
+  assert.equal((await db.consumeRateLimit('k', 3, 3600, '2027-03-20T10:10:00.000Z')).count, 2);
+  assert.equal((await db.consumeRateLimit('k', 3, 3600, '2027-03-20T10:20:00.000Z')).allowed, true);
+  const over = await db.consumeRateLimit('k', 3, 3600, '2027-03-20T10:30:00.000Z');
+  assert.equal(over.allowed, false);
+  assert.equal(over.count, 4);
+  assert.equal(over.window_start, t0);
+  // A different key has its own window.
+  assert.equal((await db.consumeRateLimit('other', 3, 3600, t0)).count, 1);
+  // At the exact window end the counter resets to a fresh window.
+  const reset = await db.consumeRateLimit('k', 3, 3600, '2027-03-20T11:00:00.000Z');
+  assert.deepEqual(reset, { allowed: true, count: 1, window_start: '2027-03-20T11:00:00.000Z' });
+});
+
+test('audit log: insert + newest-first list with staff names (audit M6)', async () => {
+  const db = createFakeDb();
+  const s = await db.createStaff({ name: 'Door One', role: 'checkin', pin_hash: 'scrypt$x$y' });
+  await db.insertAuditLog({ staff_id: s.id, action: 'door_search', detail: { result_count: 2 } });
+  await db.insertAuditLog({ staff_id: null, action: 'staff_login_failure', detail: { reason: 'invalid_pin' } });
+  const rows = await db.listAuditLog(50);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].action, 'staff_login_failure');
+  assert.equal(rows[0].staff_name, null);
+  assert.equal(rows[1].action, 'door_search');
+  assert.equal(rows[1].staff_name, 'Door One');
+  assert.deepEqual(rows[1].detail, { result_count: 2 });
+  assert.ok(rows[1].created_at);
+  assert.equal((await db.listAuditLog(1)).length, 1);
 });
 
 test('batch uniques (migration 005 mirror): one reminder per registration ever', async () => {

@@ -195,6 +195,7 @@
     .recap-edit{flex:0 0 auto;font-size:14px;font-weight:600}
     .recap-blocker{color:var(--amber);font-size:14px;margin:12px 0 0}
     #sec-recap #submit-btn{width:100%;margin-top:16px}
+    .turnstile-slot{margin-top:16px}
     .conf-icon{display:inline-flex;width:56px;height:56px;border-radius:50%;background:rgba(66,213,207,.15);border:2px solid var(--teal);color:var(--teal);align-items:center;justify-content:center;font-size:28px;font-weight:800;margin:0 0 12px}
     .reg-layout:has(>#progress-rail[hidden]){grid-template-columns:1fr}
     .manage-card{border:1px solid var(--line);border-radius:16px;background:rgba(10,20,36,.7);padding:20px 24px;margin:0 0 20px}
@@ -529,7 +530,7 @@
               <label class="choice consent-choice"><input id="f-consent" type="checkbox" name="consent" required aria-describedby="err-consent"> I agree that my data may be used to organize SOLIWAYS 2027: managing my registration, emailing my confirmation and QR code, and checking me in at the door.</label>
               <p class="field-error" id="err-consent" hidden></p>
             </div>
-            <div class="reg-section" id="sec-recap"><h3>Summary</h3><div class="recap-card"><div class="recap-row"><span class="recap-label">Details</span><span class="recap-value"><span id="recap-identity">—</span></span><a class="recap-edit" href="#sec-coords">Edit</a></div><div class="recap-row"><span class="recap-label">Days</span><span class="recap-value"><span id="recap-days">—</span></span><a class="recap-edit" href="#sec-days">Edit</a></div><div class="recap-row"><span class="recap-label">Workshops</span><span class="recap-value"><span id="recap-workshops">—</span></span><a class="recap-edit" href="#sec-workshops">Edit</a></div><div class="recap-row"><span class="recap-label">Team</span><span class="recap-value"><span id="recap-team">—</span></span><a class="recap-edit" href="#sec-team">Edit</a></div><div class="recap-row"><span class="recap-label">Confirmation</span><span class="recap-value">QR code by email for each person</span></div></div><p class="recap-blocker" id="recap-blocker" hidden></p><button id="submit-btn" type="submit">Register</button></div></div></div><div id="manage-save-bar" class="manage-save-bar" hidden><div id="manage-changes" role="status" aria-live="polite"><span id="manage-changes-summary"></span><ul id="manage-changes-list"></ul></div></div><div class="field" id="test-pin-row" hidden>
+            <div class="reg-section" id="sec-recap"><h3>Summary</h3><div class="recap-card"><div class="recap-row"><span class="recap-label">Details</span><span class="recap-value"><span id="recap-identity">—</span></span><a class="recap-edit" href="#sec-coords">Edit</a></div><div class="recap-row"><span class="recap-label">Days</span><span class="recap-value"><span id="recap-days">—</span></span><a class="recap-edit" href="#sec-days">Edit</a></div><div class="recap-row"><span class="recap-label">Workshops</span><span class="recap-value"><span id="recap-workshops">—</span></span><a class="recap-edit" href="#sec-workshops">Edit</a></div><div class="recap-row"><span class="recap-label">Team</span><span class="recap-value"><span id="recap-team">—</span></span><a class="recap-edit" href="#sec-team">Edit</a></div><div class="recap-row"><span class="recap-label">Confirmation</span><span class="recap-value">QR code by email for each person</span></div></div><p class="recap-blocker" id="recap-blocker" hidden></p><div id="turnstile-register" class="turnstile-slot" hidden></div><button id="submit-btn" type="submit">Register</button></div></div></div><div id="manage-save-bar" class="manage-save-bar" hidden><div id="manage-changes" role="status" aria-live="polite"><span id="manage-changes-summary"></span><ul id="manage-changes-list"></ul></div></div><div class="field" id="test-pin-row" hidden>
               <label for="f-test-pin">Test mode PIN (team)</label>
               <input id="f-test-pin" type="password" inputmode="numeric" autocomplete="off">
               <p class="hint">Shown in test mode only: enter the team PIN to create a test registration.</p>
@@ -588,7 +589,7 @@
               <label for="resend-reference">Registration reference</label>
               <input id="resend-reference" name="resend_reference" type="text" autocomplete="off">
             </div>
-            <div class="form-actions"><button id="resend-btn" type="submit">Resend the confirmation email</button></div>
+            <div id="turnstile-resend" class="turnstile-slot" hidden></div><div class="form-actions"><button id="resend-btn" type="submit">Resend the confirmation email</button></div>
             <p id="resend-message" role="status" aria-live="polite"></p>
           </form>
         </section>
@@ -648,6 +649,7 @@
       genericError: 'Something went wrong. Try again in a moment; if the problem persists, write to us at soli-ways@soli-ways.online.',
       networkError: 'The connection failed. Check your connection and try again: your answers are kept.',
       rateLimited: 'Too many attempts in a short time. Wait a few minutes and try again.',
+      captchaFailed: 'The anti-bot check failed: tick the box and try again.',
       frozenError: 'Online changes closed on 11 April 2027 at 23:59. Come to the welcome desk on the day for any change.',
       dayCheckedIn: 'You were already checked in for a day you are trying to remove: it can no longer be changed online. The welcome team can help you in person.',
       cancelCheckedIn: 'You were already checked in: online cancellation is no longer possible. The welcome team can help you in person.',
@@ -659,7 +661,7 @@
       teamLeaderLabel: 'team leader',
       teamMemberLabel: 'member',
       teamLineManage: 'Team: {name} — you are the {role}.',
-      teamAlreadyRegistered: 'Already registered — manage link sent by email',
+      teamEmailSent: 'E-mail sent ✓',
       qrSent: 'QR sent ✓',
       memberComplete: 'Member · complete ✓',
       memberIncomplete: 'To complete',
@@ -728,6 +730,6 @@
       }
     };
   </script>
-  <script src="/assets/js/registration.js?v=20261216e"></script>
+  <script src="/assets/js/registration.js?v=20261217b"></script>
 </body>
 </html>

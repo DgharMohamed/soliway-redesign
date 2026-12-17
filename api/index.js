@@ -16,6 +16,7 @@ import {
   registerHandler,
   availabilityHandler,
   resendQrHandler,
+  configHandler,
 } from './_lib/handlers/register.js';
 import {
   manageGetHandler,
@@ -46,6 +47,7 @@ import {
   adminProcessOutboxHandler,
   adminSendRemindersHandler,
   adminSendAnnouncementHandler,
+  adminAuditHandler,
   cronDailyHandler,
 } from './_lib/handlers/admin.js';
 
@@ -78,6 +80,7 @@ const routes = [
   ['GET', '/api/health', async () => json({ ok: true })],
   ['POST', '/api/register', registerHandler],
   ['GET', '/api/availability', availabilityHandler],
+  ['GET', '/api/config', configHandler],
   ['POST', '/api/resend-qr', resendQrHandler],
   ['GET', '/api/manage/:token', manageGetHandler],
   ['POST', '/api/manage/:token', manageUpdateHandler],
@@ -95,6 +98,7 @@ const routes = [
   ['GET', '/api/admin/teams', adminTeamsHandler],
   ['GET', '/api/admin/attendees', adminAttendeesHandler],
   ['GET', '/api/admin/checkins', adminCheckinsHandler],
+  ['GET', '/api/admin/audit', adminAuditHandler],
   ['GET', '/api/admin/export.csv', adminExportCsvHandler],
   ['POST', '/api/admin/anonymize', adminAnonymizeHandler],
   ['POST', '/api/admin/purge-test', adminPurgeTestHandler],
@@ -103,6 +107,32 @@ const routes = [
   ['POST', '/api/admin/send-announcement', adminSendAnnouncementHandler],
   ['GET', '/api/cron/daily', cronDailyHandler],
 ];
+
+// Staff-surface POSTs (staff/admin/checkin) require the custom
+// `x-sw-client: 1` header (audit M3): a cross-site simple request
+// cannot set it, and the preflight it would need fails because the
+// API emits no CORS headers. Together with SameSite=Strict cookies
+// this closes CSRF against the PIN-session endpoints. Public POSTs
+// (register, resend-qr, manage) are bearer/form flows and unchanged.
+const STAFF_POST_PREFIXES = ['/api/staff/', '/api/admin/', '/api/checkin/'];
+
+// Request-body size guard (audit L5): JSON bodies over 256 KB are
+// rejected before any handler parses them. The announcement route
+// carries its own 1M-char CSV cap (handlers/admin.js), so its guard
+// sits above that cap instead. Content-Length is the platform-set
+// length of the received body; a missing header (chunked) falls
+// through to the platform's own cap.
+const MAX_BODY_BYTES = 256 * 1024;
+const MAX_ANNOUNCEMENT_BODY_BYTES = 2 * 1024 * 1024;
+
+function bodyTooLarge(req, path) {
+  if (req.method !== 'POST') return false;
+  const length = Number(req.headers.get('content-length'));
+  if (!Number.isFinite(length) || length <= 0) return false;
+  const limit =
+    path === '/api/admin/send-announcement' ? MAX_ANNOUNCEMENT_BODY_BYTES : MAX_BODY_BYTES;
+  return length > limit;
+}
 
 export async function handleRequest(req, deps = {}) {
   const url = new URL(req.url);
@@ -119,6 +149,17 @@ export async function handleRequest(req, deps = {}) {
   }
   // Tolerate a single trailing slash (e.g. /api/health/).
   const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+
+  if (bodyTooLarge(req, path)) {
+    return json({ error: 'payload_too_large' }, 413);
+  }
+  if (
+    req.method === 'POST' &&
+    STAFF_POST_PREFIXES.some((prefix) => path.startsWith(prefix)) &&
+    req.headers.get('x-sw-client') !== '1'
+  ) {
+    return json({ error: 'missing_client_header' }, 403);
+  }
 
   for (const [method, pattern, handler] of routes) {
     if (method !== req.method) continue;
@@ -157,6 +198,8 @@ function realDeps() {
     qrSecret: process.env.QR_SECRET,
     registrationOpen: process.env.REGISTRATION_OPEN === '1',
     testModePin: process.env.TEST_MODE_PIN,
+    turnstileSecret: process.env.TURNSTILE_SECRET,
+    turnstileSiteKey: process.env.TURNSTILE_SITE_KEY,
     resendApiKey: process.env.RESEND_API_KEY,
     emailFrom: process.env.EMAIL_FROM,
     staffSessionSecret: process.env.STAFF_SESSION_SECRET,

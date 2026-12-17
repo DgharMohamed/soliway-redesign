@@ -2,7 +2,7 @@
 //
 // Pure helpers at the top are unit-tested (tests/pages.test.js); the
 // DOM section only runs in a browser. API contract (delivered):
-//   GET  /api/staff/list            -> {staff:[{id,name,role}]}
+//   GET  /api/staff/list            -> {staff:[{id,name}]}
 //   POST /api/staff/login           -> 200 {staff} + cookie | 401 | 423 | 429
 //   GET  /api/staff/me              -> {staff} | 401
 //   POST /api/staff/logout          -> 200
@@ -360,6 +360,7 @@
     attendeesTotal: 0,
     attendeesLoaded: false,
     checkinEntries: [],
+    auditEntries: [],
     teams: [],
     teamsAll: [],
     teamsByRef: {},
@@ -379,7 +380,11 @@
     var options = opts || {};
     return fetch(path, {
       method: options.method || 'GET',
-      headers: options.body ? { 'content-type': 'application/json' } : undefined,
+      // x-sw-client marks first-party staff calls; the server
+      // rejects staff POSTs without it (CSRF defense, audit M3).
+      headers: options.body
+        ? { 'content-type': 'application/json', 'x-sw-client': '1' }
+        : { 'x-sw-client': '1' },
       body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
     }).then(
@@ -462,6 +467,7 @@
     loadAttendees(true);
     loadCheckins();
     loadTeams();
+    loadAudit();
   }
 
   function enterWithStaff(staff) {
@@ -482,23 +488,20 @@
       .then(function (body) {
         var picker = $('staff-picker');
         picker.innerHTML = '';
-        // Admin page: only admin accounts can use it, so the picker
-        // lists admins only. A checkin session arriving anyway (e.g.
-        // signed in on the check-in page) still hits the 403 view.
-        (body.staff || [])
-          .filter(function (s) {
-            return s.role === 'admin';
-          })
-          .forEach(function (s) {
-            var opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = s.name + ' — admin';
-            picker.appendChild(opt);
-          });
+        // The public staff list carries id + name only (audit M7),
+        // so the picker lists every staff account by name. A
+        // checkin account signing in here still lands on the 403
+        // admin-required view after login.
+        (body.staff || []).forEach(function (s) {
+          var opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name;
+          picker.appendChild(opt);
+        });
         if (!picker.options.length) {
           var opt = document.createElement('option');
           opt.value = '';
-          opt.textContent = 'Aucun compte admin configuré';
+          opt.textContent = 'Aucun compte staff configuré';
           picker.appendChild(opt);
         }
       })
@@ -852,6 +855,46 @@
       (state.includeTest ? ' (tests inclus).' : ' (tests masqués).');
   }
 
+  // --- audit log (read-only, audit M6) ---
+
+  function loadAudit() {
+    return api('/api/admin/audit?limit=50')
+      .then(function (body) {
+        state.auditEntries = body.audit || [];
+        renderAudit();
+      })
+      .catch(function (err) {
+        if (err.status !== 401 && err.status !== 403) {
+          showAdminError('Journal d\'audit indisponible (réseau). Réessayez.');
+        }
+      });
+  }
+
+  function renderAudit() {
+    var tbody = $('audit-body');
+    tbody.innerHTML = '';
+    state.auditEntries.forEach(function (entry) {
+      var tr = document.createElement('tr');
+      function cell(label, text) {
+        var td = document.createElement('td');
+        td.setAttribute('data-label', label);
+        td.textContent = text;
+        tr.appendChild(td);
+        return td;
+      }
+      var when = entry.created_at
+        ? entry.created_at.slice(0, 10) + ' ' + formatTime(entry.created_at)
+        : '—';
+      cell('Heure', when);
+      cell('Personnel', entry.staff_name || '—');
+      cell('Action', entry.action || '—');
+      cell('Détails', entry.detail ? JSON.stringify(entry.detail) : '—');
+      tbody.appendChild(tr);
+    });
+    $('audit-count').textContent =
+      state.auditEntries.length + ' action(s) récente(s) affichée(s).';
+  }
+
   // --- hackathon teams ---
 
   function loadTeams() {
@@ -964,6 +1007,7 @@
         loadStats();
         loadAttendees(true);
         loadTeams();
+        loadAudit();
       })
       .catch(function (err) {
         btn.disabled = false;
@@ -1005,6 +1049,7 @@
       })
       .then(function () {
         btn.disabled = false;
+        loadAudit();
       });
   }
 
@@ -1041,6 +1086,7 @@
         loadStats();
         loadAttendees(true);
         loadTeams();
+        loadAudit();
       })
       .catch(function (err) {
         if (err.status !== 401 && err.status !== 403) {
@@ -1064,6 +1110,7 @@
         $('reminders-result').textContent = remindersSummaryText(body);
         showAdminError('');
         loadStats();
+        loadAudit();
       })
       .catch(function (err) {
         if (err.status !== 401 && err.status !== 403) {
@@ -1114,6 +1161,7 @@
         $('announcement-result').textContent = announcementSummaryText(body);
         showAdminError('');
         loadStats();
+        loadAudit();
       })
       .catch(function (err) {
         if (err.status !== 401 && err.status !== 403) {
@@ -1145,7 +1193,9 @@
     loadAttendees(true);
     loadCheckins();
     loadTeams();
+    loadAudit();
   });
+  $('audit-refresh').addEventListener('click', loadAudit);
   $('teams-refresh').addEventListener('click', loadTeams);
   $('checkins-day').value = defaultCheckinsDay();
   $('checkins-day').addEventListener('change', loadCheckins);

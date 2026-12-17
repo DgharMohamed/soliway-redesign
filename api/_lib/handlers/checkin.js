@@ -2,21 +2,24 @@
 //   POST /api/checkin/scan     QR payload "<reference>.<qr_token>"
 //   POST /api/checkin/manual   check in by registration_id (camera fallback)
 //   POST /api/checkin/reentry  record a same-day re-entry
-//   GET  /api/checkin/search   find attendees by name/email/reference
+//   GET  /api/checkin/search   find attendees by name/reference
 //   POST /api/checkin/walkin   staff-mode registration at the door
 //
 // Scan/manual/walk-in check-in outcomes are HTTP 200 door states
 // (welcome / already_in / wrong_day / cancelled / invalid) so the door UI
 // renders them uniformly; only auth, config, and malformed-request
 // problems use 4xx/5xx. Responses carry the attendee's name, booking
-// reference, and hackathon team — no email or phone at the door
-// (search includes email solely to tell same-named people apart).
+// reference, and hackathon team — no phone at the door, and search
+// shows only a masked email (first char + domain) to tell
+// same-named people apart (audit H5).
 //
 // "Today" is the UTC date of deps.now() (Morocco is GMT year-round). The
 // ?day= override exists for admin door drills before the event; a checkin
 // session presenting it is forbidden, never silently honored.
+import { createHash } from 'node:crypto';
 import { json } from '../http.js';
 import { requireRole } from '../auth.js';
+import { writeAudit } from '../audit.js';
 import { verifyQrToken } from '../tokens.js';
 import { EVENT_DAYS, WORKSHOP_DAY, validateRegistration } from '../validate.js';
 import {
@@ -259,6 +262,13 @@ export async function checkinReentryHandler(req, deps) {
     if (registration.status === 'cancelled') return json({ error: 'cancelled' }, 409);
     try {
       const row = await deps.db.recordReentry(registration.id, day);
+      await writeAudit(
+        deps.db,
+        staff.id,
+        'reentry',
+        { registration_id: registration.id, day, reentries: row.reentries },
+        { bestEffort: true },
+      );
       return json({ result: 'reentry_recorded', reentries: row.reentries });
     } catch (err) {
       if (err?.code === 'not_found') return json({ error: 'not_checked_in' }, 409);
@@ -270,20 +280,50 @@ export async function checkinReentryHandler(req, deps) {
 }
 
 const SEARCH_LIMIT = 10;
+// Per-staff door-search budget (audit H5): generous for a busy door,
+// useless for enumerating the attendee base. Durable (migration 010)
+// so it holds across serverless instances.
+const SEARCH_RATE_LIMIT = 30;
+const SEARCH_RATE_WINDOW_SECONDS = 10 * 60;
+
+// y•••@gmail.com: enough to tell same-named people apart at the
+// door, not enough to harvest addresses (audit H5).
+export function maskEmail(email) {
+  const value = String(email ?? '');
+  const at = value.lastIndexOf('@');
+  if (at <= 0 || at === value.length - 1) return '•••';
+  return `${value[0]}•••@${value.slice(at + 1)}`;
+}
 
 export async function checkinSearchHandler(req, deps) {
   try {
     const staff = await requireStaff(req, deps);
     const day = resolveDay(req, staff, deps);
     const q = new URL(req.url).searchParams.get('q') ?? '';
-    if (q.trim().length < 2) return json({ results: [] });
+    if (q.trim().length < 3) return json({ results: [] });
 
-    const attendees = await deps.db.searchAttendees(q);
+    const gate = await deps.db.consumeRateLimit(
+      `door_search_staff:${createHash('sha256').update(String(staff.id)).digest('hex')}`,
+      SEARCH_RATE_LIMIT,
+      SEARCH_RATE_WINDOW_SECONDS,
+      nowOf(deps).toISOString(),
+    );
+    if (!gate.allowed) {
+      await writeAudit(deps.db, staff.id, 'door_search', {
+        result_count: 0,
+        rate_limited: true,
+      });
+      return json({ error: 'rate_limited' }, 429);
+    }
+
+    // Name + reference only (audit H5): email substrings must not
+    // enumerate the attendee base from a door session.
+    const attendees = await deps.db.searchAttendees(q, { includeEmail: false });
     const results = [];
     // Team rows cached per request: teammates share one lookup, while
     // the is_leader flag still comes from each registration.
     const teamCache = new Map();
-    for (const attendee of attendees) {
+    outer: for (const attendee of attendees) {
       const registrations = await deps.db.findRegistrationsByAttendeeId(attendee.id);
       for (const registration of registrations) {
         const [days, checkin] = await Promise.all([
@@ -307,16 +347,22 @@ export async function checkinSearchHandler(req, deps) {
           registration_id: registration.id,
           reference: registration.reference,
           name: attendeeName(attendee),
-          email: attendee.email,
+          email: maskEmail(attendee.email),
           status: registration.status,
           is_test: registration.is_test === true,
           team,
           days,
           checked_in_today: checkin !== null,
         });
-        if (results.length >= SEARCH_LIMIT) return json({ results });
+        if (results.length >= SEARCH_LIMIT) break outer;
       }
     }
+    // Audit before answering (audit M6): counts only — the query text
+    // itself is never persisted.
+    await writeAudit(deps.db, staff.id, 'door_search', {
+      result_count: results.length,
+      query_length: q.trim().length,
+    });
     return json({ results });
   } catch (err) {
     return mapAuthError(err);
@@ -345,6 +391,13 @@ async function walkinTeam(deps, value, { isTest, now, day, staff }) {
     // Leader already belongs to a team: admit them against their
     // booking and let staff sort the team out manually — never
     // create a second team or duplicate members.
+    await writeAudit(
+      deps.db,
+      staff.id,
+      'walkin_duplicate',
+      { registration_id: result.registration.id, attendee_id: result.attendee.id },
+      { bestEffort: true },
+    );
     const checkin = await performCheckin(deps, result.registration, day, staff);
     return json(
       {
@@ -354,6 +407,32 @@ async function walkinTeam(deps, value, { isTest, now, day, staff }) {
         checkin,
       },
       200,
+    );
+  }
+
+  // Audit each person (audit M6): created → walkin_create; an
+  // already-registered person who received a confirmation was
+  // attached to the team → walkin_attach; one who kept their own
+  // team (manageLinks) → walkin_duplicate. Best-effort: the team
+  // already exists, so an audit outage must not fail the door.
+  const confirmationIds = new Set(result.confirmations.map((c) => c.registration.id));
+  for (const person of result.people) {
+    const action =
+      person.status === 'registered'
+        ? 'walkin_create'
+        : confirmationIds.has(person.registration.id)
+          ? 'walkin_attach'
+          : 'walkin_duplicate';
+    await writeAudit(
+      deps.db,
+      staff.id,
+      action,
+      {
+        registration_id: person.registration.id,
+        attendee_id: person.attendee.id,
+        team_id: result.team.id,
+      },
+      { bestEffort: true },
     );
   }
 
@@ -432,6 +511,13 @@ export async function checkinWalkinHandler(req, deps) {
     if (flow.kind === 'duplicate') {
       // Already registered: never create a second registration — admit
       // them against the existing booking instead.
+      await writeAudit(
+        deps.db,
+        staff.id,
+        'walkin_duplicate',
+        { registration_id: flow.registration.id, attendee_id: flow.attendee.id },
+        { bestEffort: true },
+      );
       const checkin = await performCheckin(deps, flow.registration, day, staff);
       return json(
         {
@@ -444,6 +530,13 @@ export async function checkinWalkinHandler(req, deps) {
       );
     }
 
+    await writeAudit(
+      deps.db,
+      staff.id,
+      'walkin_create',
+      { registration_id: flow.registration.id, attendee_id: flow.attendee.id },
+      { bestEffort: true },
+    );
     await enqueueConfirmationAndFire(deps, {
       registration: flow.registration,
       attendee: flow.attendee,

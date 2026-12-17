@@ -6,8 +6,11 @@ import {
   hashPin,
   verifyPinHash,
   verifyPin,
+  isValidPinForRole,
+  lockoutMsForLevel,
   issueSession,
   verifySession,
+  sessionCookieHeader,
   requireRole,
   SESSION_COOKIE,
 } from '../api/_lib/auth.js';
@@ -42,14 +45,17 @@ function makeDeps(db, now = T0, secret = SECRET) {
 const loginReq = (body, headers = {}) =>
   new Request('http://x/api/staff/login', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: { 'content-type': 'application/json', 'x-sw-client': '1', ...headers },
     body: JSON.stringify(body),
   });
 
 const reqWithCookie = (path, cookieValue, method = 'GET') =>
   new Request(`http://x${path}`, {
     method,
-    headers: cookieValue == null ? {} : { cookie: `${SESSION_COOKIE}=${cookieValue}` },
+    headers: {
+      'x-sw-client': '1',
+      ...(cookieValue == null ? {} : { cookie: `${SESSION_COOKIE}=${cookieValue}` }),
+    },
   });
 
 function cookieValueFrom(res) {
@@ -86,7 +92,7 @@ test('correct PIN logs in: 200, staff summary, exact cookie attrs', async () => 
   assert.deepEqual(body, { staff: { id: 'staff-door', name: 'Door Duty', role: 'checkin' } });
   const cookie = res.headers.get('set-cookie');
   assert.ok(cookie.startsWith(`${SESSION_COOKIE}=`));
-  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=43200']) {
+  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/', 'Max-Age=43200']) {
     assert.ok(cookie.includes(attr), `cookie missing ${attr}: ${cookie}`);
   }
   assert.ok(!JSON.stringify(body).includes('pin_hash'));
@@ -118,6 +124,20 @@ test('unknown staff_id and malformed PINs are the same generic 401', async () =>
   }
   // The four attempts against the real staff row counted as failures.
   assert.equal((await db.findStaffById('staff-door')).failed_attempts, 4);
+});
+
+test('unknown staff and locked accounts still pay one scrypt run (audit L1)', async () => {
+  const db = createFakeDb();
+  await seedStaff(db);
+  // Warm the dummy hash so the measurement is the verify itself.
+  await handleRequest(loginReq({ staff_id: 'nobody', pin: '1234' }), makeDeps(db));
+  const startedAt = Date.now();
+  const res = await handleRequest(loginReq({ staff_id: 'nobody', pin: '1234' }), makeDeps(db));
+  assert.equal(res.status, 401);
+  assert.ok(
+    Date.now() - startedAt >= 10,
+    'unknown-staff login returned suspiciously fast — dummy scrypt missing',
+  );
 });
 
 test('5 wrong PINs lock for 15 minutes; correct PIN while locked is 423', async () => {
@@ -223,17 +243,23 @@ test('rate limit beats lockout: over-limit IP gets 429 even for a locked account
   assert.deepEqual(await res.json(), { error: 'rate_limited' });
 });
 
-test('login rate limit keys on x-real-ip before x-forwarded-for', async () => {
+test('login rate limit keys on x-real-ip only — x-forwarded-for is ignored (audit M8)', async () => {
   const db = createFakeDb();
   await seedStaff(db);
-  // Exhaust the x-forwarded-for bucket.
+  // Twenty attempts with varying forwarded chains but no x-real-ip share
+  // the single 'unknown' bucket: the spoofable chain buys nothing.
   for (let i = 0; i < 20; i += 1) {
     await handleRequest(
-      loginReq({ staff_id: 'nobody', pin: '1234' }, { 'x-forwarded-for': '203.0.113.1' }),
+      loginReq({ staff_id: 'nobody', pin: '1234' }, { 'x-forwarded-for': `203.0.113.${i + 1}` }),
       makeDeps(db),
     );
   }
-  // Same forwarded chain but a distinct x-real-ip: separate bucket.
+  const shared = await handleRequest(
+    loginReq({ staff_id: 'staff-door', pin: '1234' }, { 'x-forwarded-for': '203.0.113.99' }),
+    makeDeps(db),
+  );
+  assert.equal(shared.status, 429);
+  // A distinct x-real-ip is a distinct bucket.
   const other = await handleRequest(
     loginReq(
       { staff_id: 'staff-door', pin: '1234' },
@@ -254,6 +280,107 @@ test('login rate limit keys on x-real-ip before x-forwarded-for', async () => {
     makeDeps(db),
   );
   assert.equal(limited.status, 429);
+});
+
+test('PIN policy: new PINs need 6+ digits (checkin) / 8+ (admin); legacy short PINs still verify (audit H3)', async () => {
+  assert.equal(isValidPinForRole('12345', 'checkin'), false);
+  assert.equal(isValidPinForRole('123456', 'checkin'), true);
+  assert.equal(isValidPinForRole('1234567', 'admin'), false);
+  assert.equal(isValidPinForRole('12345678', 'admin'), true);
+  assert.equal(isValidPinForRole('1234567890123', 'admin'), false);
+  assert.equal(isValidPinForRole('12a456', 'checkin'), false);
+  assert.equal(isValidPinForRole('123456', 'boss'), false);
+  // The seeded legacy 4-digit door PIN keeps verifying: the policy
+  // binds creation, not verification.
+  const db = createFakeDb();
+  await seedStaff(db);
+  const res = await handleRequest(loginReq({ staff_id: 'staff-door', pin: '1234' }), makeDeps(db));
+  assert.equal(res.status, 200);
+});
+
+test('exponential lockout: 15m → 1h → 4h → 16h → 24h cap; success resets the level (audit H3)', async () => {
+  assert.equal(lockoutMsForLevel(0), 15 * MIN);
+  assert.equal(lockoutMsForLevel(1), 60 * MIN);
+  assert.equal(lockoutMsForLevel(2), 240 * MIN);
+  assert.equal(lockoutMsForLevel(3), 960 * MIN);
+  assert.equal(lockoutMsForLevel(4), 24 * 60 * MIN);
+  assert.equal(lockoutMsForLevel(9), 24 * 60 * MIN);
+
+  const db = createFakeDb();
+  await seedStaff(db);
+  const fail5 = async (now) => {
+    for (let i = 0; i < 5; i += 1) {
+      const res = await handleRequest(
+        loginReq({ staff_id: 'staff-door', pin: '0000' }),
+        makeDeps(db, now),
+      );
+      assert.equal(res.status, 401, `failure ${i + 1} at ${now.toISOString()}`);
+    }
+  };
+
+  await fail5(T0);
+  let row = await db.findStaffById('staff-door');
+  assert.equal(row.locked_until, new Date(T0.getTime() + 15 * MIN).toISOString());
+  assert.equal(row.lockout_level, 1);
+
+  // Second lock episode (after expiry, no success in between): 1 hour.
+  const t1 = new Date(T0.getTime() + 16 * MIN);
+  await fail5(t1);
+  row = await db.findStaffById('staff-door');
+  assert.equal(row.locked_until, new Date(t1.getTime() + 60 * MIN).toISOString());
+  assert.equal(row.lockout_level, 2);
+
+  // Third episode: 4 hours.
+  const t2 = new Date(t1.getTime() + 61 * MIN);
+  await fail5(t2);
+  row = await db.findStaffById('staff-door');
+  assert.equal(row.locked_until, new Date(t2.getTime() + 240 * MIN).toISOString());
+  assert.equal(row.lockout_level, 3);
+
+  // A successful login resets failures AND the level: the next lock
+  // is back to 15 minutes.
+  const t3 = new Date(t2.getTime() + 241 * MIN);
+  const ok = await handleRequest(
+    loginReq({ staff_id: 'staff-door', pin: '1234' }),
+    makeDeps(db, t3),
+  );
+  assert.equal(ok.status, 200);
+  row = await db.findStaffById('staff-door');
+  assert.equal(row.failed_attempts, 0);
+  assert.equal(row.lockout_level, 0);
+  await fail5(t3);
+  row = await db.findStaffById('staff-door');
+  assert.equal(row.locked_until, new Date(t3.getTime() + 15 * MIN).toISOString());
+  assert.equal(row.lockout_level, 1);
+});
+
+test('login attempts write audit rows: failure, lockout, locked, success (audit M6)', async () => {
+  const db = createFakeDb();
+  await seedStaff(db);
+  for (let i = 0; i < 5; i += 1) {
+    await handleRequest(loginReq({ staff_id: 'staff-door', pin: '0000' }), makeDeps(db));
+  }
+  await handleRequest(
+    loginReq({ staff_id: 'staff-door', pin: '1234' }),
+    makeDeps(db, new Date(T0.getTime() + MIN)),
+  );
+  const ok = await handleRequest(
+    loginReq({ staff_id: 'staff-door', pin: '1234' }),
+    makeDeps(db, new Date(T0.getTime() + 16 * MIN)),
+  );
+  assert.equal(ok.status, 200);
+
+  const audit = await db.listAuditLog(50);
+  const actions = audit.map((r) => r.action);
+  assert.equal(actions.filter((a) => a === 'staff_login_failure').length, 5);
+  assert.equal(actions.filter((a) => a === 'staff_lockout').length, 1);
+  assert.equal(actions.filter((a) => a === 'staff_login_locked').length, 1);
+  assert.equal(actions.filter((a) => a === 'staff_login_success').length, 1);
+  assert.ok(audit.every((r) => r.staff_id === 'staff-door'));
+  assert.ok(audit.every((r) => r.staff_name === 'Door Duty'));
+  // Details carry no PIN material.
+  assert.ok(!JSON.stringify(audit).includes('0000'));
+  assert.ok(!JSON.stringify(audit).includes('1234'));
 });
 
 test('login rate limit: 21st attempt in an hour is 429', async () => {
@@ -391,15 +518,77 @@ test('verifySession round-trips and rejects wrong-secret values', async () => {
 test('verifyPin applies lockout bookkeeping directly', async () => {
   const db = createFakeDb();
   await seedStaff(db);
-  assert.deepEqual(await verifyPin(db, 'nobody', '1234', T0), { ok: false, reason: 'invalid' });
+  const unknown = await verifyPin(db, 'nobody', '1234', T0);
+  assert.equal(unknown.ok, false);
+  assert.equal(unknown.reason, 'invalid');
+  assert.equal(unknown.staffId, null);
   const ok = await verifyPin(db, 'staff-door', '1234', T0);
   assert.equal(ok.ok, true);
   assert.equal(ok.staff.id, 'staff-door');
 });
 
+test('session version: logout revokes the issued cookie; a fresh login works (audit M2)', async () => {
+  const db = createFakeDb();
+  await seedStaff(db);
+  const deps = makeDeps(db);
+  const login = await handleRequest(loginReq({ staff_id: 'staff-door', pin: '1234' }), deps);
+  const value = cookieValueFrom(login);
+  assert.ok(value);
+  const meBefore = await handleRequest(reqWithCookie('/api/staff/me', value), deps);
+  assert.equal(meBefore.status, 200);
+
+  const logout = await handleRequest(reqWithCookie('/api/staff/logout', value, 'POST'), deps);
+  assert.equal(logout.status, 200);
+  // The copied cookie is dead server-side now, not just cleared locally.
+  const meAfter = await handleRequest(reqWithCookie('/api/staff/me', value), deps);
+  assert.equal(meAfter.status, 401);
+  assert.equal((await db.findStaffById('staff-door')).session_version, 2);
+
+  const relogin = await handleRequest(loginReq({ staff_id: 'staff-door', pin: '1234' }), deps);
+  assert.equal(relogin.status, 200);
+  const fresh = cookieValueFrom(relogin);
+  assert.notEqual(fresh, value);
+  const meFresh = await handleRequest(reqWithCookie('/api/staff/me', fresh), deps);
+  assert.equal(meFresh.status, 200);
+});
+
+test('session version: a version bump by any path invalidates older cookies (audit M2)', async () => {
+  const db = createFakeDb();
+  const { door } = await seedStaff(db);
+  const deps = makeDeps(db);
+  const cookie = issueSession(door, SECRET, T0);
+  await db.bumpStaffSessionVersion('staff-door');
+  await assert.rejects(
+    () => requireRole(reqWithCookie('/x', cookie), 'checkin', deps),
+    (err) => err.status === 401,
+  );
+  // A payload without a version (pre-Wave-B cookie shape) is rejected.
+  const legacy = verifySession(cookie, SECRET, T0);
+  assert.equal(legacy.sv, 1);
+});
+
+test('session TTL: admin sessions live 4h, checkin 12h (audit M2)', async () => {
+  const db = createFakeDb();
+  const { door, boss } = await seedStaff(db);
+  const bossPayload = verifySession(issueSession(boss, SECRET, T0), SECRET, T0);
+  assert.equal(bossPayload.exp, Math.floor(T0.getTime() / 1000) + 4 * 3600);
+  const doorPayload = verifySession(issueSession(door, SECRET, T0), SECRET, T0);
+  assert.equal(doorPayload.exp, Math.floor(T0.getTime() / 1000) + 12 * 3600);
+  assert.ok(sessionCookieHeader('v', boss).includes('Max-Age=14400'));
+  assert.ok(sessionCookieHeader('v', door).includes('Max-Age=43200'));
+  // The admin cookie is dead at 4h even though a checkin cookie lives on.
+  const deps = makeDeps(db, new Date(T0.getTime() + 4 * 60 * MIN));
+  await assert.rejects(
+    () => requireRole(reqWithCookie('/x', issueSession(boss, SECRET, T0)), 'admin', deps),
+    (err) => err.status === 401,
+  );
+  const staff = await requireRole(reqWithCookie('/x', issueSession(door, SECRET, T0)), 'checkin', deps);
+  assert.equal(staff.id, 'staff-door');
+});
+
 // --- list / me / logout endpoints ---
 
-test('GET /api/staff/list returns id+name+role and never hashes', async () => {
+test('GET /api/staff/list returns id+name only — no role, no hashes (audit M7)', async () => {
   const db = createFakeDb();
   await seedStaff(db);
   const res = await handleRequest(new Request('http://x/api/staff/list'), makeDeps(db));
@@ -409,8 +598,8 @@ test('GET /api/staff/list returns id+name+role and never hashes', async () => {
   assert.ok(!text.includes('scrypt$'));
   assert.deepEqual(JSON.parse(text), {
     staff: [
-      { id: 'staff-door', name: 'Door Duty', role: 'checkin' },
-      { id: 'staff-admin', name: 'Organizer', role: 'admin' },
+      { id: 'staff-door', name: 'Door Duty' },
+      { id: 'staff-admin', name: 'Organizer' },
     ],
   });
 });

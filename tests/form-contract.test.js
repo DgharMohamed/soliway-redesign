@@ -101,6 +101,43 @@ test('buildRegisterPayload maps form values to the API body', () => {
   assert.equal(payload.locale, 'fr');
 });
 
+test('buildRegisterPayload attaches the Turnstile token only when provided (audit H7)', () => {
+  const { buildRegisterPayload } = helpers();
+  const values = {
+    first_name: 'Amina',
+    last_name: 'El Amrani',
+    email: 'amina@example.ma',
+    phone: '+212 600 000 000',
+    city: 'Tanger',
+    profile: 'student',
+    organization: '',
+    days: ['2027-04-13'],
+    consent: true,
+    website: '',
+    locale: 'fr',
+  };
+  assert.equal('turnstile_token' in buildRegisterPayload(values), false);
+  assert.equal(
+    buildRegisterPayload(values, { turnstileToken: 'tok-9' }).turnstile_token,
+    'tok-9',
+  );
+});
+
+test('registration pages carry hidden Turnstile slots + config-driven widget (audit H7)', () => {
+  for (const [name, html] of [
+    ['FR', fr],
+    ['EN', en],
+  ]) {
+    assert.ok(html.includes('id="turnstile-register"'), `${name} missing register slot`);
+    assert.ok(html.includes('id="turnstile-resend"'), `${name} missing resend slot`);
+    assert.ok(html.includes('captchaFailed'), `${name} missing captchaFailed string`);
+  }
+  const js = readFileSync(new URL('../frontend/assets/js/registration.js', import.meta.url), 'utf8');
+  assert.ok(js.includes("fetch('/api/config')"), 'config probe missing');
+  assert.ok(js.includes('challenges.cloudflare.com/turnstile/v0/api.js'), 'widget script missing');
+  assert.ok(js.includes("r.body.error === 'captcha_failed'"), 'captcha error branch missing');
+});
+
 test('buildRegisterPayload drops workshop picks when Day 2 is not selected', () => {
   const { buildRegisterPayload } = helpers();
   const payload = buildRegisterPayload({
@@ -701,9 +738,13 @@ for (const [label, html] of [
   });
 }
 
-test('duplicate-member confirmation copy matches the approved wording', () => {
-  assert.ok(fr.includes("teamAlreadyRegistered: 'Déjà inscrit — lien de gestion envoyé par e-mail'"));
-  assert.ok(en.includes("teamAlreadyRegistered: 'Already registered — manage link sent by email'"));
+test('team confirmation copy is uniform for every member (audit H2)', () => {
+  // No wording may distinguish a duplicate member from a fresh one:
+  // every member row reads the same e-mail-sent line.
+  assert.ok(fr.includes("teamEmailSent: 'E-mail envoyé ✓'"));
+  assert.ok(en.includes("teamEmailSent: 'E-mail sent ✓'"));
+  assert.equal(fr.includes('teamAlreadyRegistered'), false);
+  assert.equal(en.includes('teamAlreadyRegistered'), false);
   assert.ok(fr.includes("qrSent: 'QR envoyé ✓'"));
   assert.ok(en.includes("qrSent: 'QR sent ✓'"));
 });
