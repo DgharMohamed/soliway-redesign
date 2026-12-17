@@ -828,7 +828,11 @@ export function createDb(client, { pageSize = 1000 } = {}) {
         let query = client
           .from('registrations')
           .select(
-            'id, attendee_id, reference, status, is_test, created_at, team_id, is_team_leader, teams(name), attendees(first_name, last_name, email, phone, city, profile, organization, locale, consent_at), registration_days(day), workshop_choices(workshop_id, slot)',
+            // teams embed needs the FK hint: registrations<->teams has two
+            // relationships (team_id and teams.leader_registration_id), so a
+            // bare teams(name) embed is ambiguous and PostgREST rejects it
+            // (root cause of the silent 2026-12-17 backup failure).
+            'id, attendee_id, reference, status, is_test, created_at, team_id, is_team_leader, teams!team_id(name), attendees(first_name, last_name, email, phone, city, profile, organization, locale, consent_at), registration_days(day), workshop_choices(workshop_id, slot)',
           );
         if (!includeTest) query = query.eq('is_test', false);
         return query.order('reference').order('id');

@@ -700,7 +700,17 @@ async function uploadBackupToStorage(deps, filename, csv) {
         body: csv,
       },
     );
-    return res?.ok === true;
+    if (res?.ok === true) return true;
+    // A non-2xx storage answer must not fail silently (2026-12-17:
+    // first cron run produced no backup and no log line).
+    let detail = '';
+    try {
+      detail = (await res.text()).slice(0, 200);
+    } catch {
+      // body unreadable; the status alone still helps
+    }
+    console.error(`backup storage upload rejected: HTTP ${res?.status} ${detail}`);
+    return false;
   } catch (err) {
     console.error(`backup storage upload failed: ${err.message}`);
     return false;
@@ -791,11 +801,13 @@ export async function cronDailyHandler(req, deps) {
   }
 
   let backup = 'failed';
+  let backupError = null;
   try {
     backup = await runBackup(deps, date);
   } catch (err) {
+    backupError = err.message;
     console.error(`cron backup failed: ${err.message}`);
   }
 
-  return json({ keepalive, outbox, backup, date });
+  return json({ keepalive, outbox, backup, ...(backupError ? { backup_error: backupError } : {}), date });
 }

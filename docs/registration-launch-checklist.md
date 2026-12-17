@@ -323,6 +323,29 @@ Set in the soli-ways.online Vercel project (Production) — **done 2026-12-16** 
       history). Next morning, check the `backups` bucket (or the
       backup email) for `registrations-YYYY-MM-DD.csv` — automated
       check scheduled for 17 Dec 2026 morning.
+      **First-run check 2026-12-17: backup did NOT land.** The
+      `backups` bucket was empty at 05:38 UTC (no
+      `registrations-2026-12-17.csv`, no `registrations-*.csv` at
+      all). Vercel metrics show the cron fired once at ~03:57 UTC
+      (Hobby timing within the hour), returned HTTP 200 with no
+      function errors, and made 4 Supabase calls with no email-API
+      call — a silent application-level no-backup, not a missed
+      schedule or 5XX. Runtime logs for the run were already gone
+      (Hobby 1-hour retention: "You have reached your 1 hour of
+      maximum retention limit."), so no application error text
+      survives. The Zoho backup-email fallback check was blocked
+      by a Zoho sign-in one-time code sent to
+      soli-ways@soli-ways.online itself. `/api/health` returned
+      `{"ok":true}` and `/api/availability` returned 6 workshops
+      the same morning.
+- [ ] Daily backup lands: after a 03:00 UTC run,
+      `registrations-YYYY-MM-DD.csv` appears in the `backups`
+      bucket (or the backup email arrives) with a plausible size.
+      Failed the first check on 2026-12-17 (see above) — diagnose
+      why the handler returned 200 without backing up (inspect the
+      cron code path / env, check logs within 1 hour of a run, or
+      add persistent run logging), fix, and re-verify on the next
+      run before ticking this.
 
 ## 5. Staff PIN issuance
 

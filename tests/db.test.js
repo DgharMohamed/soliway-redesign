@@ -459,6 +459,16 @@ test('purgeTestData removes test registrations and their dependents only', async
   assert.equal(await db.findCheckin(testReg.id, '2027-04-13'), null);
 });
 
+test('exportRows teams embed carries the FK hint (PostgREST ambiguity guard)', async () => {
+  // registrations<->teams has two relationships (team_id +
+  // teams.leader_registration_id); a bare teams(name) embed is rejected
+  // by PostgREST and silently killed the 2026-12-17 nightly backup.
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../api/_lib/db.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('teams!team_id(name)'), 'exportRows must hint the team_id FK');
+  assert.ok(!source.includes(', teams(name)'), 'bare teams(name) embed must not return');
+});
+
 test('exportRows includeTest option, listCheckins, and email status counts', async () => {
   const db = createFakeDb();
   const a = await db.createAttendee({ email: 'a@x.ma', consent_at: '2027-03-20T10:00:00.000Z' });
