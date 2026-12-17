@@ -580,6 +580,12 @@ try {
   check('C: segmented starts at 2 membres', docR.getElementById('team-size-seg-2').getAttribute('aria-pressed') === 'true' && docR.getElementById('team-size-seg-3').getAttribute('aria-pressed') === 'false');
   docR.getElementById('team-size-seg-3').click();
   check('C: segmented 3 reveals member 3 + focuses its first field', docR.querySelector('input[name="team_size"][value="3"]').checked === true && docR.getElementById('member-2-card').hidden === false && docR.getElementById('member-2').hidden === false && docR.activeElement === docR.getElementById('m2-first_name'));
+  // Member profile is chips like the leader's (owner remark 2026-12-16):
+  // tapping a member chip drives the hidden select + pressed state.
+  const m1chip = docR.querySelector('[data-profile-for="m1-profile"] [data-profile="developer"]');
+  check('C: member profile chips exist', Boolean(m1chip) && docR.getElementById('m1-profile').classList.contains('visually-hidden'));
+  if (m1chip) m1chip.click();
+  check('C: member chip sets hidden select + pressed', docR.getElementById('m1-profile').value === 'developer' && m1chip.getAttribute('aria-pressed') === 'true');
   check('C: segmented 3 pressed state syncs', docR.getElementById('team-size-seg-3').getAttribute('aria-pressed') === 'true' && docR.getElementById('team-size-seg-2').getAttribute('aria-pressed') === 'false');
   docR.getElementById('team-size-seg-2').click();
   check('C: segmented 2 hides member 3, payload size back to 2', docR.querySelector('input[name="team_size"][value="2"]').checked === true && docR.getElementById('member-2-card').hidden === true && docR.getElementById('team-size-seg-2').getAttribute('aria-pressed') === 'true');

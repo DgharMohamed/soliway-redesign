@@ -1752,14 +1752,17 @@
     });
   }
 
+  // Every profile field (leader + team members) is a chip group
+  // driving a visually-hidden select (data-profile-for = select id).
   function syncProfileChips() {
-    var select = $('f-profile');
-    var container = $('profile-chips');
-    if (!select || !container) return;
-    container.querySelectorAll('[data-profile]').forEach(function (btn) {
-      var active = btn.getAttribute('data-profile') === select.value;
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      btn.classList.toggle('is-selected', active);
+    form.querySelectorAll('[data-profile-for]').forEach(function (container) {
+      var select = $(container.getAttribute('data-profile-for'));
+      if (!select) return;
+      container.querySelectorAll('[data-profile]').forEach(function (btn) {
+        var active = btn.getAttribute('data-profile') === select.value;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('is-selected', active);
+      });
     });
   }
 
@@ -2157,12 +2160,16 @@
         syncTeamSection();
         applyMemberCollapseLabels();
       }
-      // The leader profile select is visually hidden behind its
-      // chips — focus the first chip, the visible control.
-      var el =
-        field === 'profile'
-          ? form.querySelector('#profile-chips [data-profile]')
-          : inputForField(field);
+      // Profile selects are visually hidden behind their chips —
+      // focus the first chip, the visible control.
+      var el = null;
+      if (field === 'profile') {
+        el = form.querySelector('#profile-chips [data-profile]');
+      } else if (parts && parts.name === 'profile') {
+        el = form.querySelector('[data-profile-for="m' + (parts.index + 1) + '-profile"] [data-profile]');
+      } else {
+        el = inputForField(field);
+      }
       if (el && !el.disabled) {
         el.focus();
         return true;
@@ -2236,7 +2243,7 @@
 
   function onFormChange(event) {
     syncCardSelection();
-    if (event.target === $('f-profile')) syncProfileChips();
+    if (event.target && /^(f|m[12])-profile$/.test(event.target.id || '')) syncProfileChips();
     if (manageToken) {
       manageJustSaved = false;
       refreshManageState();
@@ -2271,10 +2278,13 @@
   function onProfileChipClick(event) {
     var btn = event.target && event.target.closest ? event.target.closest('[data-profile]') : null;
     if (!btn) return;
-    var select = $('f-profile');
+    var container = btn.closest ? btn.closest('[data-profile-for]') : null;
+    if (!container) return;
+    var select = $(container.getAttribute('data-profile-for'));
     if (!select || select.disabled) return;
     select.value = btn.getAttribute('data-profile');
-    touchedFields.profile = true;
+    var key = fieldKeyForInput(select);
+    if (key) touchedFields[key] = true;
     syncProfileChips();
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
@@ -2286,8 +2296,9 @@
     form.addEventListener('change', onFormChange);
     form.addEventListener('focusout', onFormFocusOut);
     form.addEventListener('click', onFormClick);
-    var chips = $('profile-chips');
-    if (chips) chips.addEventListener('click', onProfileChipClick);
+    form.querySelectorAll('[data-profile-for]').forEach(function (group) {
+      group.addEventListener('click', onProfileChipClick);
+    });
     var collapseBtn = $('coords-collapse-btn');
     if (collapseBtn) collapseBtn.addEventListener('click', collapseCoords);
     var editBtn = $('coords-edit-btn');

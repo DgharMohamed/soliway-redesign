@@ -273,8 +273,8 @@
               <p class="field-error" id="wi-err-city" hidden></p>
             </div>
             <div class="field">
-              <label for="wi-profile">Profil</label>
-              <select id="wi-profile" name="profile" required>
+              <label id="wi-profile-label" for="wi-profile">Profil</label>
+              <div class="profile-chips" data-profile-for="wi-profile" role="group" aria-labelledby="wi-profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" id="wi-profile" name="profile" required aria-label="Profil">
                 <option value="">Choisissez le profil</option>
                 <option value="student">Étudiant·e</option>
                 <option value="developer">Développeur·se</option>
@@ -353,8 +353,8 @@
                   <p class="field-error" id="wi-err-m0-city" hidden></p>
                 </div>
                 <div class="field">
-                  <label for="wi-m0-profile">Profil</label>
-                  <select id="wi-m0-profile">
+                  <label id="wi-m0-profile-label" for="wi-m0-profile">Profil</label>
+                  <div class="profile-chips" data-profile-for="wi-m0-profile" role="group" aria-labelledby="wi-m0-profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" id="wi-m0-profile" aria-label="Profil">
                     <option value="">Choisissez le profil</option>
                     <option value="student">Étudiant·e</option>
                     <option value="developer">Développeur·se</option>
@@ -405,8 +405,8 @@
                   <p class="field-error" id="wi-err-m1-city" hidden></p>
                 </div>
                 <div class="field">
-                  <label for="wi-m1-profile">Profil</label>
-                  <select id="wi-m1-profile">
+                  <label id="wi-m1-profile-label" for="wi-m1-profile">Profil</label>
+                  <div class="profile-chips" data-profile-for="wi-m1-profile" role="group" aria-labelledby="wi-m1-profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" id="wi-m1-profile" aria-label="Profil">
                     <option value="">Choisissez le profil</option>
                     <option value="student">Étudiant·e</option>
                     <option value="developer">Développeur·se</option>
@@ -445,6 +445,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/checkin.js?v=20261216d"></script>
+  <script src="/assets/js/checkin.js?v=20261216e"></script>
 </body>
 </html>

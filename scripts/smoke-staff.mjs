@@ -360,6 +360,10 @@ try {
   day4b.checked = true;
   day4b.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
   check('door: roster add slot shown at size 2', doc.getElementById('wi-add-member').hidden === false);
+  const wiChip = doc.querySelector('[data-profile-for="wi-m0-profile"] [data-profile="student"]');
+  check('door: walk-in member profile chips exist', Boolean(wiChip) && doc.getElementById('wi-m0-profile').classList.contains('visually-hidden'));
+  if (wiChip) wiChip.click();
+  check('door: walk-in chip sets hidden select + pressed', doc.getElementById('wi-m0-profile').value === 'student' && wiChip.getAttribute('aria-pressed') === 'true');
   check('door: segmented starts at 2 membres', doc.getElementById('wi-team-size-seg-2').getAttribute('aria-pressed') === 'true' && doc.getElementById('wi-team-size-seg-3').getAttribute('aria-pressed') === 'false');
   doc.getElementById('wi-team-size-seg-3').click();
   await sleep(200);

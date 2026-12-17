@@ -417,7 +417,7 @@
               <label for="f-city">Ville</label>
               <input id="f-city" name="city" type="text" autocomplete="address-level2" maxlength="100" required aria-describedby="err-city">
               <p class="field-error" id="err-city" hidden></p>
-            </div><div class="field field-wide"><span class="field-label" id="profile-label">Profil</span><div class="profile-chips" id="profile-chips" role="group" aria-labelledby="profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" id="f-profile" name="profile" required aria-label="Profil" aria-describedby="err-profile">
+            </div><div class="field field-wide"><span class="field-label" id="profile-label">Profil</span><div class="profile-chips" id="profile-chips" data-profile-for="f-profile" role="group" aria-labelledby="profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" id="f-profile" name="profile" required aria-label="Profil" aria-describedby="err-profile">
                 <option value="">Choisissez votre profil</option>
                 <option value="student">Étudiant·e</option>
                 <option value="developer">Développeur·se</option>
@@ -469,8 +469,8 @@
                   <p class="field-error" id="err-m1-city" hidden></p>
                 </div>
                 <div class="field">
-                  <label for="m1-profile">Profil</label>
-                  <select autocomplete="off" id="m1-profile" name="m1_profile" aria-describedby="err-m1-profile">
+                  <span class="field-label" id="m1-profile-label">Profil</span>
+                  <div class="profile-chips" data-profile-for="m1-profile" role="group" aria-labelledby="m1-profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" autocomplete="off" id="m1-profile" name="m1_profile" aria-label="Profil" aria-describedby="err-m1-profile">
                     <option value="">Choisissez son profil</option>
                     <option value="student">Étudiant·e</option>
                     <option value="developer">Développeur·se</option>
@@ -510,8 +510,8 @@
                   <p class="field-error" id="err-m2-city" hidden></p>
                 </div>
                 <div class="field">
-                  <label for="m2-profile">Profil</label>
-                  <select autocomplete="off" id="m2-profile" name="m2_profile" aria-describedby="err-m2-profile">
+                  <span class="field-label" id="m2-profile-label">Profil</span>
+                  <div class="profile-chips" data-profile-for="m2-profile" role="group" aria-labelledby="m2-profile-label"><button type="button" class="chip" data-profile="student" aria-pressed="false">Étudiant·e</button><button type="button" class="chip" data-profile="developer" aria-pressed="false">Développeur·se</button><button type="button" class="chip" data-profile="designer" aria-pressed="false">Designer</button><button type="button" class="chip" data-profile="startup" aria-pressed="false">Startup / entrepreneur·e</button><button type="button" class="chip" data-profile="other" aria-pressed="false">Autre</button></div><select class="visually-hidden" tabindex="-1" autocomplete="off" id="m2-profile" name="m2_profile" aria-label="Profil" aria-describedby="err-m2-profile">
                     <option value="">Choisissez son profil</option>
                     <option value="student">Étudiant·e</option>
                     <option value="developer">Développeur·se</option>
@@ -728,6 +728,6 @@
       }
     };
   </script>
-  <script src="/assets/js/registration.js?v=20261216d"></script>
+  <script src="/assets/js/registration.js?v=20261216e"></script>
 </body>
 </html>

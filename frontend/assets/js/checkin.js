@@ -1495,8 +1495,23 @@
     summary.focus();
   }
 
+  // Walk-in profile fields are chip groups driving hidden selects
+  // (same pattern as the public form).
+  function syncWalkinProfileChips() {
+    document.querySelectorAll('[data-profile-for]').forEach(function (group) {
+      var select = $(group.getAttribute('data-profile-for'));
+      if (!select) return;
+      group.querySelectorAll('[data-profile]').forEach(function (btn) {
+        var active = btn.getAttribute('data-profile') === select.value;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('is-selected', active);
+      });
+    });
+  }
+
   function resetWalkinForm() {
     $('walkin-form').reset();
+    syncWalkinProfileChips();
     showWalkinErrors([]);
     syncWalkinWorkshops();
     syncWalkinTeam();
@@ -1711,6 +1726,17 @@
     hide($('walkin-section'));
     show($('scan-section'));
     startCamera();
+  });
+  document.querySelectorAll('[data-profile-for]').forEach(function (group) {
+    group.addEventListener('click', function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest('[data-profile]') : null;
+      if (!btn) return;
+      var select = $(group.getAttribute('data-profile-for'));
+      if (!select) return;
+      select.value = btn.getAttribute('data-profile');
+      syncWalkinProfileChips();
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
   });
   $('walkin-form').addEventListener('submit', submitWalkin);
   document.querySelectorAll('input[name="wi-days[]"]').forEach(function (el) {
