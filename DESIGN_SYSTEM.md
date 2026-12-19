@@ -1,328 +1,361 @@
-# SOLIWAYS 2027 — Complete Design System Extraction
+# SOLIWAYS 2027 — Design System
 
-> **Snapshot:** Verified against the working tree on **2026-12-19 at 15:11 local time** (includes all uncommitted work).
-> **Redesign settled:** the working tree was rebuilt concurrently during extraction (14:22–15:05) from a rounded "Framer/bento" iteration into a sharp **"Digitalist Studio Editorial"** (Swiss-editorial) system across both landings and all subpages/apps (`framer-redesign.css`, `editorial-subpages.css`, `motion.js`, `header.js`, regenerated atelier images). The final edits at 15:03–15:05 compacted proportions (1240px container, 60px header, tighter display scales, smaller section rhythm) and updated `index.html`/`en.html` so the atelier-card markup now uses the `.ed-atelier-card--*` modifiers and overlay components already styled in CSS. No mid-flight mismatch remains between landing markup and CSS; residual inconsistencies are listed in §11.2.
-> **Relationship to existing docs:** `DESIGN.md` and `.impeccable/design.json` (generated 14:15–14:16, before the redesign) were **left untouched**. They describe a pre-redesign three-dialect system (`.soli-topbar` nav, glowing rounded cards) and contain inaccuracies corrected in §11.1. This document supersedes them.
+> **Snapshot:** live `frontend/` tree, 19 December 2026, quiescent since **15:39:07 UTC** (no file changes after the centered-hero landing update).
+> **Scope:** all shipped pages (FR + EN), the shared editorial layer, the landing motion layer, the registration / admin / check-in apps, the 404 page, the UI kit, and the legacy charte/Tailwind foundation.
+> **Status of this file:** full end-to-end extraction that supersedes the older `DESIGN.md` and `.impeccable/design.json` snapshots (those were left untouched), and replaces the previous 15:18 draft of `DESIGN_SYSTEM.md`.
+> **Method:** source-level inventory and rule extraction from live HTML, CSS and JS. No production file was modified and no screenshot/browser session was used.
+
+---
+
+## Table of Contents
+
+- [0. System at a Glance](#0-system-at-a-glance)
+- [1. Source Map & Inventory](#1-source-map--inventory)
+- [2. Brand Foundations](#2-brand-foundations)
+- [3. Color System](#3-color-system)
+- [4. Typography](#4-typography)
+- [5. Space, Layout & Breakpoints](#5-space-layout--breakpoints)
+- [6. Shape, Elevation, Rules & Atmosphere](#6-shape-elevation-rules--atmosphere)
+- [7. Motion & Interaction](#7-motion--interaction)
+- [8. Component Library](#8-component-library)
+- [9. Page Archetypes](#9-page-archetypes)
+- [10. Accessibility](#10-accessibility)
+- [11. Drift, Reconciliation & Canonical Token Proposal](#11-drift-reconciliation--canonical-token-proposal)
+- [12. Quick Reference](#12-quick-reference)
 
 ---
 
 ## 0. System at a Glance
 
-| Dimension | Canonical answer (current working tree) |
+SOLIWAYS 2027 is a **dark-only, Swiss-editorial event system** ("Digitalist Studio Editorial"): deep layered navy, hairline rules, square corners, monumental Inter headlines, monospace metadata labels, Manrope reading text, and restrained turquoise signal color. It is an editorial magazine/grid language applied to an event site, not a generic SaaS dashboard.
+
+The most recent redesign wave (19 Dec, 14:22–15:39 UTC) replaced the earlier rounded/glass Framer-style landing with a **centered keynote hero stage** and introduced shared **wave-3 editorial components** for the programme, themes and hackathon subpages. The apps and legacy subpages were re-skinned from the top by a shared override stylesheet, creating a layered system with a deliberate editorial surface and residual legacy geometry underneath (documented in §11).
+
+### 0.1 Five live layers
+
+| Layer | Authoritative files | Applied to | Character |
+| :--- | :--- | :--- | :--- |
+| **1. Landing editorial + motion** | `assets/css/framer-redesign.css`, `assets/js/motion.js`, `assets/js/app.js` | `index.html`, `en.html` | Complete redesign: centered hero, ledger countdown, GSAP/Lenis motion, command palette, interactive gallery, ruled sections |
+| **2. Shared editorial subpage layer** | `assets/css/editorial-subpages.css` (loads last) | all editorial subpages, registration, admin, check-in, 404 | Mirrors landing tokens as `--ed-*`; supplies fixed header/drawer/footer/progress chrome; overrides legacy cards, inputs, buttons and pills to square editorial geometry; adds wave-3 atelier cards, day timeline panels, hackathon hero/cards and zero-JS FAQ |
+| **3. Legacy page shells / inline CSS** | per-page `<style>` blocks in every subpage and app (3.2–18.9 KB) | all non-landing pages except 404 | Pre-redesign tokens (`--line`, `--muted`, `--teal`, `--input-bg`…), rounded cards/inputs, gradient page background. Overridden visually by layer 2 but still supplies layout, hidden-state and app-specific rules |
+| **4. App DOM + behavior** | `inscription.html`, `en/registration.html`, `admin.html`, `checkin.html` + `registration.js`, `admin.js`, `checkin.js` | registration, staff admin, door check-in | Sticky form pill nav, progress rail, interactive validation, summary/manage panels, camera scanner, outcome tones, walk-in form. DOM IDs/ARIA are the contract; `header.js` adds the editorial header drawer |
+| **5. Legacy foundation, kit & docs** | `assets/css/input.css`, generated `assets/css/app.css`, `tailwind.config.js`, `ui-kit/` (22 components + gallery + charte page), `ui-kit/charte-graphique/charte.md`, `ui-kit/components-manifest.yaml` | UI kit preview only; `app.css` utilities still load on every page | Pre-redesign palette tokens, rounded/glow Tailwind language, `.soli-*` header markup (not used by shipped pages except the kit's Navbar preview) |
+
+### 0.2 Signature design moves
+
+1. **Three-tier navy depth** — base `#0b1323`, alternate `#0e1729`, deep `#080f1d`, raised surface `#131f35`; no pure black, no light mode, no soft page gradients on the editorial layer.
+2. **Turquoise restraint** — `#25a6ac` is the structural brand mid-tone, `#42d5cf` is the high-signal focal accent, `#0e7c82` / `#0b6b72` is the only filled CTA background that passes AA with white ink.
+3. **Sharp editorial geometry** — zero border radius on landing and editorial overrides; full-bleed hairline borders, ruled rows and ledger strips; mono uppercase kickers (`01 — À propos` … `10 — Infos & FAQ`); index numerals; arrows `→ ↗ ↑`.
+4. **Typographic hierarchy** — Inter 800–900 for display/headings, Manrope 400–700 for body, `ui-monospace` for metadata/labels/numbers. No serif, no display script.
+5. **Fixed editorial chrome** — 60 px fixed header, 2 px top scroll-progress hairline, 68 px top mobile drawer, 1240 px header/landing container, 1180 px subpage `.wrap`, four-column footer.
+6. **Atmosphere without softness** — film grain at 2.5–2.8 % opacity, 1.5 px gradient beam sweeping focal panels, white shimmer sweep on the hero year, 64 px architectural hero grid fading radially, 24 px dot grid, blue/violet color washes, cursor-tracked spotlight sheen on cards, image scrims.
+7. **Motion is layer-specific** — GSAP 3.12.7 + ScrollTrigger + Lenis 1.1.20 + Alpine 3.14.3 run only on the two landings. Subpages use `header.js` (drawer/progress) and CSS only. Registration/admin/check-in deliberately disable CSS transitions and smooth scrolling (`transition: none !important; scroll-behavior: auto !important`).
+8. **Bilingual parity** — FR is primary; EN pages mirror structure and tokens. Every shipped editorial page has a language switch in header and drawer.
+
+### 0.3 Health snapshot
+
+| Dimension | State |
 | :--- | :--- |
-| **Brand** | SOLIWAYS 2027 — 4-day IT event & web hackathon, SOLICODE Tanger (Morocco), 13–16 April 2027; official opening 13 April 2027, 14:00 Morocco time (GMT) |
-| **Creative North Star** | **"Digitalist Studio Editorial"** — Swiss-editorial architecture over the official palette: flat midnight-navy canvas, hairline ruled grids, square corners (radius 0), monumental uppercase Inter 900, monospace metadata, teal signal accents, no glass/glow decoration on the landing |
-| **Default mode** | Dark only (`color-scheme: dark`); light tokens exist in Tailwind/charte but no shipped page renders light |
-| **Display font** | `Inter` (400–900); landings H1 900 uppercase, H2 900, subpage H1 900 uppercase |
-| **Body / UI font** | `Manrope` (400–700) |
-| **Mono font** | `ui-monospace, Menlo, monospace` — first-class editorial voice: kickers, ledgers, labels, marquee separators, gallery captions, FAQ plus, footer headings |
-| **Brand teal ladder** | `#25A6AC` (token/scrollbar/brand) → `#42D5CF` (luminous UI signal) → `#0E7C82` / `#0B6B72` (white-text CTA) |
-| **Canvas** | Landing `#0B1323` · alt sections `#0D1424` · footer `#0B101C` · marquee `#101828` · emblem box `#162036` · subpages/apps `#0B1323` (flat, via override) |
-| **Signature geometry** | **Square corners** on the landing, subpages, apps, inputs, buttons, chips, panels (editorial override), lightbox, back-to-top; 1px hairline rules in `rgba(148,163,184,.2)`; 3px teal underline/marquee/rule accents |
-| **Signature motion** | Hairline scroll-progress bar, editorial header scroll state, masked hero line reveal, Lenis inertial scroll, GSAP scrub parallax (hero/CTA/gallery), ScrollTrigger reveals, magnetic primary buttons, 28s kinetic marquee, sliding day-tab underline, grid-rows FAQ, lightbox |
-| **Imagery** | `hero-kinetic-bg.jpg`, `cta-aurora-bg.jpg`, 6 AI-generated atelier JPGs (`atelier-*.jpg`, 1344×756), past-edition gallery photos, partner logos, dark emblem |
-| **Implementation layers** | 5 layers (see §1.4): Tailwind canonical tokens + UI kit · Digitalist editorial landing (`.ed-*` in `framer-redesign.css` + `motion.js`) · shared editorial subpage override (`editorial-subpages.css` + `header.js` over retained inline CSS) · apps under the same override · Tailwind-CDN UI kit |
+| **Token consistency** | Landing (`--sw-*`) and subpages (`--ed-*`) share the same verified ramp, but several hard-coded hex values and legacy inline tokens remain (§11.1–11.2) |
+| **Component reuse** | High for header/drawer/footer/progress/prose chrome; wave-3 components duplicate `.ed-atelier-*`, `.ed-day-*`, `.ed-beam` from the landing with small value drift |
+| **Responsive coverage** | Broad: 1180 / 1060 / 994 / 980 / 900 / 880 / 860 / 820 / 760 / 720 / 680 / 640 / 600 / 560 / 500 breakpoints across the layers; app layout stacks at 760/820 |
+| **Accessibility** | Semantic landmarks, labels, live regions, focus-visible in registration/auth controls, skip link on landing, reduced-motion rules present; gaps remain in custom widgets and editorial focus states (§10) |
+| **Performance** | Fonts async + `noscript` fallback; images lazy where below fold; but external Alpine CDN, large unminified JPGs, and duplicated per-page inline CSS remain |
 
 ---
 
 ## 1. Source Map & Inventory
 
-### 1.1 Design source artifacts
+### 1.1 Core file snapshot
 
-| File | Role |
-| :--- | :--- |
-| `SOLIWAY Futuristic Brand and Website Guide (1).png` | Original visual brand guide: 5 swatches, Inter/Manrope pairing, circuit/gradient/texture motifs, 6 line icons, button/card specs, mockups |
-| `frontend/ui-kit/charte-graphique/charte.md` | Written charte: 14 color tokens + 4 semantic, contrast claims, type scale, 4px spacing, radii, shadows, motion (pre-redesign) |
-| `frontend/ui-kit/charte-graphique/index.html` | Rendered dark style guide (Tailwind CDN, "soliway" wordmark) — still shows rounded glowing components |
-| `frontend/ui-kit/components-manifest.yaml` | 22-component inventory (4 atoms, 7 molecules, 10 organisms, 1 layout), all `status: validated` |
-| `frontend/ui-kit/**/*.html` | 24 files: catalog index, charte page, 22 standalone previews (Tailwind CDN + duplicated inline config) |
-| `frontend/tailwind.config.js` | Canonical Tailwind token extensions (colors, fonts, shadows, radii) |
-| `DESIGN.md`, `.impeccable/design.json` | Earlier machine/human extraction (three-dialect, pre-redesign); untouched, stale |
-| `soliway_contenu_site.md`, `soliway-web/docs/{brief,content-architecture,wireframes}.md`, `frontend/llms.txt`, `prompt.md` | Content, IA, wireframe and entity-fact references |
-| `AUDIT_REPORT.md`, `SEO_AUDIT_REPORT.md`, `PHASE_*_REPORT.md` | Engineering/SEO history (context only) |
+Sizes are bytes on disk; hashes are `sha256[:8]` of the file as read at the checkpoint.
 
-### 1.2 Runtime CSS / JS / assets (current sizes)
+| File | Role | Size | Lines | sha256[:8] |
+| :--- | :--- | ---: | ---: | :--- |
+| `frontend/index.html` | FR landing (centered hero, 11 sections) | 56,664 B | 870 | `7b26f3df` |
+| `frontend/en.html` | EN landing | 53,460 B | 839 | `aa3f0b78` |
+| `frontend/assets/css/framer-redesign.css` | Landing design system + motion CSS | 51,890 B | 2,093 | `8f49587f` |
+| `frontend/assets/js/motion.js` | Landing GSAP/Lenis/gallery/palette engine | 16,952 B | 440 | `3dac052c` |
+| `frontend/assets/css/editorial-subpages.css` | Shared editorial override + wave-3 components | 29,637 B | 1,124 | `0cf81f47` |
+| `frontend/assets/css/app.css` | Generated Tailwind + `.soli-*` legacy nav | 45,632 B | 40 | `0f6c9b29` |
+| `frontend/assets/css/input.css` | Tailwind source / `.soli-*` source | 4,627 B | 64 | `289f0634` |
+| `frontend/tailwind.config.js` | Legacy token theme (colors, fonts, shadows, radii) | 1,404 B | 56 | `cdf2f8ea` |
+| `frontend/assets/js/app.js` | Alpine components: navbar, countdown, tabs, FAQ, scroll-top | 3,832 B | 117 | `38e0e975` |
+| `frontend/assets/js/header.js` | Subpage header/drawer/progress controller (zero deps) | 1,940 B | 50 | `a2ccabc5` |
+| `frontend/inscription.html` | FR registration app | 71,203 B | 794 | `1f6d3968` |
+| `frontend/en/registration.html` | EN registration app (same IDs/CSS/JS) | 68,939 B | 794 | `85694e68` |
+| `frontend/assets/js/registration.js` | Shared FR/EN registration logic & validation | 94,812 B | 2,521 | `062a51a3` |
+| `frontend/admin.html` | Staff admin console | 19,823 B | 326 | `1f6d4987` |
+| `frontend/assets/js/admin.js` | Admin logic and API client | 41,966 B | 1,246 | `178fb5d2` |
+| `frontend/checkin.html` | Door check-in console | 33,686 B | 452 | `7a59595b` |
+| `frontend/assets/js/checkin.js` | Check-in camera/manual/walk-in logic | 65,975 B | 1,796 | `7dcb805f` |
+| `frontend/404.html` | Error page (legacy Tailwind markup + editorial override) | 3,406 B | 74 | `1f894adc` |
+| `frontend/ui-kit/components-manifest.yaml` | 22-component catalog (all validated) | 13,690 B | 335 | `b92b0503` |
+| `frontend/ui-kit/charte-graphique/charte.md` | Legacy brand charter | 4,856 B | 86 | `d641c894` |
+| `frontend/ui-kit/charte-graphique/index.html` | Rendered brand-guide style page (Tailwind CDN) | 19,845 B | 379 | — |
+| `frontend/site.webmanifest` | PWA manifest (`#0b1323`, icon `/assets/img/logo.png`) | — | — | — |
 
-| File | Size | Purpose |
+### 1.2 Page inventory (47 HTML files)
+
+**Shipped pages — 23 files**
+
+| Archetype | FR | EN | Last wave |
+| :--- | :--- | :--- | :--- |
+| Landing | `index.html` (870 L) | `en.html` (839 L) | Centered hero / motion, 15:39:07 |
+| Programme | `programme.html` (374 L) | `en/programme.html` (374 L) | Wave 3 (`.ed-day-panel.ed-beam`), 15:31–15:33 |
+| Themes | `themes.html` (340 L) | `en/themes.html` (340 L) | Wave 3 (`.ed-atelier-grid`), 15:31–15:33 |
+| Hackathon | `hackathon.html` (406 L) | `en/hackathon.html` (406 L) | Wave 3 (`.ed-hack-*` + `<details>` FAQ), 15:31–15:33 |
+| Workshops | `ateliers.html` (343 L) | `en/workshops.html` (343 L) | Legacy classes, 15:23 |
+| Speakers | `intervenants.html` (299 L) | `en/speakers.html` (299 L) | Legacy classes, 15:23 |
+| Past editions | `editions-precedentes.html` (321 L) | `en/past-editions.html` (321 L) | Legacy classes, 15:23 |
+| Contact | `contact.html` (310 L) | `en/contact.html` (310 L) | Legacy classes, 15:23 |
+| FAQ | `faq.html` (437 L) | `en/faq.html` (437 L) | Legacy classes, 15:23 |
+| Registration app | `inscription.html` (794 L) | `en/registration.html` (794 L) | Legacy inline CSS + editorial override, 15:23 |
+| Staff tools | `admin.html` (326 L), `checkin.html` (452 L) | — (FR only) | Editorial override, 14:44 |
+| 404 | `404.html` (74 L) | — (FR only) | Editorial override, 14:44 |
+
+**UI kit — 24 files:** `ui-kit/index.html` gallery + `ui-kit/charte-graphique/index.html` style guide + 22 component previews (4 atoms, 7 molecules, 10 organisms, 1 layout). Standalone Tailwind CDN, not loaded by shipped pages.
+
+### 1.3 Assets (`frontend/assets/img/`, 33 files)
+
+| Group | Files | Notes |
 | :--- | :--- | :--- |
-| `frontend/assets/css/input.css` | 4.6 KB / 63 lines | Tailwind source: base layers (`[x-cloak]`, smooth scroll, reduced-motion reset) + legacy `.soli-*` navbar CSS (unchanged) |
-| `frontend/assets/css/app.css` | 45.6 KB | Compiled Tailwind output; loaded by landings (reset/base), subpages, apps, 404, UI-kit? (UI kit uses CDN instead) |
-| `frontend/assets/css/framer-redesign.css` | **32.8 KB / 1345 lines** (retuned 15:05:21) | **Digitalist Studio Editorial landing system** — 109 `.ed-*`/`.sw-*` class names (1 dead: `.ed-index-row`); file name retained from the earlier Framer iteration but content is Swiss-editorial |
-| `frontend/assets/css/editorial-subpages.css` | **14.7 KB / 545 lines** (new 14:46:09, retuned 15:05:21) | **Shared editorial override layer** for 21 pages (`body.ed-subpage`, `body.ed-404`): editorial `.ed-header`/drawer/progress, zero-radius `!important` overrides, mono labels, flat `#0B1323` ground |
-| `frontend/assets/js/app.js` | 3.8 KB / 116 lines | Alpine components: `navbar`, `countdown`, `programTabs` (unused), `faqAccordion`, `scrollTop` (unchanged) |
-| `frontend/assets/js/motion.js` | **6.8 KB / 209 lines** (rewritten 14:37) | Landing motion engine: header scroll state + progress, Lenis, GSAP hero timeline/scrub parallax/reveals, magnetic buttons, lightbox |
-| `frontend/assets/js/header.js` | **1.9 KB / 49 lines** (new 14:46:09) | Plain-JS editorial header controller for subpages + registration (progress rail, `.is-scrolled`, mobile drawer, Escape, resize ≥1180) |
-| `frontend/assets/js/vendor/gsap.min.js` / `ScrollTrigger.min.js` / `lenis.min.js` | 72 / 44 / 14 KB | Vendored GSAP 3.12.7, ScrollTrigger, Lenis 1.1.20 (loaded deferred on landings only) |
-| `frontend/assets/js/registration.js` / `admin.js` / `checkin.js` | 95 / 42 / 66 KB | Operational app logic (unchanged; renders existing CSS classes, no inline colors) |
-| `frontend/assets/js/vendor/{jsQR,qrcode}.js` | 268 / 59 KB | Check-in QR decoding & QR generation |
+| **Brand marks** | `logo-darkmode.png/.webp` (326×616), `logo-nav-dark.png` (193×48), `logo.png`, `logo-s.png`, `logo-s-dark.png`, `logo-icon.png`, `logo-transparent.png`, `logo-wordmark.png`, `logo-wordmark-dark.png`, `logo-tagline.png`, `logo-tagline-dark.png`, `soliways-logo-hd.jpg`, `og-soliways-2027.png`, `og-soliways-2027.svg` | `logo-darkmode` is the hero/vision emblem; `logo-nav-dark` is the header/footer mark; `logo-s.png` is the favicon; `logo.png` is the 1024×1024 manifest icon |
+| **Partners** | `solicode_tanger_cover.png/.webp` (2010×500), `artvot-logo.png/.webp` (926×768) | SOLICODE Tanger and Artvot |
+| **Theme / atelier photos** | `atelier-web.jpg`, `atelier-ai.jpg`, `atelier-agents.jpg`, `atelier-cyber.jpg`, `atelier-freelance.jpg`, `atelier-n8n.jpg` | JPEG, declared 1600×900 in markup; actually 1344×756 (§11.2) |
+| **Atmosphere backgrounds** | `hero-kinetic-bg.jpg`, `cta-aurora-bg.jpg` | JPEG backgrounds with scrims; declared 1600×900, actually 1344×756 |
+| **Gallery (current)** | `gallery-1.webp`, `gallery-2.webp`, `gallery-3.webp` | Landing gallery stage + `/editions-precedentes` |
+| **Gallery (legacy)** | `soliH1 (2).jfif`, `soliH1 (3).jfif`, `soliH1 (4).jfif` | Pre-redesign past-edition photos still referenced by the legacy subpage |
 
-### 1.3 Page inventory (23 shipped HTML + 24 UI-kit HTML = 47 total)
+Counts: **14 PNG, 6 WebP, 9 JPG, 3 JFIF, 1 SVG** (33 total). No icon font, no custom webfont files (`assets/fonts` does not exist); icons are inline SVG or Unicode glyphs.
 
-| Group | Pages | Styling layer(s) |
+### 1.4 Landing DOM statistics (FR / EN)
+
+- **Sections (11):** FR `#accueil`, `#a-propos`, `#programme`, `#thematiques`, `#equipe`, `#pourquoi-participer`, `#galerie`, `#partenaires`, `#sponsors`, `#inscriptions`, `#pratique`; EN `#home`, `#about`, `#program`, `#themes`, `#team`, `#why-join`, `#gallery`, `#partners`, `#sponsors`, `#registration`, `#practical`.
+- **Hooks (each landing):** `data-reveal` 14, `data-reveal-group` 5, `data-reveal-item` 25, `data-magnetic` 3, `data-ticker` 4, `data-parallax` 0, `data-gallery-stage` 1, `data-lightbox` 0 (the lightbox is `#sw-lightbox`), `data-cmdk-open` 1.
+- **Alpine roots (`x-data`, 5):** `navbar` wrapper, `countdown` ledger, inline programme-tab object, `faqAccordion`, `scrollTop`.
+- **Content counts (FR):** 1 `h1`, 10 `h2`, 15 `h3`, 47 links, 19 images, 21 buttons; EN has 46 links. Inline `style=""` attributes: 39 FR / 38 EN (accent colors, margins, radii-free sizing overrides).
+- **Scripts (landings):** `/assets/js/app.js` → Alpine `3.14.3` (jsDelivr CDN) → vendored `/assets/js/vendor/gsap.min.js`, `ScrollTrigger.min.js`, `lenis.min.js` → `/assets/js/motion.js`.
+- **Head data:** JSON-LD `@graph` with `Organization`, `ImageObject`, `WebSite`, `WebPage`, `Event`, `FAQPage` (8 Q&A), `BreadcrumbList`, `Place`; plus GA4 loader shim. All subpages carry JSON-LD (3.6–7.3 KB) except admin/check-in; 404 is `noindex, follow`.
+
+### 1.5 Cascade order (important for every override decision)
+
+| Page type | `<head>` stylesheets, in order | JS at end of body |
 | :--- | :--- | :--- |
-| **Landings (2)** | `index.html` (FR), `en.html` (EN) | `app.css` (reset/base) + `framer-redesign.css`; body `.ed-body`; Alpine 3.14.3 + `app.js`; GSAP/ScrollTrigger/Lenis + `motion.js`; Google Fonts async. 134 distinct class tokens per page, 42 (FR) / 41 (EN) inline `style` attributes, no Tailwind utilities in body, no `<style>` blocks |
-| **404** | `404.html` | `app.css` Tailwind utilities + `editorial-subpages.css`; body `.ed-404` (flat `#0B1323`, Manrope, square links/buttons; gradient numeral, blur blob and `rounded-xl` CTA markup retained) |
-| **FR editorial subpages (8)** | `programme.html`, `themes.html`, `hackathon.html`, `ateliers.html`, `intervenants.html`, `editions-precedentes.html`, `contact.html`, `faq.html` | Legacy inline `<style>` base (~35 lines) + `app.css` + **`editorial-subpages.css`**; body `.ed-subpage`; new `.ed-header`/drawer markup; `header.js` |
-| **EN editorial subpages (8)** | `en/programme.html`, `en/themes.html`, `en/hackathon.html`, `en/workshops.html`, `en/speakers.html`, `en/past-editions.html`, `en/contact.html`, `en/faq.html` | Same editorial subpage stack |
-| **Registration (2)** | `inscription.html`, `en/registration.html` | Legacy inline `<style>` base (~195 lines) + `app.css` + `editorial-subpages.css`; body `.ed-subpage`; new `.ed-header`/drawer; `header.js`; Google Fonts; `registration.js` |
-| **Admin (1)** | `admin.html` | Legacy inline `<style>` (~91 lines) + `app.css` + `editorial-subpages.css`; body `.ed-subpage`; **keeps old `.site-header`**; **no Google Fonts**; `admin.js` |
-| **Door check-in (1)** | `checkin.html` | Legacy inline `<style>` (~129 lines) + `app.css` + `editorial-subpages.css`; body `.ed-subpage`; **keeps old `.site-header`**; **no Google Fonts**; `checkin.js` + jsQR |
-| **UI kit (24)** | `ui-kit/index.html`, `ui-kit/charte-graphique/index.html`, 22 previews | Tailwind CDN + per-file inline config; Google Fonts; Alpine on interactive previews; untouched by editorial redesign |
+| **Landings** (`index`, `en`) | preconnect → preload Fonts CSS → async Fonts CSS (`media="print"` swapped on load) + `<noscript>` fallback → `app.css` → `framer-redesign.css` | `app.js` → Alpine CDN → vendor GSAP/ScrollTrigger/Lenis → `motion.js` |
+| **Editorial subpages** (wave 3 + legacy, FR/EN) | `app.css` → async Google Fonts + noscript → **inline `<style>` legacy shell (3.2–4.0 KB)** → JSON-LD → `editorial-subpages.css` (last, wins) | `header.js` |
+| **Registration** (FR/EN) | same order as subpages, with a **18,892 B / 198-rule inline `<style>`** → JSON-LD → `editorial-subpages.css` last | `registration.js?v=20261217b` → `header.js` |
+| **Admin / Check-in** | `app.css` → **no Google Fonts** → inline `<style>` (8,465 B / 87 rules admin; 11,781 B / 128 rules check-in) → `editorial-subpages.css` last | `admin.js` or `checkin.js` (`?v=20261217b`); check-in/camera libs loaded by script |
+| **404** | async Google Fonts (weights 600–900 / 400–600) + noscript → `app.css` → `editorial-subpages.css` | none |
+| **UI kit / charte page** | Tailwind Play CDN + inline config, Alpine CDN | preview pane script |
 
-### 1.4 The five implementation layers
-
-1. **Canonical Tailwind token layer** — `tailwind.config.js`, `input.css`, `charte.md`, brand guide PNG. Defines `primary #25A6AC`, `secondary #456BB8`, `accent #6554B8`, `dark.*`, `surface.*`, fonts, 4 shadows, radii `2xl:16px`/`3xl:24px`; owns legacy `.soli-*` navbar CSS (now only used by UI-kit Navbar preview).
-2. **Digitalist editorial landing layer (live FR + EN)** — `framer-redesign.css` (`.ed-*`, `.sw-lightbox*`) + `motion.js` + Alpine `app.js` + GSAP/Lenis. Flat navy canvas, hairline rules, square geometry, Inter 900 uppercase display + monospace metadata.
-3. **Editorial subpage override layer** — `editorial-subpages.css` + `header.js` + `.ed-header`/drawer markup. Applies over the **retained legacy inline `<style>` base** in every subpage/registration/admin/check-in/404, using `!important` overrides scoped to `body.ed-subpage` / `body.ed-404`.
-4. **Operational app pages** — registration, admin, check-in. Same legacy app CSS/markup/JS (`.field`, `.btn`, `.chip`, `.card`, `.table-wrap`, `.result`, scanner) now restyled by layer 3 (square corners, uppercase Inter buttons, mono table headers, flat canvas, widened `.wrap`).
-5. **UI-kit / style-guide layer** — standalone Tailwind-CDN previews & charte page (`#0b101c` / `#070b14`, rounded glowing dark components, legacy navbar & program previews).
+All editorial/app pages except 404 set `<body class="ed-subpage">` (404 uses `class="... ed-404"`). Landing uses `<body class="ed-body">`. 404, admin and check-in lack `.ed-header`/`.ed-footer` and do not load `header.js`; admin/check-in keep their legacy `.site-header` which `editorial-subpages.css` restyles (`body.ed-subpage .site-header`).
 
 ---
 
 ## 2. Brand Foundations
 
-### 2.1 Identity, naming, taglines
+### 2.1 Identity & event facts
 
-| Item | Value / occurrence |
+| Fact | Canonical value |
 | :--- | :--- |
-| Official event name | **SOLIWAYS 2027** (always uppercase in UI; short "SOLIWAYS") |
-| Naming drift | Brand-guide PNG title "SOLIWAY"; charte header wordmark "soliway"; domain/mail `soli-ways.online` |
-| Landing hero meta (FR) | `13 — 16 AVRIL 2027 · SOLICODE, TANGER` / `THE WAY TO SUCCESS • VOTRE FUTUR COMMENCE ICI` |
-| Landing hero meta (EN) | `APRIL 13–16, 2027 · SOLICODE, TANGIER` / `THE WAY TO SUCCESS • YOUR FUTURE STARTS HERE` |
-| Landing hero H1 | FR `SOLIWAYS` / `2027 / TANGER` (2027 in `#42D5CF`); EN `SOLIWAYS` / `2027 / TANGIER` |
-| Hero lead | FR `<strong>Apprendre. Échanger. Créer.</strong> — SOLIWAYS 2027 se tient à SOLICODE, Tanger, du 13 au 16 avril…` (EN equivalent: `Learn. Connect. Build.`) |
-| Section kickers | Numbered monospace markers: `01 — À propos`, `02 — Programme`, `03 — Domaines`, `04 — Public concerné`, `05 — Pourquoi participer`, `06 — Galerie`, `07 — Partenaires`, `08 — Sponsors`, `09 — Inscriptions · Ouverture le 20 mars 2027`, `10 — Infos & FAQ` |
-| Footer wordmark line | `© 2027 SOLIWAYS — Tous droits réservés. · Powered by Aura-Soli Team` (FR; EN equivalent) |
-| Contact | `soli-ways@soli-ways.online` · Instagram `@soli_ways` |
-| Emotional attributes | Editorial, architectural, confident, technical, institutional yet energetic; high-tech minimalism |
+| **Name** | SOLIWAYS 2027 |
+| **Organizer** | Équipe SOLIWAYS / Aura-Soli Team |
+| **Venue / partner** | SOLICODE, Tanger, Maroc (https://solicode.co/); partner Artvot (https://artvot.com/) |
+| **Dates** | 13–16 April 2027 (4 days); opening **13 April 2027, 14:00 Morocco time (GMT)** |
+| **Countdown target** | `Date.parse('2027-04-13T14:00:00+00:00')`; static fallback `134 / 01 / 45 / 00` |
+| **Registration** | Opens **20 March 2027**; official link published that day on `/inscription`; no price published; pre-opening page offers mailto notification + info; test-mode banner when the open form is shown |
+| **Social proof** | “+1000 participants précédents” — explicitly historical, not the 2027 count |
+| **Contact** | `soli-ways@soli-ways.online` · Instagram `@soli_ways` (`https://www.instagram.com/soli_ways/`) |
+| **Tagline FR** | **Apprendre. Échanger. Créer.** — « La technologie au cœur de l’apprentissage et du partage. » |
+| **Tagline EN** | **Learn. Connect. Build.** |
+| **Pillars** | 01 Apprendre · 02 Échanger · 03 Pratiquer |
+| **Audience** | Lycéens, étudiants, débutants, développeurs, passionnés d’IA/tech, freelances, entreprises et professionnels |
+| **Days** | **J1 13 avril** — Ouverture & Networking (5 moments); **J2 14 avril** — 6 ateliers + Forum Emploi & Stage (7 moments on landing, “6 ateliers” detail); **J3 15 avril** — Meetups, Speakers & Conférences (5 moments); **J4 16 avril** — Hackathon web « From Ideas to Solutions » (6 phases; teams of 2–3 pre-registered by leader, jury, prizes) |
+| **Six themes** | Développement Web · Intelligence Artificielle · AI Agents · Cybersécurité · Freelance & Entrepreneuriat IT · AI Automation — n8n |
+| **Hackathon cards on `/hackathon`** | SOLIWAYS 2027 (featured) + Water4Future, AICD Global Hackathon, Hack ton Futur, InnoVenture |
 
-### 2.2 Event facts (content invariants used across UI/JSON-LD/FAQ)
+> Content guardrails visible in copy: no confirmed speakers yet (`intervenants.html` states “Aucun intervenant confirmé pour l’instant”); no published price; opening time explicitly “heure du Maroc (GMT)”; historical `+1000` never presented as 2027 registrations; no postal street address published.
 
-- Dates: **13–16 April 2027** (4 days); opening **13 April 2027, 14:00 Morocco time (GMT)**; countdown target `2027-04-13T14:00:00+00:00`, static placeholders `134 / 01 / 45 / 00`.
-- Venue: **SOLICODE, Tanger, Maroc** (partner + venue); partner **Artvot**.
-- Audience: lycéens, students, beginners, developers, AI/tech enthusiasts, freelancers, companies.
-- Program: Day 1 (13 Apr) opening & networking; Day 2 (14 Apr) six thematic workshops + Forum Emploi & Stage; Day 3 (15 Apr) meetups, speakers & conferences; Day 4 (16 Apr) web hackathon ("From Ideas to Solutions", teams of 2–3 pre-registered by leader, jury, prizes).
-- 6 themes: Développement Web · Intelligence Artificielle · AI Agents · Cybersécurité · Freelance & Entrepreneuriat IT · AI Automation — n8n.
-- Registration opens **20 March 2027**; no fee published; official link published then. Social proof: **+1000** previous participants.
-- Editorial pages: `/programme`, `/themes`, `/hackathon`, `/ateliers`, `/intervenants`, `/editions-precedentes`, `/contact`, `/faq`, `/inscription` (+ `/en/*`).
+### 2.2 Verbal identity & tone
 
-### 2.3 Visual motifs (brand guide + current implementation)
+- **Bilingual, FR-first.** French pages are the reference; EN is a parallel translation with matching section hooks and component structure. Language switch is always visible in the header (`FR / EN`) and mobile drawer.
+- **Editorial, factual, confident.** Short declarative sentences, concrete numbers, dates and venues. Avoids hype inflation and unsupported claims.
+- **Structured metadata voice.** Kickers, fact labels, tags, countdown labels, table headers and footer column titles are uppercase monospace with wide tracking; body copy remains sentence case in Manrope.
+- **Direct address & action verbs.** “Découvrir le programme →”, “Rejoignez SOLIWAYS 2027”, “Être prévenu de l’ouverture →”, “Voir la page Inscription”. CTAs are verb-led and often carry an arrow.
+- **Status-aware app copy.** Registration distinguishes test mode, closed pre-opening, duplicate email (neutral “Vérifiez votre boîte e-mail” panel), cancelled, invalid link, resend reference. Admin/check-in copy is terse operational French (staff roles, lockout, day override, walk-in, “Entrée enregistrée — suivant”).
+- **Event-time convention.** Times shown in text are Morocco time (GMT/UTC, year-round); check-in logic formats UTC as wall-clock event time.
 
-- **Swiss-editorial grid / ruled ledger** — 1px horizontal & vertical rules (`rgba(148,163,184,.2)`) dividing every section, list, stat, tab, footer; column grids with border-left dividers; zero border-radius.
-- **Monospace instrumentation** — `ui-monospace` kickers, numbers, section indices `01 /`, ledger labels, gallery `[+]` markers, footer headings.
-- **Monumental typography** — uppercase Inter 900, tight tracking (−0.035 to −0.06em), display line-height 0.86–1.08; masked lines reveal upward on load.
-- **Teal signal on navy** — `#42D5CF` accent spans (`2027`, stats, kickers, active states, hover rules, arrow fills, CTA title highlight) over `#0B1323` / `#0D1424`.
-- **Numbering motif** — `01`–`10` sections, `01 /` pillars, day numbers `01`–`04`, badge numbers, bullet indices, atelier numbers `01`–`06`.
-- **Kinetic editorial marquee** — uppercase Inter 800 theme names separated by teal `/`, infinite scroll.
-- **Editorial contact-sheet gallery** — asymmetric 12-col (7/5) framed shots, captions with `[+]`, lightbox.
-- **Atelier photography** — full-bleed 16:9-ish AI-generated tech images with dark navy gradient scrim, top-left mono tag with accent square dot, top-right arrow chip, per-theme accent colors (`#42d5cf`, `#7ea4e8`, `#a78bfa`, `#34d399`, `#ffd98a`) on an asymmetric 12-col grid.
-- **Legacy motifs (still in UI kit / charte / older inline bases)** — circuit SVG patterns, neon glows, gradient text, glass pills, rounded bento cards; superseded on live pages.
+### 2.3 Visual motifs & imagery direction
 
-### 2.4 Brand asset inventory (`frontend/assets/img/`)
-
-| Asset | Dimensions / size | Usage |
-| :--- | :--- | :--- |
-| `logo-nav-dark.png` | 193×48 | Landing header brand (30px tall), subpage/registration editorial header brand (30px), landing footer (34px inline), 404 header (`h-9`) |
-| `logo-darkmode.png` / `.webp` | 386×730 (markup declares 326×616) | Landing About emblem box (180px tall, drop-shadow `0 0 24px rgba(37,166,172,.35)`) |
-| `logo.png` | 1024×1024 | PWA manifest icon, JSON-LD logo |
-| `logo-s.png` / `logo-s-dark.png` | 366×343 | Favicon, apple-touch-icon, admin/checkin `.site-header` brand (30px via editorial override) |
-| `logo-icon.png` | 367×344 | Icon mark |
-| `logo-transparent.png` | 386×730 | Transparent emblem variant |
-| `logo-tagline(.dark).png`, `logo-wordmark(.dark).png` | 317×87 / 377×82 | Legacy lockups (UI kit/OG) |
-| `og-soliways-2027.png` / `.svg` | 1200×630 | Open Graph / social card |
-| `hero-kinetic-bg.jpg` | 1344×756, ~456 KB (markup declares 1600×900) | Landing hero backdrop (object-position 75% center, opacity .42, two-layer navy scrim, GSAP scrub) |
-| `cta-aurora-bg.jpg` | 1344×756, ~414 KB (markup declares 1600×900) | Landing CTA finale background (opacity .45, gradient scrim, GSAP scrub) |
-| `atelier-web.jpg`, `atelier-ai.jpg`, `atelier-agents.jpg` | 1344×756, ~485 / 644 / 473 KB (**regenerated 14:52–14:53**) | Theme cards 01–03 (Web, IA, AI Agents); markup declares 1600×900 |
-| `atelier-cyber.jpg`, `atelier-freelance.jpg`, `atelier-n8n.jpg` | 1344×756, ~459 / 454 / 420 KB (older batch 14:41–14:42) | Theme cards 04–06 (Cybersécurité, Freelance, n8n); markup declares 1600×900 |
-| `gallery-1.webp` / `gallery-2.webp` / `gallery-3.webp` | 64 / 101 / 139 KB | Lightbox full-size images |
-| `soliH1 (2).jfif` / `(3).jfif` / `(4).jfif` | 1031×864 / 1280×853 / 1600×1200 | `<picture>` fallbacks for gallery |
-| `solicode_tanger_cover.png` / `.webp` | 2010×500 | SOLICODE Tanger partner logo |
-| `artvot-logo.png` / `.webp` | 926×768 | Artvot partner logo |
-
-Notes: there is no `<link rel="preload">` for the hero image; hero uses plain `<img decoding="async">` (eager) and CTA/gallery/partner/atelier images use `loading="lazy" decoding="async"`. New atelier images and hero/CTA images are used only on the two landing pages (atelier images are not used on `ateliers.html` / `en/workshops.html`). Hero, CTA and atelier `<img>` tags declare `width="1600" height="900"` while the actual files are 1344×756 (same 16:9 ratio, so no layout shift, but the intrinsic-size hint is inaccurate).
+- **Deep navy canvas + ink-white typography**. Photography is always scrimmed into navy so text stays white/ink; no bright photo ever sits behind body copy without an overlay.
+- **Emblem as stage object.** The vertical SOLIWAYS emblem (`logo-darkmode`) floats centered in the hero inside two orbit rings (170 px dashed teal, 230 px faint blue), a blurred teal/violet glow (180×140 px, 22 px blur) and a teal drop-shadow, gently floating ±6 px over 6 s.
+- **Editorial indexing.** Sections are numbered `01 — À propos` … `10 — Infos & FAQ` on the landing and days `01–04` on programme panels; list items use `01, 02…` mono indices; gallery counter `01 / 03`; day pager `01 / 04`.
+- **Rules as structure.** 1 px lines (`rgba(148,163,184,.19)`) divide columns, stats, list rows, facts, tabs, FAQ items, footer columns and day panels; no heavy boxes for their own sake.
+- **Sharp interaction feedback.** Hover = teal border, underline scaleX, arrow shift, accent bar scaleX, media zoom (1.07) and cursor spotlight; primary buttons get a 115° white shine sweep. No bounce, no 3D tilt, no glassmorphism on cards.
+- **Dark-only, high-contrast.** `color-scheme: dark` everywhere; selection is teal-ui with dark ink `#06222a`; thin 6 px teal scrollbar track over base bg.
+- **Brand asset treatment.** Logos are never recolored; they sit on dark navy (or inside `.ed-emblem-box` surface tile with a 1 px line). Partner logos are normalized to 84 px height inside ruled 2-column `.ed-partners` cells. No rounded masks on editorial images.
 
 ---
 
 ## 3. Color System
 
-### 3.1 Canonical brand palette (`tailwind.config.js` + `charte.md` + brand guide)
+### 3.1 Current canonical ramp (`framer-redesign.css` `:root`, mirrored in `editorial-subpages.css`)
 
-| Token | Hex | Hover / variants | Role |
+| `--sw-*` (landing) | `--ed-*` (subpages) | Value | Role |
 | :--- | :--- | :--- | :--- |
-| `primary` (Turquoise Brand) | `#25A6AC` | hover `#1E878C` · light `#E6F6F7` · glow `rgba(37,166,172,.35)` | Canonical brand token, scrollbar thumb, legacy UI kit/charte/Tailwind accents |
-| `secondary` (Bleu Digital) | `#456BB8` | hover `#365696` · light `#EEF2FA` · soft `#7EA4E8` | Supporting blue; landing stat/theme accent uses `#7EA4E8` |
-| `accent` (Violet Innovation) | `#6554B8` | hover `#52429C` · light `#F1EFFB` · soft `#A78BFA` | Supporting violet; landing stat/theme accent uses `#A78BFA` |
-| `dark` (Bleu Nuit) | `#101828` | — | Brand navy; landing marquee background; secondary button text; charte |
-| `dark.surface` | `#162036` | — | Elevated surface (landing emblem box, legacy cards) |
-| `dark.card` | `#1A2640` | — | Legacy hover cards (not used in editorial layer) |
-| `dark.border` | `#22314E` | — | Legacy borders (editorial uses alpha slate rules instead) |
-| `surface.light` | `#FFFFFF` | — | Light cards / secondary white button |
-| `surface.muted` | `#F5F8FC` | — | Light background (charte only) |
-| Light text tokens (charte) | `#101828` / `#475569` | — | Light-mode pair (no shipped light page) |
-| Dark text tokens (charte) | `#FFFFFF` / `#94A3B8` | — | Charte legacy; live editorial ramp is §3.4 |
-| `border-light` | `#E2E8F0` | — | Light borders |
-| Semantic (charte) | success `#10B981` · warning `#F59E0B` · danger `#EF4444` · info `#25A6AC` | — | Status |
+| `--sw-bg` | `--ed-bg` | `#0b1323` | Level 0 base canvas, body, hero, editorial page background |
+| `--sw-bg-alt` | `--ed-bg-alt` | `#0e1729` | Level 1 alternating sections (`--alt`) |
+| `--sw-bg-deep` | `--ed-bg-deep` | `#080f1d` | Deep recess: footer, atelier/card base fill |
+| `--sw-surface` | `--ed-surface` | `#131f35` | Level 2 raised cards/panels, emblem box |
+| `--sw-navy` | *(not mirrored)* | `#101828` | Marquee band, legacy Tailwind `dark` default |
+| `--sw-line` | `--ed-line` | `rgba(148,163,184,.19)` | Hairline borders, rules, dividers |
+| `--sw-line-strong` | `--ed-line-strong` | `rgba(240,244,252,.28)` | Stronger borders (outline buttons, inputs, focus frames) |
+| `--sw-teal` | `--ed-teal` | `#25a6ac` | Brand mid-tone: scrollbar, timeline nodes, connection lines, icon/border use |
+| `--sw-teal-ui` | `--ed-teal-ui` | `#42d5cf` | High-signal focal accent: active states, kickers, underlines, selections, links, focus, beam |
+| `--sw-teal-cta` | `--ed-teal-cta` | `#0e7c82` | Accessible filled CTA background with white ink |
+| `--sw-teal-cta-hover` | `--ed-teal-cta-hover` | `#0b6b72` | Filled CTA hover |
+| `--sw-blue` | *(not mirrored)* | `#456bb8` | Ambient gradient/wash stop, timeline line mid-stop |
+| `--sw-blue-soft` | `--ed-blue-soft` | `#7ea4e8` | Secondary kicker/stat accent, focus/beam stop |
+| `--sw-violet` | *(not mirrored)* | `#6554b8` | Ambient wash stop, hero radial |
+| `--sw-violet-soft` | `--ed-violet-soft` | `#a78bfa` | Tertiary kicker/stat accent, beam stop |
+| `--sw-amber` | `--ed-amber` | `#ffd98a` | Warning/attention, registration date, test/door override, FAQ note |
+| `--sw-emerald` | *(not mirrored)* | `#10b981` | Defined in landing ramp (sparingly used); cyber atelier accent uses hard-coded `#34d399` |
+| `--sw-ink` | `--ed-ink` | `#f0f4fc` | Primary text, headings, nav active, button ink |
+| `--sw-ink-2` | `--ed-ink-2` | `#d8e2f0` | Secondary text, nav links, footer links, timeline copy, hero lead |
+| `--sw-ink-3` | `--ed-ink-3` | `#b0bfd4` | Body paragraphs, descriptions, FAQ answers |
+| `--sw-ink-muted` | `--ed-ink-muted` | `#a8b7cc` | Mono metadata, captions, footer legal, tab labels, hints |
+| `--sw-ease-expo` | `--ed-ease` | `cubic-bezier(.16,1,.3,1)` | Signature expo-out easing |
+| `--sw-gutter` | — | `clamp(20px,4vw,56px)` | Landing/header horizontal gutter |
 
-### 3.2 Editorial landing tokens (`framer-redesign.css :root`) and subpage tokens (`editorial-subpages.css :root`)
+Editorial mirrors only the core subset above. Landing-only tokens: `--sw-navy`, `--sw-blue`, `--sw-violet`, `--sw-emerald`, `--sw-gutter`; editorial-only token: `--ed-ease` (same curve as `--sw-ease-expo`). Note the naming difference: landing uses `--sw-ink-muted`, editorial uses `--ed-ink-muted`.
 
-The two stylesheets mirror the same values under different prefixes (`--sw-*` for landing, `--ed-*` for subpages/apps):
+### 3.2 Legacy palette still present underneath
 
-| Landing token (`--sw-*`) | Subpage token (`--ed-*`) | Value | Role |
-| :--- | :--- | :--- | :--- |
-| `--sw-bg` | `--ed-bg` | `#0B1323` | Canvas (landing) / forced flat body bg on subpages & apps |
-| `--sw-bg-alt` | `--ed-bg-alt` | `#0D1424` | `.ed-section--alt` background |
-| `--sw-bg-deep` | `--ed-bg-deep` | `#0B101C` | Landing footer, gallery figure bg |
-| `--sw-surface` | `--ed-surface` | `#162036` | Emblem box background |
-| `--sw-navy` | — | `#101828` | Marquee band |
-| `--sw-line` | `--ed-line` | `rgba(148,163,184,0.2)` | Structural hairline (all rules/borders) |
-| `--sw-line-strong` | `--ed-line-strong` | `rgba(240,244,252,0.28)` | Outline button border, lightbox border, focus-adjacent borders |
-| `--sw-teal` | `--ed-teal` | `#25A6AC` | Brand teal (scrollbar, token parity) |
-| `--sw-teal-ui` | `--ed-teal-ui` | `#42D5CF` | Luminous UI signal: kickers, active nav underline, selected tab line, numbers, progress fill, highlights |
-| `--sw-teal-cta` | `--ed-teal-cta` | `#0E7C82` | White-text CTA/button fill, header CTA, skip link |
-| `--sw-teal-cta-hover` | `--ed-teal-cta-hover` | `#0B6B72` | CTA hover |
-| `--sw-blue` / `--sw-blue-soft` | `--ed-blue-soft` | `#456BB8` / `#7EA4E8` | Blue semantic accent (soft used as text) |
-| `--sw-violet` / `--sw-violet-soft` | `--ed-violet-soft` | `#6554B8` / `#A78BFA` | Violet semantic accent (soft used as text) |
-| `--sw-amber` | `--ed-amber` | `#FFD98A` | Warning / registration-notice accent |
-| `--sw-emerald` | — | `#10B981` | Success accent |
-| `--sw-ink` | `--ed-ink` | `#F0F4FC` | Primary ink (body base) |
-| `--sw-ink-2` | `--ed-ink-2` | `#C7D2E2` | Secondary ink (nav, hero meta, leads, marquee, gallery captions, outline quote) |
-| `--sw-ink-3` | `--ed-ink-3` | `#A5B2C5` | Body paragraph ink (`ed-p`, FAQ bodies, atelier copy in legacy markup) |
-| `--sw-ink-muted` | `--ed-ink-muted` | `#91A2B8` | Muted mono labels (ledger labels, tabs, footer headings, facts dt) |
-| `--sw-ease-expo` | `--ed-ease` | `cubic-bezier(0.16,1,0.3,1)` | Primary easing |
-| `--sw-gutter` | — | `clamp(20px, 4vw, 56px)` | Landing horizontal gutter / header inner padding |
+**Inline app/subpage tokens** (registration, admin, check-in, legacy subpages):
 
-**Subpage-only extras:** `body.ed-subpage` forces `background: var(--ed-bg) !important` (`#0B1323`), `color: var(--ed-ink) !important`, `font-family: 'Manrope', system-ui, -apple-system, sans-serif !important`. Editorial override colors: `rgba(13,20,36,.72)` panel/card fill; hover `rgba(22,32,54,.55)`; note fill `rgba(21,50,67,.42)` with border `rgba(66,213,207,.38)` and 3px left border `--ed-teal-ui`; table `th` background `rgba(22,32,54,.65)`; `.section-nav` `rgba(11,19,35,.94)`.
-
-**Hard-coded literals in landing markup/CSS beyond tokens:** `#FFFFFF` (titles/buttons), `#0B1323` (outline-button hover ink), `#06222A` (selection ink, atelier arrow hover ink, totop hover ink), `#080F1D` (atelier card base), `#475569` (language `/` separator, inline), `#7EA4E8`, `#A78BFA`, `#FFD98A`, `#34D399`, `#42D5CF`, `#C7D2E2`, `#91A2B8` repeated in inline `style` attributes (42 on FR, 41 on EN).
-
-### 3.3 Legacy inline tokens still present under the editorial override
-
-Subpage/registration inline `<style>` still declares `:root { color-scheme: dark; --line:#20334A; --muted:#91A2B8; --white:#F0F4FC; --teal:#42D5CF; }` and app pages add `--amber:#FFD98A; --error:#FF9C9C; --navy:#0B1423; --input-bg:#1B2D4A; --input-line:#3A5A86`. Because `editorial-subpages.css` is loaded last and uses `!important` + higher specificity for layout/typography/surfaces, most legacy color usages are no longer visible on subpages/apps except where not overridden (e.g., input fills `#1B2D4A` with `#3A5A86` border remain, just square-cornered; error states `#E06C6C`/`#FF9C9C`/`#FFD7D7`; status chip tints; scanner `.result` tone fills/borders remain, square-cornered).
-
-### 3.4 Consolidated palette by role
-
-**Teal family**
-
-| Hex | Role / where |
-| :--- | :--- |
-| `#25A6AC` | Brand token, scrollbar thumb/track accent, UI-kit/legacy |
-| `#1E878C` | Legacy `primary.hover` (UI kit only) |
-| `#0E7C82` | White-text CTA fill: `.ed-nav-btn`, `.ed-btn-primary`, `.ed-skip`, subpage `.ed-drawer-cta`, 404 CTA, legacy `.soli-registration` replacement rationale |
-| `#0B6B72` | CTA hover |
-| `#42D5CF` | Luminous signal: kickers, `2027` / CTA title accents, stat colors, marquee separators, active/hover underlines, plus/arrow accents, selection background, `.ed-totop` hover fill; legacy `--teal` on app pills (`#42D5CF` bg + `#06222A` ink) |
-| `#06222A` | Ink on `#42D5CF` (selection, totop hover, atelier arrow hover, app buttons) |
-| `#67E8F9` | Old countdown seconds color — no longer used |
-| `#68D4D0`, `#65D7DD`, `#3FD6C4` | Legacy inline/UI-kit-only teals |
-
-**Blue / violet / status accents**
-
-| Hex | Role |
-| :--- | :--- |
-| `#456BB8` / `#6554B8` | Brand blue / violet tokens (gradients, legacy, UI kit) |
-| `#7EA4E8` | Blue text/highlight on dark: "6 Thèmes" stat, Vision kicker, pillar 02 index, atelier 02, section kickers on hover/emphasis |
-| `#A78BFA` | Violet text/highlight: "1 Hackathon" stat, pillar 03 index, atelier 03, Sponsors kicker |
-| `#34D399` | Emerald highlight: atelier 04 (Cybersécurité) accent |
-| `#FFD98A` | Amber: registration notice dd, atelier 05 accent, `.ed-amber` |
-| Success/Warning/Danger (apps/charte) | `#10B981` / `#F59E0B` / `#EF4444` (charte) · app status tones §3.5 |
-
-**Grounds & surfaces**
-
-| Hex | Where |
-| :--- | :--- |
-| `#0B1323` | Landing canvas; `body.ed-subpage` forced background; 404 override background; PWA `theme_color`/`background_color` |
-| `#0D1424` | Alt sections on landing (`#programme`, `#equipe`, `#galerie`, `#sponsors`) |
-| `#0B101C` | Landing footer; gallery figure fill; UI-kit previews; 404 legacy utility body |
-| `#101828` | Brand navy; marquee band; secondary-button ink |
-| `#162036` | Emblem box surface (`.ed-emblem-box`); charte `dark-surface` (lightbox close button uses `--sw-bg`) |
-| `#080F1D` | Atelier card base (new CSS) |
-| `#070B14` | UI-kit catalog shell body |
-| `#0B1423` / `#0D182A` / `#0A1423` / `#102635` | Legacy inline app/subpage gradients (now hidden by `body.ed-subpage` flat override, still in inline CSS) |
-| `rgba(11,19,35,.86→.96)` | Landing header bar (`.86` top → `.96` when `.is-scrolled`) |
-| `rgba(11,19,35,.82–.84)` | Atelier tags/arrow chips |
-| `#0F172A` | Legacy `.soli-topbar` fill (UI-kit Navbar preview only) |
-
-**Lines & borders**
-
-| Value | Use |
-| :--- | :--- |
-| `rgba(148,163,184,.2)` | Editorial structural rule (landing + subpages/apps) |
-| `rgba(240,244,252,.28)` | Strong outline (outline buttons, lightbox image/close, atelier badge) |
-| `rgba(148,163,184,.16)` / `rgba(255,255,255,.18)` | Atelier full-card media divider / atelier tag & arrow borders |
-| `rgba(66,213,207,.28–.45)` | Teal states: scrolled header border, outline-button primary border, focus/active accents, `.ed-totop` border, table/note borders |
-| `#20334A` | Legacy inline `--line` (overridden on landmark components, still in unused legacy rules) |
-| `#3A5A86` / `#42D5CF` | App input border / input focus |
-| `#22314E` | Tailwind `dark-border` (legacy/404) |
-| `rgba(6,10,20,.94)` | Lightbox backdrop (plus `blur(12px)`) |
-
-**Text ramp on dark**
-
-| Value | Role |
-| :--- | :--- |
-| `#FFFFFF` | Landing headings, tab/date selected text, stat numerals, outline quote hover, facts dd, FAQ questions, footer hover |
-| `#F0F4FC` | `--sw-ink` / `--ed-ink`: base body ink, landing drawer links, hero accents |
-| `#C7D2E2` | `--sw-ink-2`: nav links, hero meta/lead, marquee items, gallery captions, atelier descriptions, footer links & paragraph, day-panel bullets, subpage leads & facts values (tab buttons default to `--sw-ink-muted`) |
-| `#A5B2C5` | `--sw-ink-3`: section paragraphs, FAQ bodies, legacy body copy |
-| `#91A2B8` | `--sw-ink-muted` / `--ed-ink-muted`: header lang inactive, ledger labels, stat captions, tab buttons, footer headings/bottom, footer description inline |
-| `#475569` | Inline language `/` separator only (decorative, 2.45:1) |
-| `#8195AF`, `#94A3B8` | Legacy subpage footer / charte muted (old inline CSS) |
-
-### 3.5 App status / semantic tones (retained under square override)
-
-| Meaning | Text | Border / solid | Fill / tint |
-| :--- | :--- | :--- | :--- |
-| Success / welcome | `#9FE8C0`, team `#A8ECE9` | `#2FAE6E`, `#24586A`, `#10B981` | `rgba(29,122,79,.22–.3)`, `rgba(66,213,207,.18)` |
-| Warning / entered / test | `#FFD98A` | `#E0B46C` / `#E0A53C` / `#6A5A24` | `rgba(176,116,16,.22–.3)`, solid `#E0B46C` + ink `#3A2A00` |
-| Danger / wrong / cancelled | `#FF9C9C`, `#FFB3B3`, `#FFD7D7` (summary) | `#E06C6C`, `#6A2424` | `rgba(160,32,32,.22–.3)`, `rgba(224,108,108,.12)` |
-| Neutral / network | `#C7D2E2`, `#91A2B8` | `#91A2B8` | `rgba(120,130,145,.2)` |
-| App form specifics | `#F0F4FC` text, `#8FA6C4` placeholder, `#7D90AB` disabled | `#3A5A86` input border, `#E06C6C` error border | `#1B2D4A` input fill, `#121E31` disabled fill, `#2A3F5C` disabled border; focus `#42D5CF` + `0 0 0 3px rgba(66,213,207,.25)` |
-
-### 3.6 Gradients
-
-| Name | Definition | Where |
+| Token | Value | Legacy usage |
 | :--- | :--- | :--- |
-| Hero scrim (over image) | `linear-gradient(180deg, rgba(11,19,35,.85) 0%, rgba(11,19,35,.55) 45%, rgba(11,19,35,.96) 100%)` + `linear-gradient(90deg, rgba(11,19,35,.95) 0%, rgba(11,19,35,.65) 55%, rgba(11,19,35,.35) 100%)` | `.ed-hero-bg::after` |
-| CTA scrim | `linear-gradient(180deg, rgba(11,19,35,.88), rgba(11,19,35,.55), rgba(11,19,35,.94))` | `.ed-cta::after` |
-| Atelier scrim (live) | `linear-gradient(180deg, rgba(8,15,29,.12) 0%, rgba(8,15,29,.45) 48%, rgba(8,15,29,.94) 100%)`; full card: `linear-gradient(90deg, rgba(8,15,29,.65) 0%, rgba(8,15,29,.08) 40%, transparent 100%)` | `.ed-atelier-scrim` |
-| Atelier full-card body (live) | `linear-gradient(145deg, rgba(16,24,40,.96) 0%, rgba(11,19,35,.98) 100%)` | `.ed-atelier-card--full .ed-atelier-body` |
-| 404 legacy gradient text | `from-primary via-secondary to-accent` | 404 "404" numerals, charte logo tile |
-| Legacy inline note | `linear-gradient(110deg,#153243,#15273D)` | old `.note` (overridden to flat tint on subpages) |
+| `--line` | `#20334a` | Hairline borders (overridden visually via `--ed-line` selectors) |
+| `--muted` | `#91a2b8` | Secondary copy, labels, hints |
+| `--white` | `#f0f4fc` | Primary text (same as `--sw-ink`) |
+| `--teal` | `#42d5cf` | Links, focus, selected states (same as `--sw-teal-ui`) |
+| `--amber` | `#ffd98a` | Warnings, test badge, override notice |
+| `--error` | `#ff9c9c` | Field errors, danger text |
+| `--navy` | `#0b1423` | Registration legacy base (pre-redesign) |
+| `--input-bg` | `#1b2d4a` | Legacy input fill |
+| `--input-line` | `#3a5a86` | Legacy input border |
 
-### 3.7 Contrast audit (computed WCAG 2.x, sRGB)
+Other legacy literals: page gradient `linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423)` + radial teal glow; lead/muted `#a5b2c5`; nav link `#c7d2e2`; crumbs `#8195af`/`#a7b4c7`; date accent `#68d4d0`; list text `#d2d9e5`; placeholder `#8fa6c4`; invalid border `#e06c6c`; error summary text `#ffd7d7`; test banner border `#e0b46c`; status borders `#24586a` (ok), `#6a5a24` (warn), `#6a2424` (bad). On landing, inline styles still use `#91a2b8` (footer copy), `#c7d2e2` (CTA/vision copy), `#42d5cf`, `#7ea4e8`, `#a78bfa`, `#ffd98a`, `#34d399`, `#475569` (language separator on subpages).
 
-| Pair | Computed | Verdict / note |
+**Tailwind config (`frontend/tailwind.config.js`) & charte tokens:**
+
+| Group | Tokens |
+| :--- | :--- |
+| `primary` | `#25A6AC`, hover `#1E878C`, light `#E6F6F7`, glow `rgba(37,166,172,.35)` |
+| `secondary` | `#456BB8`, hover `#365696`, light `#EEF2FA` |
+| `accent` | `#6554B8`, hover `#52429C`, light `#F1EFFB` |
+| `dark` | `#101828`, surface `#162036`, card `#1A2640`, border `#22314E` |
+| `surface` | light `#FFFFFF`, muted `#F5F8FC` |
+| Charte-only | background-light `#F5F8FC`, text-muted-light `#94A3B8`, borders `#22314E`/`#E2E8F0`, warning `#F59E0B`, danger `#EF4444` |
+| Shadows | `glow-primary` `0 0 25px -5px rgba(37,166,172,.45)`, `glow-accent` `0 0 25px -5px rgba(101,84,184,.45)`, `card-dark` `0 20px 40px -15px rgba(0,0,0,.6)`, `card-light` `0 15px 35px -10px rgba(16,24,40,.08)` |
+| Radii | `2xl` 16px, `3xl` 24px (Tailwind defaults also available: `rounded-xl` 12px, `rounded-full` 9999px) |
+
+The old charte names its shadows `glow-cyan`, `glow-purple`, `card-dark`, `card-light` with slightly different blur/alpha than the Tailwind config — see §11.1.
+
+### 3.3 Semantic & status colors
+
+**Registration app**
+
+| State | Visual recipe |
+| :--- | :--- |
+| Success / confirmed | Teal family: icon circle `rgba(66,213,207,.15)` + 2 px `var(--teal)` border/tick; `.status-ok` teal with border `#24586a`; selected cards border teal + gradient `linear-gradient(120deg, rgba(66,213,207,.16), rgba(10,20,36,.7))` |
+| Warning / attention | Amber `#ffd98a`; `.status-warn` border `#6a5a24`; `.manage-team-warning` border `#6a5a24` on `rgba(255,217,138,.08)`; `.manage-team-warning.is-below` switches to error colors |
+| Error / danger | Text `#ff9c9c`, invalid border `#e06c6c`, `.error-summary`/`#login-error` border `#e06c6c` on `rgba(224,108,108,.12)` with text `#ffd7d7`; `.btn-danger` / `#cancel-btn` transparent with `#e06c6c` border and `#ff9c9c` text; `.manage-danger` border `#6a2424` on `rgba(224,108,108,.05)` |
+| Test mode | `.test-banner` dashed `#e0b46c` text `#ffd98a`; `.status-test` amber dashed; test chip dashed |
+| Neutral / info | Muted `--muted` text, base line border, panel `rgba(10,20,36,.7)` |
+| Focus | `outline: 2px solid var(--teal)` offset 2px on pills/chips/buttons; form inputs get `border-color: var(--teal)` + `box-shadow: 0 0 0 3px rgba(66,213,207,.25)` |
+
+**Check-in outcome tones**
+
+| Tone / kind | Background | Border / ink |
 | :--- | :--- | :--- |
-| `#FFFFFF` on `#0E7C82` | 4.97:1 | PASS AA — landing/404/subpage CTA, skip link, drawer CTA |
-| `#FFFFFF` on `#0B6B72` | 6.25:1 | PASS AA — CTA hover |
-| `#06222A` on `#42D5CF` | 9.17:1 | PASS AAA — selection ink, totop hover, atelier arrow hover (on all accents ≥7:1), app pills |
-| `#42D5CF` on `#0B1323` | 10.30:1 | PASS AAA — kickers, accents on canvas |
-| `#42D5CF` on `#0D1424` | 10.20:1 | PASS AAA — alt sections |
-| `#42D5CF` on `#101828` | 9.85:1 | PASS AAA — marquee separator |
-| `#42D5CF` on `#162036` | 9.00:1 | PASS AAA — emblem box quote neighborhood |
-| `#FFFFFF` on `#0B1323` | 18.56:1 | PASS AAA |
-| `#F0F4FC` on `#0B1323` / `#0D1424` / `#101828` / `#0B101C` | 16.83 / 16.67 / 16.10 / 17.24:1 | PASS AAA |
-| `#C7D2E2` on `#0B1323` / `#0D1424` / `#101828` / `#0B101C` | 12.15 / 12.03 / 11.62 / 12.44:1 | PASS AAA |
-| `#A5B2C5` on `#0B1323` / `#0D1424` / `#162036` | 8.64 / 8.55 / 7.55:1 | PASS AAA |
-| `#91A2B8` on `#0B1323` / `#0D1424` / `#101828` / `#0B101C` | 7.13 / 7.06 / 6.81 / 7.30:1 | PASS AA/AAA |
-| `#7EA4E8` on `#0B1323` / `#0D1424` | 7.39 / 7.32:1 | PASS AAA |
-| `#A78BFA` on `#0B1323` / `#0D1424` | 6.82 / 6.75:1 | PASS AA/AAA |
-| `#34D399` on `#0B1323` | 9.65:1 | PASS AAA |
-| `#FFD98A` on `#0B1323` / `#0D1424` | 13.74 / 13.60:1 | PASS AAA |
-| `#25A6AC` on `#0B1323` / `#0D1424` / `#101828` | 6.30 / 6.24 / 6.02:1 | PASS AA (non-CTA brand usage) |
-| `#475569` on `#0B1323` / `#101828` | **2.45 / 2.34:1** | Decorative `/` separator only — do not put text in this color |
-| `#FFFFFF` on `#25A6AC` | **2.95:1** | **FAIL** AA normal & large — legacy `.soli-registration` & UI-kit primary button demos; charte wrongly claims 3.5:1; never use on live pages (already replaced by `#0E7C82`) |
-| `#42D5CF` on `#0E7C82` | 2.76:1 | Avoid nesting; never text-on-fill |
-| `#9FE8C0`, `#FFB3B3`, `#FF9C9C`, `#FFD7D7`, `#DFF6F5` on `#0B1323` | 13.06 / 10.91 / 9.27 / 14.10 / 16.47:1 | PASS AAA |
-| `#9FE8C0` / `#A8ECE9` on surface `#162036` | 11.42 / 12.24:1 | PASS AAA |
-| Charte light pairs: `#101828` on `#F5F8FC` · `#475569` on `#F5F8FC` · `#FFFFFF` on `#101828` | 16.66 · 7.11 · 17.75:1 | PASS (charte claims 14.8 / 16.5 — off) |
+| `tone-welcome` / `kind-welcome` | `rgba(29,122,79,.22)` | border `#2fae6e`, heading/icon `#9fe8c0` |
+| `tone-already` / `already_in` | `rgba(176,116,16,.22)` | border `#e0a53c`, icon/title `#ffd98a` |
+| `tone-wrong` / `wrong_day` | `rgba(160,32,32,.22)` | border `#e06c6c`, ink `#ff9c9c` |
+| `tone-cancelled`, `tone-invalid` | `rgba(160,32,32,.25)` | border `#e06c6c` |
+| `tone-network` | `rgba(120,130,145,.2)` | border `#91a2b8` |
+| Test badge `#result-test-badge` | solid `#e0b46c` | ink `#3a2a00`, 6 px radius |
 
-### 3.8 Color rules
+Status chips (check-in): active `rgba(29,122,79,.3)` / `#9fe8c0`; cancelled `rgba(160,32,32,.3)` / `#ffb3b3`; entered `rgba(176,116,16,.3)` / `#ffd98a`; test solid `#e0b46c` / `#3a2a00`; team `rgba(66,213,207,.18)` / `#a8ece9`.
 
-1. **CTA contrast rule:** white text on teal always uses `#0E7C82` (hover `#0B6B72`). `#42D5CF` is a signal/text color on navy, or a fill with `#06222A` ink.
-2. **Signal discipline:** on the editorial layer, teal (`#42D5CF`) marks interaction/emphasis (kickers, hover underlines, active tab line, selected states, numerals, arrow fills); blue/violet/emerald/amber appear only as per-item accents (stats, pillars, themes, partner/kicker accents).
-3. **Rules over shadows:** separation is achieved with 1px `rgba(148,163,184,.2)` rules and background steps (`#0B1323` → `#0D1424` → `#101828` / `#0B101C`), not shadows or glows.
-4. **Flat surfaces:** no glass blur on landing cards; blur is reserved for the fixed header bar (`blur(14px)`), atelier tag/arrow chips (`blur(10px)`), and lightbox backdrop (`blur(12px)`).
-5. **Tint recipes (apps under editorial override):** selected/active = teal border `rgba(66,213,207,.4)` + tint `rgba(37,166,172,.08)` (tabs) or `rgba(66,213,207,.12–.18)` (chips); hover surfaces step to `rgba(22,32,54,.55)`.
-6. **No raw light-mode use:** light palette exists only in charte; every shipped page is dark.
+**Admin chips:** active teal `rgba(66,213,207,.12)` / border `#24586a`; cancelled error on `rgba(255,156,156,.08)`; test amber dashed; team leader teal; neutral team/member `#c7d2e2`; day-mini `.is-on` teal fill `.16`.
+
+### 3.4 Gradients, scrims & overlays
+
+| Surface | Recipe |
+| :--- | :--- |
+| **Hero scrim (`framer` `.ed-hero-bg::after` + img)** | Image at `opacity .46`, `filter: saturate(1.12)`; overlay: radial `ellipse 68% 58% at 50% 42%` `rgba(37,166,172,.16)` → `rgba(69,107,184,.08)` 42% → transparent 74%; radial `46% 36% at 50% 40%` `rgba(101,84,184,.12)` → transparent 72%; linear `180deg` `rgba(11,19,35,.88)` 0% → `.44` 44% → `.96` 100% |
+| **Hero architectural grid** | 64×64 px lines `rgba(148,163,184,.07)`, masked by radial ellipse `72% 68% at 50% 46%`, opaque to 18%, transparent at 80% |
+| **Color washes** | `.ed-section--wash-blue`: radial at 88% 18% `rgba(69,107,184,.09)` + radial at 12% 82% `rgba(101,84,184,.07)` over bg; `.ed-section--wash-violet`: radial at 15% 22% `rgba(101,84,184,.09)` + radial at 85% 78% `rgba(37,166,172,.07)` over bg-alt |
+| **Dot grid** | `.ed-section--dots`: `radial-gradient(rgba(148,163,184,.14) 1px, transparent 1px)` at 24×24 px offset `-1px -1px` |
+| **Atelier media scrim** | `linear-gradient(180deg, rgba(8,15,29,.12), rgba(8,15,29,.45) 48%, rgba(8,15,29,.94))`; `--full` variant horizontal `90deg` `.65 → .08 @40% → transparent` |
+| **Day panel** | `linear-gradient(155deg, rgba(19,31,53,.92), rgba(11,19,35,.96))` with border `rgba(66,213,207,.22/.24)` |
+| **Day aside** | radial `circle at 20% 15%` `rgba(37,166,172,.14)` → transparent 60%, over `rgba(8,15,29,.55)` |
+| **CTA scrim** | `.ed-cta::after` vertical `rgba(11,19,35,.88) → .55 → .94`; bg img opacity .45, inset −10% / height 120% for parallax |
+| **Gallery** | Feature over `#070d1a`; scrim `rgba(7,13,26,.28)` 0% → transparent 32% → `rgba(7,13,26,.88)` 100% |
+| **Beam** | `linear-gradient(90deg, transparent, #42d5cf, #7ea4e8, #a78bfa, transparent)` 1.5 px tall, 35% wide, runs across top edge |
+| **Shimmer** | 110° `#25a6ac 0% → #42d5cf 35% → #e8fdfc 48% → #42d5cf 62% → #25a6ac 100%`, clipped to text, 240% background size |
+| **Button shine** | 115° `transparent 28% → rgba(255,255,255,.22) 50% → transparent 72%`, translateX −125% → 125% on hover |
+| **Card spotlight** | 360 px radial circle at `--mx/--my`: `color-mix(in srgb, var(--card-accent, #42d5cf) 18%, transparent)` → transparent 62%, opacity 0→1 on hover |
+| **Film grain** | Inline SVG `feTurbulence` 180×180 tile, fixed overlay, z 140, landing opacity .028, subpage opacity .025; disabled in reduced motion |
+| **Admin/checkin legacy body** | `linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423)` still declared inline, overridden to flat `#0b1323 !important` by `body.ed-subpage` |
+| **Registration legacy body** | radial `ellipse at 3% 56%, #102635 0, transparent 37%` + `linear-gradient(115deg,#0b1423,#0d182a 72%,#0a1423)`, overridden flat by editorial layer |
+
+### 3.5 Contrast audit (WCAG 2.x, sRGB)
+
+Backgrounds in order: **bg `#0b1323` / bg-alt `#0e1729` / bg-deep `#080f1d` / surface `#131f35`**.
+
+| Foreground | vs bg | vs bg-alt | vs bg-deep | vs surface | Verdict |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| `--ink #f0f4fc` | 16.83 | 16.24 | 17.38 | 14.94 | AAA all |
+| `--ink-2 #d8e2f0` | 14.19 | 13.69 | 14.64 | 12.59 | AAA all |
+| `--ink-3 #b0bfd4` | 9.94 | 9.59 | 10.26 | 8.82 | AAA all |
+| `--ink-muted #a8b7cc` | 9.11 | 8.79 | 9.40 | 8.09 | AAA all |
+| `--teal #25a6ac` | 6.30 | 6.08 | 6.50 | 5.59 | AA normal text |
+| `--teal-ui #42d5cf` | 10.30 | 9.93 | 10.63 | 9.14 | AAA all |
+| `--blue-soft #7ea4e8` | 7.39 | 7.13 | — | — | AAA/AA |
+| `--violet-soft #a78bfa` | 6.82 | 6.58 | — | — | AA normal |
+| `--amber #ffd98a` | 13.74 | 13.25 | — | — | AAA |
+| `#34d399` (cyber accent) | 9.65 | 9.31 | — | — | AAA |
+| `#ffffff` | 18.56 | 17.90 | 19.15 | 16.47 | AAA |
+| Legacy `#c7d2e2` | 12.15 | 11.72 | — | — | AAA |
+| Legacy `#a5b2c5` | 8.64 | 8.33 | — | — | AAA |
+| Decorative `#475569` (lang separator `/`) | 2.45 | — | — | — | decorative only, not text-critical |
+
+**Component pairs**
+
+| Pair | Ratio | Result |
+| :--- | ---: | :--- |
+| White `#fff` on `--teal-cta #0e7c82` | **4.97** | PASS AA normal text (all primary CTAs use this) |
+| White on `--teal-cta-hover #0b6b72` | **6.25** | PASS AA |
+| White on `--teal #25a6ac` | 2.95 | **FAIL** normal text; use `#06222a` or reserve for decoration |
+| White on `--teal-ui #42d5cf` | 1.80 | **FAIL**; never use white ink on teal-ui fill |
+| `#06222a` on `--teal-ui #42d5cf` | 9.17 | PASS AAA (hover ink on teal fills) |
+| `#06222a` on `--teal #25a6ac` | 5.61 | PASS AA |
+| `--bg #0b1323` on `--teal-ui #42d5cf` | 10.30 | PASS AAA |
+| `#ff9c9c` error on bg | 9.27 | PASS AAA |
+| `#e06c6c` invalid border / icon | 5.77 | PASS AA text, > 3:1 non-text |
+| Charte claim white on `#25A6AC` = 3.5:1 | — | **Claim is inaccurate**; measured 2.95:1, fails normal AA |
+
+**Working color rules**
+
+1. Body copy uses `--ink-3` (or `--ink-2` for leads); never use muted or decorative grays for long reading text.
+2. Filled buttons use `--teal-cta` with white ink, hover `--teal-cta-hover`. Hover-state fills that switch to `--teal-ui` must switch ink to `#06222a`.
+3. `--teal-ui` is for short labels, active states, borders, icons, indices, small meta and large display accents; avoid large paragraphs of teal-ui on white (not applicable) or white text on teal fills.
+4. `--amber` is a warning/test/date accent, not a second brand primary. `--blue-soft` / `--violet-soft` are tertiary balancing accents for kickers and stats only.
+5. New components should consume `--sw-*` on landing and `--ed-*` on editorial pages; do not introduce raw hex values outside the token block.
+6. Non-text UI boundaries (inputs, focus, selected cards) target ≥ 3:1 against adjacent fills; the teal focus ring (`#42d5cf` on `#1b2d4a`/`#0b1323`) clears it.
 
 ---
 
@@ -330,351 +363,314 @@ Subpage/registration inline `<style>` still declares `:root { color-scheme: dark
 
 ### 4.1 Families & loading
 
-| Role | Stack | Weights | Loading |
+| Role | Family | Weights loaded | Fallback stack |
 | :--- | :--- | :--- | :--- |
-| Display / headings | `Inter, sans-serif` (config adds `system-ui`) | 400–900 requested; 700–900 used (H1 900 uppercase) | Google Fonts async pattern (`preconnect` + `preload as=style` + `media="print" onload` + `<noscript>`) on landings, 16 subpages, registration, 404 |
-| Body / UI | `Manrope, system-ui, sans-serif` (config: `Manrope, system-ui, sans-serif`; UI kit: `Manrope, sans-serif`) | 400–700 | Same request |
-| Mono | `ui-monospace, Menlo, monospace` | 600–800 (weights 700–800 mostly) | System, no webfont |
-| Gaps | `admin.html` and `checkin.html` load **no** Google Fonts → Manrope/Inter fall back to system fonts; 404 requests a subset (Inter 600–900, Manrope 400–600); `IBM Plex Mono` was only a removed legacy reference in `ui-kit/organisms/ProgramSection.html` and is not loaded | | |
+| **Display / headings / UI buttons / numerals** | `Inter` | 400, 500, 600, 700, 800, 900 | `system-ui, -apple-system, sans-serif` (legacy `sans-serif`) |
+| **Body / paragraphs / labels** | `Manrope` | 400, 500, 600, 700 | `system-ui, -apple-system, sans-serif` (legacy `Inter, sans-serif`) |
+| **Metadata / mono voice** | `ui-monospace` | system font only | `Menlo, monospace` |
+
+- **Google Fonts URL:** `https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700&display=swap`.
+- **Loading pattern (landing + subpages + registration):** preconnect → `<link rel="preload" as="style">` → async stylesheet `media="print" onload="this.media='all'"` → `<noscript>` fallback. No custom font files are self-hosted.
+- **404:** loads a reduced set — Inter 600–900, Manrope 400–600.
+- **Admin / check-in:** **no Google Fonts link at all**; they rely on `Manrope, Inter, system-ui, sans-serif` locally installed fallbacks. Editorial CSS still requests Manrope/Inter, so rendering depends on system availability there.
+- **Mono stack declaration:** `font-family: ui-monospace, Menlo, monospace` — uppercase for labels, normal case for numbers/refs/code.
+- **Base:** `html`/`body` Manrope, no global `font-size` override (16 px browser default); `-webkit-font-smoothing: antialiased` on landing/subpage body.
 
 ### 4.2 Type roles & scales by layer
 
-| Role | Landing (`framer-redesign.css`) | Editorial subpages (`editorial-subpages.css` override) | Apps (legacy inline + override) | Tailwind/UI-kit legacy (charte) |
+| Role | Landing (`framer-redesign.css`) | Editorial subpages (`editorial-subpages.css` + wave 3) | Apps / legacy inline | Legacy Tailwind / charte |
 | :--- | :--- | :--- | :--- | :--- |
-| **Hero H1** | `.ed-hero-title` Inter `clamp(2.5rem, 6.2vw, 5.4rem)` / 0.92 / 900 / `-0.05em`, uppercase, white; accent span `#42D5CF` | `h1` Inter `clamp(1.9rem, 3.8vw, 3.1rem)` / 1.02 / 900 / `-0.04em`, uppercase, `#fff`, `max-width: 22ch`, margin `16px 0 18px` | Legacy inline: admin `h1 clamp(28px,5vw,38px)` / `-0.03em`; check-in smaller (now overridden by `body.ed-subpage h1`) | `3rem→4.5rem` / 1.1 / 800–900 (`text-4xl sm:text-5xl lg:text-6xl tracking-tight`) |
-| **Hero meta strip** | `.ed-hero-meta` mono 11 / 700 / `.14em` uppercase `#C7D2E2`, space-between, hairline bottom | — | — | — |
-| **Hero lead** | `.ed-hero-lead` `clamp(1rem,1.5vw,1.25rem)` / 1.65 `#C7D2E2`, max 58ch | `.lead` `clamp(1rem,1.45vw,1.18rem)` / 1.7 `#C7D2E2`, max 68ch | `.lead` (14–16px) | `1.125rem` / 1.6 |
-| **Section H2** | `.ed-h2` Inter `clamp(1.75rem, 3.2vw, 2.75rem)` / 1.04 / 900 / `-0.04em`, `text-wrap: balance`; inline reduced variant for sponsors `clamp(1.8rem,4vw,3.2rem)` | `h2` Inter `clamp(1.6rem, 3vw, 2.4rem)` / 1.06 / 800 / `-0.04em` | Legacy app `h2` 22px overridden | `2rem→2.75rem` / 1.2 / 700–800 |
-| **CTA H2** | `.ed-cta-title` Inter `clamp(2.2rem, 5vw, 4.2rem)` / 0.96 / 900 / `-0.045em`, uppercase | — | — | — |
-| **Section kicker** | `.ed-kicker` mono 11 / 700 / `.16em` uppercase `#42D5CF` (inline overrides `#7EA4E8`, `#A78BFA`) | `.crumbs` mono 11 / 700 / `.12em` uppercase `#91A2B8`; facts `strong` mono 10.5 / `.14em` `#42D5CF`; `.date` mono 11 / `.15em` `#42D5CF` | Table `th` mono 10.5 / `.14em` on `rgba(22,32,54,.65)`; ref-chip mono | `0.875rem` / 600 uppercase tracking-wider |
-| **Section paragraph** | `.ed-p` `clamp(1rem,1.35vw,1.15rem)` / 1.72 `#A5B2C5`, max 64ch, `margin-top: 20px` | `.body-text` 15 / 1.75 `#A5B2C5` (legacy) | Legacy app copy 14–15px | `1rem` / 1.6 |
-| **Subsection H3** | Inline styles: Vision `clamp(1.6rem,3vw,2.6rem)`/800/1.12/`-0.035em`; program title `clamp(1.7rem,3.6vw,2.9rem)`/900/`-0.04em`; pillar `h3` `clamp(1.6rem,2.6vw,2.2rem)`/800/`-0.03em`; atelier title `clamp(1.35rem,2.2vw,1.9rem)`/800/1.08/`-0.035em` (wide/full `clamp(1.6rem,2.8vw,2.3rem)`) | `main h3` 22px (legacy) | Panel titles | `1.25rem→1.5rem` |
-| **List items** | `.ed-ruled-list li` Inter `clamp(1.05rem,1.5vw,1.25rem)` / 700 `#F0F4FC`; `.ed-day-bullets li` 15.5 / 1.6 `#C7D2E2`; `.ed-faq-btn` `clamp(1rem,1.4vw,1.15rem)` / 700; `.ed-faq-body` 15 / 1.72 `#A5B2C5` | Legacy list/card copy 15px | Form labels ~14, inputs 15 (check-in 17) | `1rem` |
-| **Buttons** | `.ed-btn-primary` / `.ed-btn-outline` Inter 12 / 800 / `.1em` uppercase; `.ed-nav-btn` Inter 11 / 800 / `.1em` | Override: Inter 12.5 / 800 / `.06em` uppercase, `border-radius: 0`; `.btn-big` 15 / padding 18×24 | Legacy app `.btn` 14–16 / 800; check-in `.btn` 16; `.btn-big` 18 (overridden) | Button `font-heading font-semibold` 14–16, `rounded-xl` |
-| **Micro / mono labels** | Ledger label 10.5 / 700 / `.14em`; stat caption mono 11 / `.1em`; tab num mono 11 / `.14em`, tab date Inter 19 / 800 / `-0.02em`, tab sub 12.5 `#91A2B8`; pillar idx mono 12 / 700; gallery caption mono 11 / `.08em`; footer h3 mono 11 / `.14em`; footer bottom mono 11 `#91A2B8`; lightbox caption mono 12 / `.08em`; atelier eyebrow mono 11 / `.14em` accent, tag mono 10.5 / `.12em`; facts dt mono 11 / `.1em` uppercase, dd 14 / 700 | `.ed-lang` mono 11 / 700 / `.08em`; `.site-footer` mono 11 / `.06em`, links Inter 11.5 / 700 / `.08em` uppercase; `.step li::before` mono; `.ref-chip` mono | Chips 11–12 / 700–800; KPI value 36 / 800; `.ref` 24 | Labels `text-sm` etc. |
-| **Numerals** | `.ed-ledger-num` Inter `clamp(1.5rem,2.5vw,2.3rem)` / 900 / 1 / `-0.04em` tabular (days & seconds add `.ed-ledger-num--teal` → `#42D5CF`); `.ed-stat-num` `clamp(1.8rem,3.2vw,2.8rem)` / 900 / `-0.04em`; `.ed-day-big-num` `clamp(3.6rem,7vw,6rem)` / 900 / 0.86 / `-0.06em` `rgba(66,213,207,.35)` | — | KPI 36 / 800 | Countdown/StatCounter tabular |
+| **Hero H1** | `.ed-hero-title`: Inter `clamp(2.8rem, 6.8vw, 5.8rem)` / 0.9 / 900 / −0.055em, uppercase, `#fff`; inner `.ed-mask` overflow hidden + `.ed-mask-in` reveal; accent `.ed-shimmer` 2027 | `h1`: Inter `clamp(1.9rem, 3.8vw, 3.1rem)` / 1.02 / 900 / −0.04em, uppercase, `#fff`, max 22ch, margin 16px 0 18px; hackathon hero overrides to `clamp(1.7rem, 3vw, 2.5rem)` | Inline legacy: registration/admin/checkin h1 `clamp(38px, 5vw, 60px)` or `clamp(28px, 5vw, 38px)` at 800–900, overridden by editorial `h1` | `3rem → 4.5rem` / 1.1 / 800–900 (`text-4xl sm:text-5xl lg:text-6xl tracking-tight`) |
+| **Hero beacon / meta strip** | `.ed-hero-beacon`: mono 10.5 / 700 / .14em uppercase `#d8e2f0`, 6×14 px, border `rgba(66,213,207,.3)`, blur 10 | `.crumbs`: mono 11 / 700 / .12em uppercase `--ed-ink-muted`; top margin 40; links `--ed-teal-ui` | Legacy `.crumbs`: 13px `#8195af` | Badge / uppercase label `0.875rem` 600 tracking-wider |
+| **Hero lead** | `.ed-hero-lead`: `clamp(.98rem, 1.35vw, 1.15rem)` / 1.62 `--sw-ink-2`, max 54ch, centered, margin 18px auto 0; `<strong>` holds the tagline | `.lead`: `clamp(1rem, 1.45vw, 1.18rem)` / 1.7 `--ed-ink-2`, max 68ch, margin 0 0 40px; hackathon hero `.lead` 15px | Legacy `.lead`: 16 / 1.75 `#a5b2c5`, max 760px, overridden | Body lead `1.125rem` / 1.6 |
+| **Section kicker** | `.ed-kicker`: mono 11 / 700 / .16em uppercase `--sw-teal-ui` | `.ed-kicker` in wave-3 reused? Subpages use facts/meta labels; wave-3 tags/eyebrows: `.ed-atelier-eyebrow` mono 10.5 / 700 / .14em `--card-accent`, `.ed-hack-tag` mono 10.5 / 700 / .14em teal-ui | `.day .date`: mono 11 / .15em teal-ui (legacy overridden); `.num` card index | — |
+| **Section H2** | `.ed-h2`: Inter `clamp(1.75rem, 3.2vw, 2.75rem)` / 1.04 / 900 / −0.04em, `text-wrap: balance`, `#fff` | `body.ed-subpage h2`: Inter `clamp(1.6rem, 3vw, 2.4rem)` / 1.06 / 800 / −0.04em `#fff`; day content h2 `clamp(1.45rem, 2.5vw, 2rem)` | Inline h2 `clamp(26px, 3vw, 34px)` / −0.04em; admin/checkin h2 22px | `2rem → 2.75rem` / 1.2 / 700–800 |
+| **Body / paragraph** | `.ed-p`: clamp(1rem, 1.35vw, 1.15rem) / 1.72 `--sw-ink-3`, max 64ch, margin-top 20 | `.ed-day-desc` 14.5 / 1.68 ink-3; `.ed-hack-card p` 13.5 / 1.65; `.ed-hack-faq details p` 14.5 / 1.7 max 72ch; legacy body copy 15 / 1.75 | `.body-text` 15 / 1.75; field hints 14; check-in choices 16 | Body `1rem` / 1.6 |
+| **Day big number** | `.ed-day-big-num`: Inter `clamp(3.6rem, 6.4vw, 5.6rem)` / 0.86 / 900 / −0.06em, `rgba(66,213,207,.42)` | Same but `clamp(3.4rem, 6vw, 5rem)`, `rgba(66,213,207,.42)` | — | — |
+| **Day / section title (H3)** | `.ed-day-title`: Inter `clamp(1.5rem, 2.8vw, 2.2rem)` / 1.1 / 800 / −0.035em; pillar h3 `clamp(1.6rem, 2.6vw, 2.2rem)` / 800; marquee `clamp(1rem, 2vw, 1.5rem)` / 800 / −0.02em uppercase | `.ed-atelier-title`: `clamp(1.25rem, 2vw, 1.65rem)` / 1.08 / 800 / −0.03em; `.ed-hack-card h3`: Inter 17 / 800; `.ed-hack-faq summary`: Inter 15.5 / 700 | Legacy h3 ~18–22px; day h3 `clamp(22px, 3vw, 30px)` overridden | Subhead `1.25–1.5rem` / 1.3 / 600–700 |
+| **Atelier title (landing)** | `clamp(1.35rem, 2.2vw, 1.9rem)` / 1.08 / 800 / −0.035em; `--wide` / `--full`: `clamp(1.6rem, 2.8vw, 2.3rem)` | — | — | H4 / card `1.125rem` / 1.4 / 600 |
+| **List / bullet** | `.ed-day-bullets li`: 14 / 1.55 `--sw-ink-2`; `.idx` mono 10.5 / 700 teal-ui; `.ed-ruled-list li`: Inter `clamp(1.05rem, 1.5vw, 1.25rem)` / 700 | `.ed-day-bullets li`: 14 / 1.55; `.idx` mono 10.5 / 700 | `.steps li` 15 / 1.7, `::before` mono counter | — |
+| **Atelier desc / card copy** | `.ed-atelier-desc`: 14.5 / 1.62 ink-2 max 52ch | `.ed-atelier-desc`: 14 / 1.58 ink-2 | legacy `.card p` ~14–15 | — |
+| **CTA title** | `.ed-cta-title`: Inter `clamp(2.2rem, 5vw, 4.2rem)` / 0.96 / 900 / −0.045em uppercase | — | — | — |
+| **FAQ question / answer** | `.ed-faq-btn`: Inter `clamp(1rem, 1.4vw, 1.15rem)` / 700; `.ed-faq-body`: 15 / 1.72 ink-3 max 68ch; `.ed-faq-plus`: mono 20 teal-ui | `.ed-hack-faq summary`: Inter 15.5 / 700, `+` mono 19 teal-ui; answers 14.5 / 1.7 ink-3 max 72ch | FAQ legacy uses h2 `clamp(1.6rem,3vw,2.4rem)` questions + `.lead`-like paragraphs | — |
+| **Facts / meta labels** | `.ed-facts dt`: mono 11 / 700 / .1em uppercase muted; `dd` 14 / 700 white, right, max 280px | `.facts li`: 14px, strong mono 10.5 / .14em teal-ui, 20×22 padding, ruled flex strip; `.ed-day-meta-list dt`: mono 10 / 700 / .12em muted; `dd` 12.5 / 700 white | Legacy `.facts li` 14, strong 12 / .12em; admin/checkin `.hint`/`.field-error` 14 | Small / badges `0.875rem` / 1.4 / 600 uppercase |
+| **Buttons & inputs** | Primary/outline: Inter 12 / 800 / .1em uppercase, padding 16×28 / 16×26; nav CTA 11 / 800, 40px height | `.btn` override: Inter 12.5 / 800 / .06em uppercase, radius 0; `.btn-big` 15px, 18×24; `.ed-day-link` mono 11 / 700 / .08em uppercase | Inputs: 16px Manrope (check-in raises to **17px** and button text to 16–19px for touch); labels 600 | — |
+| **Footer** | `.ed-footer h3`: mono 11 / 700 / .14em uppercase muted; links 14 / `--sw-ink-2`; `.ed-footer-bottom` mono 11 muted | Same system: `.ed-footer h3` 11 / .14em; links 13.5; bottom mono 11; leg width min 1180 | — | — |
+| **Admin/check-in inputs/table** | — | editorial overrides table th to mono 10.5 / .14em on `rgba(22,32,54,.65)` | legacy table th 12 / .08em uppercase muted; admin stat value 36 / 800; check-in result h2 30, name 24 / 800, list 17 / 1.7 | — |
+| **Modal / command palette** | `.ed-cmdk-input` Manrope 14.5; item 13.5 / 600 ink-2, selected white on teal `.14`; category mono 10 / .1em teal-ui; footer mono 10 | — | — | — |
 
-### 4.3 Typography rules & gaps
+### 4.3 Typography rules
 
-- **Monumental-tight rule:** display type is tightly leaded (0.86–1.08) with negative tracking (`-0.035em` to `-0.06em`): hero H1 0.92 / `-0.05em`, CTA H2 0.96 / `-0.045em`, section H2 1.04 / `-0.04em`, subpage H1 1.02 / `-0.04em`, giant day numeral 0.86 / `-0.06em`. Uppercase applies to `.ed-hero-title`, `.ed-cta-title`, `body.ed-subpage h1` and footer headings; `.ed-h2` is sentence-case (no `text-transform`).
-- **Mono-metadata rule:** labels, indices, captions, kickers, counts and dates are monospace uppercase with wide tracking (`.08em`–`.16em`).
-- **Tabular rule:** countdown ledger and stat numerals use `font-variant-numeric: tabular-nums` (ledger).
-- **Font loading gap:** admin/check-in render Manrope/Inter references with system fonts; the editorial override forces `'Manrope', system-ui` on body, so they fall back cleanly but differ visually from other pages.
-- **Inline typography override debt:** landing still uses 42 (FR) / 41 (EN) inline `style` attributes for heading sizes/colors (Vision h3, program title/date, emblem quote, stat colors, sponsors H2, footer text, atelier full-card CTA line), duplicating CSS rules.
-
----
+- **Tracking:** display/headings use negative tracking (`−0.03em` to `−0.06em`); uppercase labels/buttons/kickers use wide positive tracking (`0.06em`–`0.16em`). Never combine uppercase with negative tracking.
+- **Line height:** display 0.86–1.08; headings 1.02–1.1; body 1.55–1.75; mono labels ~1.2–1.6.
+- **Case:** display/heading H1/H2 on landing and subpage H1 are uppercase; section H2 on subpages are sentence case (not forced uppercase); labels/buttons/kickers/tags/eyebrows/mono metadata are uppercase; body is sentence case.
+- **Measure:** 54ch hero lead, 64ch `.ed-p` and day desc, 68ch `.lead`/FAQ body, 72ch hackathon FAQ, 52ch atelier desc, 34ch footer blurb, 280px facts `dd`.
+- **Numerals:** ledger and counters use `font-variant-numeric: tabular-nums`; big day numbers use Inter 900 at line-height .86; list indices pad to two digits (`01`, `02`).
+- **Mono voice:** reserved for event metadata (dates, venue labels, kickers, indices, references `SLW-2027-XXXXXX`, code/pin inputs, table headers, command palette categories, footer legal/headings). It is never used for paragraph copy.
+- **No orphan webfont for mono:** all mono styles reference the system stack `ui-monospace, Menlo, monospace`; do not add a webfont unless the system stack is replaced project-wide.
 
 ## 5. Space, Layout & Breakpoints
 
-### 5.1 Spacing scale
+### 5.1 Containers, gutters & page padding
 
-- Base unit **4px** (Tailwind grid: 8/16/24/32/48/64/80/96px); documented scale `xs 4 · sm 8 · md 16 · lg 24 · xl 32 · 2xl 48 · section 80 · section-lg 112`.
-- **Landing editorial rhythm:** hero `padding-top: 60px` (fixed header), meta strip `padding: 28px 0 24px`, hero main `padding: clamp(28px, 5vh, 56px) 0`, hero bottom `padding-top: 32px; margin-top: 28px`, ledger cell `padding: 18px clamp(16px, 2.5vw, 32px)`, marquee `padding: 20px 0`, section `padding: clamp(52px, 6vw, 84px) 0`, section-top `margin-bottom: clamp(28px, 4vw, 48px)`, stats row `margin-top: 56px` / cell `28px 20px`, pillars `margin-top: 56px` / cell `36px 28px 28px`, tabs `22px 20px`, day panel bullets `margin-top: 28px` / li `16px 0`, split gap `36px 64px`, gallery gap `24px`, partners `48px 32px`, CTA `padding: clamp(56px, 8vw, 96px) 0`, FAQ button `22px 0`, footer `64px 0 36px` / bottom `margin-top: 52px; padding-top: 24px`.
-- **Subpage override rhythm:** `.wrap` `padding: 60px 0 56px`; crumbs `margin: 40px 0 0`; h1 margins `16px 0 18px`; lead `margin: 0 0 40px`; facts strip `margin: 0 0 48px` / li `padding: 20px 22px`; cards/panels `padding` legacy but square; steps li `padding: 24px 0`; footer `margin-top: 72px; padding: 36px 0 0`.
-- **Apps (under override):** `.wrap` `min(1180px, calc(100% - clamp(32px, 5vw, 72px)))` with `padding: 60px 0 56px`; buttons uppercase 12.5px (`.btn-big` 15px, padding 18×24); inputs keep legacy padding 12×14 (square); sectional rhythm inherited from inline CSS.
-- **Registration form:** sticky `.section-nav` pills 44px min; sticky `.progress-rail` at `top: 76px`; two-column `.reg-layout` `178px minmax(0,1fr)`; panel padding 32px.
+| Context | Width | Horizontal gutter / padding | Vertical rhythm |
+| :--- | :--- | :--- | :--- |
+| **Landing `.ed-wrap`** | `max-width: 1240px` | `0 var(--sw-gutter)` = `0 clamp(20px, 4vw, 56px)` | Sections handle their own padding |
+| **Landing header inner** | `max-width: 1240px` | `0 var(--sw-gutter)` | Fixed height 60px |
+| **Landing subpage editorial header** | `max-width: 1240px` | `0 clamp(20px, 4vw, 56px)` | Fixed 60px; body top padding via `.wrap` |
+| **Editorial `.wrap`** (all subpages/apps) | `min(1180px, calc(100% - clamp(32px, 5vw, 72px)))` | Width formula acts as gutter `clamp(32px, 5vw, 72px)`; ≤760 `calc(100% - 32px)` | `padding: 60px 0 56px !important` (clears 60px fixed header) |
+| **Editorial footer `.ed-footer-wrap`** | `min(1180px, calc(100% - clamp(32px, 5vw, 72px)))` | Centered | Footer padding 56px 0 32px; `margin-top: 64px` |
+| **Landing `.ed-section`** | full bleed, inner `.ed-wrap` | — | `padding: clamp(52px, 6vw, 84px) 0`; `border-bottom: 1px solid line` |
+| **Landing `.ed-cta`** | full bleed | — | `padding: clamp(56px, 8vw, 96px) 0` |
+| **Landing marquee** | full bleed | — | `padding: 20px 0` |
+| **Sponsors strip** | full bleed | — | inline `padding: 56px 0` |
+| **Landing hero** | full bleed | content inside `.ed-wrap` | `min-height: min(100svh, 800px)`; `padding: 60px 0 0`; center column `padding: clamp(28px, 4.5vh, 52px) 0 clamp(24px, 4vh, 44px)` |
+| **Landing footer** | `.ed-wrap` | gutter | `padding: 64px 0 36px`; bottom bar margin-top 52 / padding-top 24 |
+| **Legacy inline `.wrap`** (overridden) | registration 1160 → 1180; admin 1080 → 1180; check-in 760 → 1180; wave-3/legacy 1160 → 1180 | legacy `calc(100% - 64px)` / 32px | legacy `12px 0 48px` or `16px 0 56px`, overridden to `60px 0 56px` on `.ed-subpage .wrap` |
 
-### 5.2 Containers
+### 5.2 Spacing scale & rhythm
 
-| Context | Width | Gutter / responsive |
+- **Base unit:** 4 px. Practical spacing set in the editorial layer: `2, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 96` (px). Tailwind legacy follows its default 4px scale with charte references `p-2, p-4, p-6, p-8, p-12, p-16, p-20, p-24`.
+- **Section internal rhythm (landing):**
+  - `.ed-section-top` margin-bottom `clamp(28px, 4vw, 48px)`; heading wrapper to paragraph 20px.
+  - Stats strip / pillars top margin 56px.
+  - Tabs margin-bottom 24px; day panel internal padding `clamp(24px, 3vw, 38px)`.
+  - Atelier grid gap 18px; cards min-height 360px (wide/med 300, third 265, full 240); body padding 26/26/28, full 36×40.
+  - Gallery stage gap 14px; thumbs gap 14px, thumb padding 10px, 92px image column.
+  - FAQ row padding 22px 0; answer bottom 24px.
+  - Footer grid gap 36px (editorial 32px).
+- **Editorial subpages:** `.crumbs` margin-top 40; H1 margin 16 0 18; `.lead` margin-bottom 40; `.facts` margin-bottom 48 (+ border box); `h2` margins follow legacy context; wave-3 `.ed-atelier-grid` margin 24px 0 36px gap 16; `.ed-day-panel` margin 0 0 28px; `.ed-day-aside` padding 28; `.ed-day-content` padding 28×32 (mobile 24×20); `.ed-hack-hero` margin 18px 0 36px; `.ed-hack-cards` gap 14 margin 22px 0 18px, card padding 22×24; `.ed-hack-faq` margin 20px 0 36px, summary padding 18px 0.
+- **Registration:** `.reg-layout` 178px + minmax(0,1fr), gap 24px; `.reg-section` scroll-margin-top 84px, margin-bottom 20px; `.field` margin-bottom 16px; grids (coords/days/workshops/roster) gap 12–16px; sticky save bar margin-top 20, padding 14px 4px.
+- **Admin:** `.cards` auto-fit minmax(180px,1fr) gap 16; `.stat-grid` auto-fit minmax(260px,1fr) gap 16; `.filters` auto-fit minmax(200px,1fr) gap 12; sections h2 margin 32px 0 12px; table cells 10×12.
+- **Check-in:** camera wrap margin-bottom 16 / padding 16; result panel padding 22, margin 20px 0; action buttons min-height 52px (editorial square override), gaps 12px; walk-in fields 17px text, mobile-friendly 44px+ targets.
+
+### 5.3 Grid systems
+
+| Component | Desktop grid | Collapse behavior |
 | :--- | :--- | :--- |
-| Landing `.ed-wrap` | `max-width: 1240px` | `padding: 0 var(--sw-gutter)` where `--sw-gutter: clamp(20px, 4vw, 56px)` |
-| Landing header `.ed-header-inner` | `max-width: 1240px` | same gutter `clamp(20px, 4vw, 56px)`, height 60px |
-| Subpage/app/override `.wrap` | `width: min(1180px, calc(100% - clamp(32px, 5vw, 72px)))` | `padding: 60px 0 56px`; ≤760px `width: calc(100% - 32px)` |
-| Subpage editorial header `.ed-header-inner` | `max-width: 1240px` | `padding: 0 clamp(20px, 4vw, 56px)`, height 60px |
-| Admin/check-in legacy intent | previously 1080px (admin) / 760px (check-in) | **now overridden to 1180px** by `body.ed-subpage .wrap` — side effect worth confirming against design intent |
-| Tailwind legacy sections | `max-w-7xl` 1280px | `px-6 sm:px-12`, `py-20 sm:py-28` (404, UI kit) |
+| **Landing section head** `.ed-section-top` | `0.28fr / 0.72fr`, gap `16px 40px` | 1 column on small (≤820/900 media block) |
+| **Stats strip** `.ed-stats-row` | 4 equal columns, ruled | 2 columns; 3rd/4th cells get top border |
+| **Vision split** `.ed-vision-split` | `1.3fr / 0.7fr`, gap `40px 56px`, centered | 1 column |
+| **Pillars** `.ed-pillars` | 3 equal columns, ruled left borders | 1 column, top borders |
+| **Programme tabs** `.ed-tabs` | 4 equal columns | 2 columns (tab line hidden, active underline) |
+| **Day panel** `.ed-day-panel` | `0.34fr / 0.66fr` (landing), `0.32fr / 0.68fr` (subpage) | 1 column (aside gets bottom border) |
+| **Atelier cards (landing)** `.ed-atelier-grid` | 12 columns, gap 18px; wide = span 7, med = span 5, third = span 4, full = span 12 with internal `0.95fr / 1.05fr` | ≤900: wide/med/third span 6, full 1 col; ≤640: all span 12 |
+| **Atelier cards (subpage wave 3)** | 12 columns, gap 16px; wide 7, med 5, third 4, full 12 | ≤980: wide/med/third span 6, full 1 col; ≤640: all span 12 |
+| **Audience / why-join split** `.ed-split` | `0.44fr / 0.56fr`, gap `36px 64px`, sticky left `top: 96px` | 1 column, sticky removed |
+| **Gallery thumbs** `.ed-gallery-thumbs` | 3 equal columns, each `92px + 1fr` | 1 column; feature goes 16/10, min 240px |
+| **Partners** `.ed-partners` | 2 equal columns with vertical rule | ≤560: 1 column, top rule instead |
+| **Footer** | landing/staging: `1.4fr 1fr 0.9fr 1fr`, gap 36 (editorial 32) | ≤900: 2 columns; ≤560: 1 column |
+| **Hackathon hero** `.ed-hack-hero` | `1.15fr / 0.85fr` | ≤820: 1 column, media top border, min 200px |
+| **Hackathon cards** `.ed-hack-cards` | 2 columns; featured spans `1 / -1` | ≤820: 1 column |
+| **Registration layout** `.reg-layout` | 178px rail + content, gap 24; hides rail and goes 1 col when rail hidden or narrow | ≤? inline media stacks grids to 1 col and hides `.progress-rail`; manage row wraps |
+| **Registration card grids** | `.day-grid`, `.ws-grid`, `.roster-grid` 2 cols; `.coords-grid` 2 cols with `.field-wide` spanning | 1 col on mobile |
+| **Admin grids** | auto-fit card/stat/filter grids; tables min-width 760 scroll horizontally; mobile transforms rows to label/value blocks (`td::before` from `data-label`) | ≤ mobile media in inline CSS |
+| **Check-in** | single-column operational flow inside 1180 `.wrap`; result panel and forms full width | — |
 
-### 5.3 Signature grids & layouts (landing)
+### 5.4 Breakpoints & responsive tokens
 
-| Pattern | Spec |
-| :--- | :--- |
-| **Hero** | `min-height: min(100svh, 760px)`, `padding-top: 60px`, flex column `justify-content: space-between`: backdrop + `.ed-wrap` content (meta strip; `.ed-hero-main` padded `clamp(28px, 5vh, 56px) 0` containing the title and the `minmax(0,1.3fr) minmax(0,.7fr)` gap `32px 56px` bottom grid with border-top and actions right-aligned; then bottom-anchored 4-col ledger) → single-column hero-bottom with left-aligned actions ≤900px |
-| **Ledger** | 4 equal cols, 1px left dividers, `rgba(11,19,35,.88)` background, top hairline; each cell is a flex **row** (`align-items: baseline; justify-content: space-between`) pairing numeral and label side by side; ≤900px → 2×2 with top borders on items 3–4 |
-| **Marquee** | Full-bleed band `#101828`, flex track `gap: 44px`, 8 items duplicated for seamless −50% loop |
-| **Section top** | 2-col split `minmax(0,0.28fr) minmax(0,0.72fr)`, gap `16px 40px`, margin-bottom `clamp(28px, 4vw, 48px)` (kicker left, heading+lead right); ≤900px 1 col |
-| **Stats row** | 4 ruled columns (top+bottom border, left dividers) → 2×2 ≤820px |
-| **Pillars** | 3 ruled columns (top border, left dividers) → 1 col stacked with top borders ≤820px |
-| **Vision split** | `1.3fr / 0.7fr` gap `40px 56px` centered → 1 col ≤880px |
-| **Program tabs** | 4 equal tab columns with top/bottom rules + absolute 3px teal underline (25% width, `translateX(activeDay*100%)`) → 2×2 ≤820px (line hidden, selected tab gets 2px bottom border) |
-| **Day panel** | `0.3fr / 0.7fr` (giant day numeral left, content right) gap `32px 56px` → 1 col ≤820px |
-| **Atelier grid (live, markup + CSS matched)** | 12 cols, gap 18px; base card min-height 360px; modifiers `--wide` span 7 (min-h 300), `--med` span 5 (min-h 300), `--third` span 4 (min-h 265), `--full` span 12 (min-h 240; 2-col internal split `0.95fr / 1.05fr`: body left, media right); ≤1060px wide/med/third → span 6 (min-h 360), full → 1-col with media first (order 1); ≤680px all span 12 (min-h 320) |
-| **Split lists** | `0.44fr / 0.56fr` gap `36px 64px`; left `.ed-sticky` (`top: 96px`) → 1 col ≤900px (sticky off) |
-| **Gallery** | 12 cols gap 24px; `.ed-shot--wide` span 7 (media 16/13) + `.ed-shot--side` span 5 (column of two 16/11 cards, gap 24) → both span 12 ≤900px |
-| **Partners** | 2 equal bordered cells, logos 84px high → 1 col ≤720px |
-| **FAQ split** | Same `.ed-split` 0.44/0.56: ruled `<dl>` facts left, ruled accordion right |
-| **Footer** | Grid `1.4fr 1fr 0.9fr 1fr` gap 36px → 2 cols ≤900px → 1 col ≤560px |
-| **Subpage override grids** | Legacy inline `.grid` (2/3 col) retained; `.facts` becomes flex ruled strip (flex `1 1 180px`, no radius); ≤760px facts stack with bottom borders and no left border |
-| **Registration / admin / check-in** | Legacy layouts retained (`.reg-layout` 178px sidebar; admin KPI `repeat(auto-fit,minmax(180px,1fr))`, table→cards ≤720px; check-in single column promoted to 1180px wrap) |
+The codebase uses CSS media queries rather than a shared breakpoint variable. Effective breakpoints found:
 
-### 5.4 Breakpoints
-
-| Layer | Breakpoints |
-| :--- | :--- |
-| Landing `framer-redesign.css` | `1180px` desktop nav visible / burger+drawer hidden · `1060px` atelier grid step (wide/med/third → 6 cols, full → 1 col) · `900px` hero-bottom 1-col, ledger 2×2, section-top 1-col, split 1-col (sticky off), gallery full-width, footer grid 2-col · `880px` vision split 1-col · `820px` stats row 2×2, pillars 1-col, tabs 2×2 (underline hidden, selected bottom border), day panel 1-col · `720px` partners 1-col · `680px` atelier cards single column · `560px` footer 1-col |
-| Editorial override `editorial-subpages.css` | `1180px` `.ed-nav`/`.ed-nav-right` visible, burger+drawer hidden · `760px` `.wrap` width `calc(100% - 32px)` and facts stack |
-| Subpage legacy inline CSS | `900px` / `760px` grid & wrap steps (superseded in part by override) |
-| Registration legacy | `860 / 680 / 560px` |
-| Admin legacy | `720px` table→cards, KPI stacking |
-| Landing JS (`app.js navbar`) | closes drawer/unlocks body at `≥1200px` — **mismatch with 1180px CSS** |
-| Subpage JS (`header.js`) | closes drawer/unlocks body at `≥1180px` — matches CSS |
-| Tailwind | `sm 640` · `md 768` · `lg 1024` · `xl 1280` · `2xl 1536` |
-| UI-kit catalog | viewport switcher `100% / 768px / 375px` |
-
-### 5.5 Fixed chrome, offsets & z-index
-
-| Element | Position / size | z-index |
+| Layer | Breakpoints (px) | Main changes |
 | :--- | :--- | :--- |
-| Scroll progress rail `.ed-progress` / `.ed-progress-fill` | fixed top 0, full width, **2px** tall, `#42D5CF` fill, `scaleX` | 150 |
-| Skip link `.ed-skip` | fixed top −100 → 16 on `:focus`, left 20, padding 10×16, square, `#0E7C82` white uppercase 12/700 | 200 |
-| Fixed editorial header `.ed-header` | fixed top 0, height **60px** (landing + subpages/registration), `rgba(11,19,35,.86)` + `blur(14px)`, bottom hairline; `.is-scrolled` (y > 36) `rgba(11,19,35,.96)` + teal border `rgba(66,213,207,.28)` | 100 |
-| Mobile drawer `.ed-drawer` | fixed **top 68px** (leaves an 8px gap under the 60px bar — drift §11.2), left/right/bottom 0, background `--sw-bg`, padding `28px gutter 40px`, flex column space-between, opacity/translateY(−10px) → open | 95 |
-| Lightbox `.sw-lightbox` | fixed inset 0, padding 24, `rgba(6,10,20,.94)` + `blur(12px)`, flex center | 200 |
-| Back-to-top `.ed-totop` | fixed right 24 / bottom 24, **44×44 square**, `--sw-bg` bg, 1px `rgba(66,213,207,.45)`, teal arrow; appears >400px | 80 |
-| Scroll target offset | Lenis anchor scroll offset **−68px** (8px more than the 60px header — drift §11.2) | — |
-| Legacy `.soli-topbar` / overlay / nav | fixed 70px bar etc. (UI-kit Navbar preview only) | 50 / 40 / 55 |
+| **Landing (`framer-redesign.css`)** | `min-width: 1180`; max `1060, 994, 965(→820), 900, 880, 860, 820, 720, 680, 600, 560` | ≥1180 shows desktop nav + hides burger/drawer; ≤900 stacks section head, tabs to 2, day panel 1 col, atelier spans 6, footer 2 col, day-aside bottom border; ≤820 marquee/hero compression, split 1 col, sticky off; ≤860/720/680/600/560 progressively compress gallery, partners, footer, hero actions/ledger (ledger 2×2, cells 3+ top border), emblem stage 128px/img 112px, action buttons `flex: 1 1 200px` |
+| **Editorial subpages (`editorial-subpages.css`)** | `min-width: 1180`; max `980, 900, 820, 760, 640, 600/560, 560` | ≥1180 desktop nav; ≤980 cards span 6; ≤900 footer 2 col; ≤820 day panel 1 col (originals) + hack hero/cards 1 col; ≤760 `.wrap` = `calc(100% - 32px)`; ≤640 cards span 12; ≤560 facts stack vertically, footer 1 col, partners top-border |
+| **Registration legacy + editorial** | inline mobile media (cards stack, rail hidden, summary rows column, coords 1 col); ≤760 wrap width `calc(100% - 32px)` via editorial | Sticky rail disappears on small screens; pills scroll horizontally; day/ws/roster grids single column |
+| **Admin / Check-in** | inline mobile media (tables become stacked cards), editorial breakpoints for `.wrap` | Table scroll/stack, filter grids collapse via auto-fit |
+| **404** | Tailwind breakpoints `sm:` (640) for text/spacing | Mostly centered single column at all sizes |
+| **UI kit / charte** | Tailwind defaults | Static documentation pages |
+
+Important non-media thresholds:
+- `header.js` closes the drawer when `window.innerWidth >= 1180`; `app.js` uses `>= 1200` while landing CSS switches to desktop nav at `min-width: 1180` (1 px range drift, §11.1).
+- `motion.js` offset for Lenis in-page anchors: **−68 px** (matches drawer top, not the 60 px header height).
+- Registration `.section-nav` sticky at `top: 0`; `.progress-rail` sticky at `top: 76px`; `.reg-section` scroll-margin-top 84px.
+- Landing `.ed-sticky` top 96px; lightbox body scroll is not locked.
+
+### 5.5 Z-index scale
+
+| Layer | z-index |
+| :--- | ---: |
+| Landing / editorial section content | auto / 0–4 |
+| Active tab visuals / card overlays | 2–4 |
+| Sticky save bar / section nav | 20 |
+| Scroll-to-top square button `.ed-totop` | 80 |
+| Mobile drawer `.ed-drawer` | 95 |
+| Fixed header `.ed-header` | 100 |
+| Film grain overlay `body::after` | 140 |
+| Top progress hairline `.ed-progress` | 150 |
+| Lightbox `.sw-lightbox`, skip link `.ed-skip` | 200 |
+| Command palette backdrop `.ed-cmdk-backdrop` | 260 |
 
 ---
 
 ## 6. Shape, Elevation, Rules & Atmosphere
 
-### 6.1 Radius vocabulary
+### 6.1 Shape language
 
-| Layer | Radius |
+- **Editorial layer (landing + subpages + editorial overrides): `border-radius: 0` everywhere.** Buttons, cards, inputs, pills, chips, facts, tabs, panels, nav CTA, status boxes, tables, gallery frames, modal dialog, scroll-to-top, burger, gallery nav buttons are square. Exceptions are functional geometry only: 7 px circular beacon dot, 50% orbit rings/glows, square tab/node/dot markers (border-radius 0), and the hidden native checkbox visuals restyled as square cards.
+- **Legacy app residues intentionally or unintentionally still round:** registration avatars (`50%`, 44px; 38px in manage), rail steps dots (25px, 50%), day badges (10px), day check circles (26px, 50%), confirmation icon (56px, 50%), manage/roster/recap/coords cards and warnings (12–16px), leave-gate (12px), test badges/ref chips (6–8px), check-in scanner frame/corners/result icon, result buttons? (editorial `body.ed-subpage .result`, `.btn`, `.search-result` are forced to 0). 404 is forced square on links/buttons via `body.ed-404 a, body.ed-404 button { border-radius: 0 !important }`.
+- **Legacy Tailwind / UI kit:** `rounded-xl` 12px buttons, `rounded-2xl` 16px cards/IconBox, `rounded-3xl` 24px containers, `rounded-full` pills/badges — this language is not used by the current editorial pages.
+- **Corner & border treatments:** no double borders; ruled grid achieved with `border-left` / `border-top` on siblings (first-child removes it), plus outer 1px top/bottom rules. Inputs square with 1.5px legacy border; focused teal with 3px outer glow ring.
+- **Focus corners:** sharp 2px teal outline offset 2px where focus-visible is defined; no rounded focus pills.
+
+### 6.2 Elevation & shadows
+
+| Component | Shadow recipe |
 | :--- | :--- |
-| **Editorial landing (live)** | **0 everywhere** — no `border-radius` in `framer-redesign.css`; all bars, buttons, tags, cards, tabs, inputs, gallery shots, lightbox, totop are square |
-| **Editorial subpages/apps/404 override** | **0 `!important`** on `.btn`, `#submit-btn`, `#resend-btn`, `#cancel-btn`, `.btn-ghost`, `.btn-danger`, `.field` inputs/selects/textareas, `.pill`, `.staff-chip`, `.chip`, `.day-card`, `.ws-card`, `.progress-rail`, `.error-summary`, `.result`, `.search-result`, `.ref-chip`, `.day`, `.panel`, `.card`, `.stat-box`, `.table-wrap`, `fieldset`, `.note`, `.steps li`, `.facts li`, `.site-nav .lang`; `body.ed-404 a, button` radius 0 |
-| **Editorial override leftovers (not reset)** | `.day-mini` 9px and `.empty-state` 12px (admin); `.avatar`, `.rail-dot`, `.day-check`, `.conf-icon`, `#result-icon` stay circular; `.toggle` track 999px; check-in camera/scanner (`#camera-wrap` 16px, `#camera-video` 12px, `.scanner-frame` 12px, `.corner` 10px outer radii); `.roster-card` 16px (check-in) / 14px (registration); `.add-slot` 16px / 14px; `.day-chip`, `.rehearsal-chip`, registration `.ghost-btn`, `.member-pill` 999px; `.day-override` / `.test-banner` / `.manage-team-warning` / `.leave-gate` 12px; `#result-test-badge` 6px; `.coords-summary` / `.recap-card` / `.manage-card` / `.manage-danger` 16px; `.day-badge` 10px — hybrid state; see §11.2 |
-| **Legacy inline base (overridden on major surfaces)** | inputs 10px, `.btn` / chips / pills 999px, `.card` / `.day` / `.panel` 21px, `.day-card` / `.ws-card` / `.roster-card` 14px, `.note` / `.steps li` / `fieldset` / `.stat-box` / `.table-wrap` / admin `.card` 16px, check-in `.result` 20px, camera wrap 16px, video/scanner frame 12px, corners 10px, `.day-mini` 9px, `.ref-chip` 8px |
-| **Tailwind layer / UI kit** | `rounded-xl` 12px buttons/inputs, `rounded-2xl` 16px, `rounded-3xl` 24px cards; `.soli-*` 11px/8px; legacy program 24/14; pills 999px for chips/badges |
-| Circles | Avatars, status dots, toggle knob, legacy icon circles (`50%`) |
+| **Atelier card (landing)** | Base `inset 0 1px 0 rgba(255,255,255,.06), 0 18px 44px -24px rgba(0,0,0,.85)`; hover `translateY(-4px)`, accent border, `0 28px 64px -26px rgba(0,0,0,.92)` + `0 0 0 1px color-mix(in srgb, var(--card-accent) 28%, transparent)` |
+| **Atelier card (subpage)** | Base same inset + `0 18px 44px -24px rgba(0,0,0,.85)`; hover `translateY(-4px)` + `0 28px 64px -26px rgba(0,0,0,.92)` (no outer accent ring) |
+| **Day panel (landing)** | `inset 0 1px 0 rgba(255,255,255,.06), 0 28px 70px -28px rgba(0,0,0,.85)` |
+| **Day panel (subpage)** | same inset + `0 24px 60px -28px rgba(0,0,0,.85)` |
+| **Hackathon hero** | same inset + `0 28px 70px -28px rgba(0,0,0,.85)` |
+| **Gallery feature** | `inset 0 1px 0 rgba(255,255,255,.07), 0 32px 80px -28px rgba(0,0,0,.9)`; thumbnail inset top `.05` |
+| **Command palette dialog** | `0 36px 90px -20px rgba(0,0,0,.92), inset 0 1px 0 rgba(255,255,255,.07)` |
+| **Teal glow accents** | Emblem image `drop-shadow(0 0 24px rgba(66,213,207,.38))`; hero beacon dot `0 0 10px teal-ui`; orbit A dot `0 0 12px teal-ui`; day bullet hover node `0 0 10px rgba(66,213,207,.7)`; active tab dot `0 0 10px rgba(66,213,207,.7)`; tab underline `0 0 14px rgba(66,213,207,.55)`; atelier dot `0 0 10px var(--card-accent)` |
+| **Legacy Tailwind** | `shadow-glow-primary` `0 0 25px -5px rgba(37,166,172,.45)`; `glow-accent` `0 0 25px -5px rgba(101,84,184,.45)`; `card-dark` `0 20px 40px -15px rgba(0,0,0,.6)`; `card-light` `0 15px 35px -10px rgba(16,24,40,.08)` |
+| **Legacy inline app cards** | Flat borders; 404 CTA still carries `shadow-glow-primary` in class list (only radius overridden) |
 
-### 6.2 Lines, borders & rules
+### 6.3 Blur, glass & transparency
 
-- **Signature hairline:** `1px solid rgba(148,163,184,.2)` (`--sw-line` / `--ed-line`) on header bottom, section bottoms, ledger/stat/tab/pillar/list dividers, FAQ items, footer bottom, facts rows, cards/panels/table wrappers.
-- **Strong outline:** `1px solid rgba(240,244,252,.28)` (`.ed-btn-outline`, lightbox image/close; atelier tag & arrow chips use `rgba(255,255,255,.18)` instead).
-- **Teal accents:** `rgba(66,213,207,.28)` scrolled header border; `rgba(66,213,207,.4)` primary button border; `rgba(66,213,207,.38–.4)` note/hover-card border; `rgba(66,213,207,.45)` totop border; active tab 3px solid `#42D5CF` bottom line; nav hover underline 1.5px `scaleX` teal bar; footer/Contact links inline teal.
-- **Thick rules:** 3px `.ed-tab-line` teal underline; 3px `.note` left border; 3px `.ed-atelier-card::after` hover accent bar (live); 2px progress bar; 2px selected mobile tab underline.
-- **App inputs:** legacy `1.5px solid #3A5A86` → focus `#42D5CF` + `0 0 0 3px rgba(66,213,207,.25)` (square after override); disabled `#2A3F5C`.
-- **Scanner:** 34px corner brackets `4px solid var(--teal)` radius 10px; 3px sweeping scan line.
+- **Fixed editorial header:** `rgba(11,19,35,.86)` + `backdrop-filter: blur(14px)`; scrolled state `.96` alpha + border `rgba(66,213,207,.28)`.
+- **Hero beacon pill:** `rgba(11,19,35,.76)` + blur 10px, border `rgba(66,213,207,.3)`.
+- **Atelier tags:** `rgba(11,19,35,.82)` + blur 10px (landing) / 8px (subpage), border `rgba(255,255,255,.18)`.
+- **Gallery HUD pills:** `rgba(11,19,35,.82)` + blur 10px; nav buttons `.85` + blur 8px; white border `.16`–`.20`.
+- **Marquee band:** flat `--sw-navy #101828`; footer flat deep; no glass cards.
+- **Command palette backdrop:** `rgba(5,9,18,.78)` + blur 12px; dialog flat `#0d1627`.
+- **Lightbox:** `rgba(6,10,20,.94)` + blur 12px.
+- **Registration sticky bars:** `.section-nav` `rgba(11,20,35,.92)` + blur 6px; `.manage-save-bar` `rgba(11,20,35,.95)` + blur 6px.
+- **Legacy registration/admin panels:** `rgba(10,20,36,.7)` fills (flat on editorial bg), overridden day/panel/card/nav to `rgba(13,20,36,.72)` / hover `rgba(22,32,54,.55)` or `.7`.
 
-### 6.3 Elevation & shadows
+### 6.4 Borders, rules & shape tokens
 
-The editorial layer is deliberately **flat**; depth is expressed with rules, background steps and image scrims, not shadows.
-
-| Where | Value |
+| Token / usage | Value |
 | :--- | :--- |
-| Atelier card hover (live) | `box-shadow: 0 28px 64px -26px rgba(0,0,0,.92), 0 0 0 1px color-mix(in srgb, var(--card-accent) 28%, transparent)` + `translateY(-4px)`; `.ed-atelier-dot` also carries `box-shadow: 0 0 10px var(--card-accent)` permanently |
-| Emblem image | `filter: drop-shadow(0 0 24px rgba(37,166,172,.35))` |
-| Header | No shadow; `backdrop-filter: blur(14px)` + border |
-| Lightbox | Backdrop blur; no image shadow |
-| All other landing components | None |
-| Legacy Tailwind/charte | `glow-primary 0 0 25px -5px rgba(37,166,172,.45)`, `glow-accent 0 0 25px -5px rgba(101,84,184,.45)`, `card-dark 0 20px 40px -15px rgba(0,0,0,.6)`, `card-light 0 15px 35px -10px rgba(16,24,40,.08)` (404 CTA `shadow-glow-primary`; UI kit) |
-| Legacy `.soli-registration` | `0 0 20px -8px rgba(37,166,172,.65)` (CSS retained, unused in shipped pages) |
+| Hairline rule | `1px solid rgba(148,163,184,.19)` (`--sw-line` / `--ed-line`) |
+| Strong border | `1px solid rgba(240,244,252,.28)` (`--sw-line-strong`) |
+| Card / atelier border | `1px solid rgba(148,163,184,.2)` (landing), same base on subpage; inner row border `rgba(148,163,184,.16)` |
+| Accent border | `border-color: var(--card-accent)` on atelier hover; day/focus/hack borders `rgba(66,213,207,.22–.45)` |
+| Accent bars | 3px bottom bar on atelier cards (`scaleX(0→1)`), 3px active tab underline (`linear-gradient(90deg,#25a6ac,#42d5cf)`), 3px result/active indicators |
+| Top progress | 2px fixed bar `teal-ui`, transform scaleX |
+| Timeline line | 1px vertical gradient `rgba(66,213,207,.5) → rgba(69,107,184,.35) → rgba(148,163,184,.15)`; nodes 9×9 px square, 1.5px teal border; hover fill teal-ui |
+| Input borders | Legacy 1.5px `#3a5a86` on `#1b2d4a`; focus teal; invalid `#e06c6c`; editorial override radius 0 |
+| Divider policy | One rule direction per group; avoid stacked horizontal + vertical borders without a shared outer frame (tabs, facts, footer, stats, pillars, partners, FAQ) |
 
-### 6.4 Backdrop blur catalogue (current)
+### 6.5 Atmosphere & texture
 
-| Blur | Applied to |
-| :--- | :--- |
-| `blur(14px)` | Landing + subpage fixed `.ed-header` bars (`rgba(11,19,35,.86)`) |
-| `blur(12px)` | Lightbox backdrop |
-| `blur(10px)` | Atelier tag chips `.ed-atelier-tag` (`rgba(11,19,35,.82)` + `rgba(255,255,255,.18)` border) |
-| `blur(6px)` | Registration legacy `.section-nav` (background overridden to `rgba(11,19,35,.94)`) and sticky `.manage-save-bar` (`rgba(11,20,35,.95)`) |
-| Legacy UI-kit only | `.soli-topbar` `blur(18px)`, `.soli-nav-overlay` `blur(2px)` (UI-kit Navbar preview; not loaded by shipped pages) |
-
-### 6.5 Atmospheric & image effects
-
-- **Hero:** `hero-kinetic-bg.jpg` absolute full-bleed, `object-fit: cover`, `object-position: 75% center`, `opacity: .42`, under two-layer linear navy scrim (`.ed-hero-bg::after`). GSAP scrubs `yPercent 0→14`, `scale 1→1.07` across the hero.
-- **CTA finale:** `cta-aurora-bg.jpg` absolute `inset: -10% 0`, `height: 120%`, `opacity: .45`, under vertical navy scrim (`.ed-cta::after`). GSAP scrubs `yPercent −8→+8`, `scale 1.06→1` across the CTA section.
-- **Marquee:** full-width `#101828` band with `ed-scroll 28s linear infinite` (`translateX 0 → −50%`), pauses on hover; 14 items (7 themes/tags duplicated: 6 themes + Hackathon Web) — no edge mask fade.
-- **Gallery:** framed 1px-ruled contact-sheet figures with `#0B101C` fill; hover image `scale(1.05)` (0.75s expo); captions in mono uppercase with `[+]` marker; GSAP parallax main `data-parallax="20"`, side column `-16`.
-- **Reveals:** `[data-reveal]` / `[data-reveal-group]` children fade/rise 26px on first entry (ScrollTrigger once).
-- **Page atmosphere:** flat `#0B1323`; alt sections flat `#0D1424`; marquee `#101828`; footer `#0B101C`. No particle canvas, no aurora blobs, no bento spotlight, no 3D tilt, no orbital ring (all removed from the earlier Framer iteration).
-- **Browser surfaces:** `::selection` solid `#42D5CF` with `#06222A` ink; thin scrollbar (`scrollbar-width: thin; scrollbar-color: #25A6AC #0B1323`; WebKit 6px, track `#0B1323`, thumb `#25A6AC`); `html { overflow-x: clip }`; smooth font rendering (`-webkit-font-smoothing: antialiased`).
+- **Film grain:** fixed full-viewport SVG noise (`feTurbulence baseFrequency 0.85`, 3 octaves, 180×180 tile), `pointer-events: none`; opacity .028 landing / .025 subpages; hidden under reduced motion.
+- **Architectural grid:** hero only, 64px grid lines at 7% opacity, radial mask; not repeated on subpages.
+- **Dot fields:** gallery section and themes (landing) use `.ed-section--dots` 24px radial dots at 14% opacity.
+- **Washes:** `.ed-section--wash-blue` (À propos), `.ed-section--wash-violet` (Pratique), plus atelier/day radial teal glaze.
+- **Beams:** `.ed-beam` on hero countdown ledger, active programme panel (landing), CTA finale, subpage day panels and hackathon hero. 1.5px gradient line sweeps left→right (-35% → 100%) over 5.5 s with opacity fade, z 4, clipped by `overflow: hidden`.
+- **Shimmer:** hero “2027” accent uses gradient text shimmer (110°, 6.5 s linear infinite). Text remains teal when reduced motion disables animation.
+- **Spotlight:** pointer-driven `--mx/--my` radial highlight on atelier cards, gallery thumbs, partners (landing). `--card-accent` defaults to teal-ui; card accents range teal/blue-soft/violet-soft/emerald-ish/amber.
+- **Button shine:** primary buttons and header CTA have a 115° white streak sweeping across on hover (0.65 s expo).
+- **Image sheen:** atelier media gets a diagonal white streak sweep on card hover (0.85 s expo) and image zoom 1.07.
+- **Hover micro-motion:** nav underline scaleX .35s expo; ruled list padding-left 14px + teal-ui; pillar/partner hover background `rgba(22,32,54,.55)`; FAQ plus rotates 45°; gallery thumb active bottom bar; tab line translates by 100% per day.
 
 ### 6.6 Iconography & imagery
 
-- **Inline SVG icons:** 24×24, `fill="none"`, `stroke="currentColor"`, `stroke-width="1.8"`, round caps, `aria-hidden` or decorative. Burger: `M4 7h16M4 12h16M4 17h16`; close: `m6 6 12 12M18 6 6 18`. 404 arrow icon remains 20×20 stroke-width 2.
-- **Glyphs:** `→` in CTA/ghost links and drawer item `Inscription`, `↑` back-to-top, `×` lightbox close, `+` FAQ toggle (rotates 45° to × when open), `/` marquee separators and pillar indices, `[+]` gallery zoom hint.
-- **Photography:** editorial contact-sheet framing for past editions; atelier theme cards use generated tech imagery in per-theme accent colors; hero/CTA use generated atmospheric art under navy scrims.
-- **Lazy loading:** all below-the-fold images `loading="lazy" decoding="async"` with explicit `width`/`height`; hero eager; gallery/partner assets use `<picture>` WebP + JFIF/PNG fallback. Note hero, CTA and atelier images declare `width="1600" height="900"` while the generated files are `1344×756` (same 16:9 ratio, safe but mismatched intrinsic hint). Atelier images are 420–644 KB JPGs with no WebP/AVIF variant.
+- **Inline SVG icon style:** 24×24 viewBox, `fill="none"`, `stroke="currentColor"`, `stroke-width="1.8"` (component `1.8`/`2`), round caps/joins. Burger path `M4 7h16M4 12h16M4 17h16`; close `m6 6 12 12M18 6 6 18`; search circle `cx=11 cy=11 r=7` + `m20 20-3.5-3.5`; 404 arrow 20×20 stroke 2; check-in/registration checkmarks are text/Unicode glyphs (`✓`, `↗`, `→`, `←`, `↑`, `×`, `+`).
+- **No icon library** or icon font; no emoji in shipped UI except glyph symbols.
+- **Image framing:** zero radius; images are full-bleed inside cards with navy scrims; gallery images interactive (zoom-in cursor on feature); hero logo `<picture>` WebP/PNG; partner logos normalized height 84; footer logo height 34.
+- **Alt text:** informative images carry descriptive French/English alt; background/atmosphere images are `alt=""` + `aria-hidden="true"`; gallery thumbs are buttons with `aria-pressed` and hidden `alt=""` inside while the feature image carries the live alt text.
+- **Decorative layers:** gridlines, hero bg overlay, scrims, film grain all `aria-hidden` or `pointer-events: none`.
 
 ---
 
-## 7. Motion & Interaction System
+## 7. Motion & Interaction
 
-### 7.1 Motion tokens & timings
+### 7.1 Motion tokens
 
-| Token / behavior | Value |
+| Token / pattern | Value |
 | :--- | :--- |
-| `--sw-ease-expo` / `--ed-ease` | `cubic-bezier(0.16, 1, 0.3, 1)` — primary easing (underlines, tabs, cards, FAQ, lightbox, drawer, list slide, image zoom) |
-| GSAP eases | `power4.out` (hero entrance timeline) · `power3.out` (reveals, magnetic pull) · `elastic.out(1, 0.45)` (magnetic release) · `none` (scrubbed parallax) |
-| Lenis | `duration: 1.1`, easing `t => min(1, 1.001 − 2^(−10t))`, vertical, `smoothWheel: true`, anchor offset `-68` (8px more than the 60px header — drift §11.2) |
-| Charte legacy | `200–300ms`, `ease-out` / `cubic-bezier(0.16,1,0.3,1)` |
-| CSS transition timings (landing) | header bg/border .3s ease · nav underline .35s expo · nav CTA bg .2s / transform .25s expo · drawer opacity+transform .3s expo · tab line .45s expo · tab buttons bg+color .25s ease · pillar bg .3s · atelier card border .35s / transform .45s expo / shadow .45s / accent bar .5s expo / image .9s expo + filter .55s / tag-arrow .35s expo · ruled-list padding-left .3s expo + color .25s · gallery image .75s expo · lightbox opacity .25s ease · partner bg .3s · FAQ btn color .2s / plus .35s expo / wrap .4s expo · footer links .2s · totop bg+color .2s |
+| **Signature ease** | `cubic-bezier(.16, 1, .3, 1)` (`--sw-ease-expo` / `--ed-ease`); GSAP uses `power4.out` (entrance), `power3.out` (reveals/magnetic), `elastic.out(1, .45)` (magnetic release), `none` (scrub) |
+| **Fast feedback** | 0.15–0.2 s ease (hover colors, nav, twips) |
+| **Standard** | 0.25–0.35 s ease / expo (borders, FAQ plus, gallery thumbs, border beams are 5.5 s loop) |
+| **Expressive** | 0.45–0.65 s expo (tab underline, FAQ collapse 0.4 s, card lift 0.45 s, button shine 0.65 s) |
+| **Media** | 0.5–0.9 s expo (thumb image 0.5, atelier image 0.9, gallery feature 0.75) |
+| **GSAP entrance** | beacon .6 s @ .05; emblem stage .85 s @ .1; masked title `.9 s`, stagger .08 @ .2; lead .65 s @ .38; actions .6 s stagger .08 @ .45; ledger cells .6 s stagger .06 @ .54 |
+| **Reveals** | `[data-reveal]` y 26 → 0, opacity 0 → 1, 0.8 s, once, trigger top 88%; groups items .72 s stagger .06, trigger top 85% |
+| **Parallax** | Hero bg `yPercent 0→14`, `scale 1→1.07`, scrub across hero; CTA bg `yPercent -8→8`, `scale 1.06→1`; generic `[data-parallax]` amount default 28 (currently no live targets) |
+| **Ticker** | 1100 ms, ease-out cubic `1 − (1−p)³`, `requestAnimationFrame`, triggered at IO threshold .35, plays once |
+| **Legacy / charte** | 200–300 ms, ease-out / expo; Tailwind `transition` utilities in 404 and kit |
 
-### 7.2 CSS keyframes
+### 7.2 Landing motion engine (`motion.js`, 8 modules)
 
-| Keyframe | Spec | Effect |
+1. **Scroll chrome:** passive scroll listener toggles `.is-scrolled` on `.ed-header` when `y > 36`; sets progress fill `scaleX(y / (scrollHeight − innerHeight))`.
+2. **Lenis smooth scroll:** enabled only when `!prefers-reduced-motion` and `window.Lenis` exists. Config: `duration 1.1`, exponential easing, vertical, `smoothWheel: true`. Synced with GSAP ticker + `ScrollTrigger.update()`, `lagSmoothing(0)`. In-page `a[href^="#"]` clicks are intercepted and `lenis.scrollTo(target, { offset: -68 })`.
+3. **GSAP timeline + scrubbed layers:**
+   - Entrance timeline targets `.ed-hero-beacon`, `.ed-hero-emblem-stage`, `.ed-mask-in`, `.ed-hero-lead`, `.ed-hero-actions > *`, `.ed-ledger-cell` (values above).
+   - ScrollTrigger scrub on `.ed-hero-bg img` and `.ed-cta-bg`.
+   - `[data-reveal]` and `[data-reveal-group] [data-reveal-item]` reveals with `clearProps: 'transform,opacity'` after completion.
+4. **Magnetic pull:** `[data-magnetic]` elements (3 live: hero primary, header/nav CTA, CTA finale primary) move toward pointer by `factor × offset` (`0.22`, header CTA `0.18`), 0.35 s power3.out; release 0.6 s elastic. Gated by `hover: hover` and no reduced motion.
+5. **Spotlight sheen:** pointermove on `.ed-atelier-card, .ed-gthumb, .ed-partner` writes `--mx`/`--my`; CSS radial overlay fades in on hover. Hover + no reduced motion only.
+6. **Gallery + lightbox:** thumbnail clicks switch feature image with 120 ms `is-switching` fade (160 ms failsafe), update counter, kicker, title and `aria-pressed`; prev/next wrap; zoom button or feature image opens `#sw-lightbox`; ArrowLeft/Right navigate while open; Escape/backdrop/close button close; no focus trap or scroll lock.
+7. **Number ticker:** `[data-ticker]` elements (4 stats: +1000, 4 Jours, 6 Thèmes, 1 Hackathon) animate from 0 to target with prefix/suffix; skipped under reduced motion.
+8. **Command palette:** script injects `.ed-cmdk-backdrop` with dialog `role="dialog" aria-modal="true"`, search input, list, footer; localized 12-item index (sections + pages + language switch). `Ctrl/Cmd+K` toggles; arrow keys move `.is-selected`; Enter clicks; Escape/backdrop closes; input focused after 40 ms. Trigger is `[data-cmdk-open]` with `aria-label="Recherche rapide (Ctrl+K)"`. Missing focus trap/return/scroll lock and `aria-expanded` on trigger.
+
+### 7.3 CSS keyframes
+
+| Keyframe | Layer | Definition |
 | :--- | :--- | :--- |
-| `ed-scroll` | `28s linear infinite` | `.ed-marquee-track` `translateX(0 → −50%)`; paused on `.ed-marquee:hover` |
-| Legacy `scan-sweep` | `2.4s ease-in-out infinite` | Check-in laser scan line (app legacy CSS) |
-| Legacy `spin` | `0.9s linear infinite` | Check-in loading spinner |
-| Legacy Tailwind `ping`/`pulse` | — | Pre-redesign landing / UI kit only |
+| `ed-shimmer-move` | landing | background-position 180% → −60%, 6.5 s linear infinite |
+| `ed-beam-run` | landing + subpages | `left: -35% → 100%`, opacity 0 → 1 (15–85%) → 0, 5.5 s ease-in-out infinite |
+| `ed-beacon-ping` | landing hero | scale .75 → 2, opacity .9 → 0, 2 s `cubic-bezier(0,0,.2,1)` infinite |
+| `ed-orbit-rot` | landing hero | rotate 0 → 360°, 26 s linear infinite (dashed orbit A) |
+| `ed-logo-float` | landing hero | translateY 0 → −6px → 0, 6 s ease-in-out infinite |
+| `ed-scroll` | landing marquee | translateX 0 → −50%, 28 s linear infinite; pauses on `.ed-marquee:hover` |
+| `scan-sweep`, `spin` | check-in inline | Scanner line sweeps 14% → 84% over 2.4 s ease-in-out infinite; loading result icon spins 0.9 s linear infinite (reduced/transitions globally disabled on app pages via rule) |
 
-### 7.3 Landing motion engine (`motion.js`, 209 lines)
+### 7.4 App controllers & JS behavior
 
-1. **Header chrome** — passive scroll listener + init: toggles `.ed-header.is-scrolled` at `scrollY > 36`; sets `.ed-progress-fill` `transform: scaleX(scrollY / maxScroll)`.
-2. **Smooth scroll** — if motion allowed and `window.Lenis` exists: Lenis (`duration 1.1`, exponential ease, `smoothWheel`); when GSAP + ScrollTrigger exist, registers plugin, updates `ScrollTrigger` + chrome on Lenis scroll and drives `lenis.raf` from `gsap.ticker` (`lagSmoothing(0)`); otherwise a plain rAF loop. Internal anchor links (`a[href^="#"]`) are intercepted and scrolled via `lenis.scrollTo(target, { offset: -68 })` (mismatch with the 60px header — §11.2). Without Lenis but with GSAP, ScrollTrigger still registers.
-3. **Hero entrance timeline** (`power4.out` defaults): `.ed-hero-meta` opacity 0/y −12/.65s @ .05 → `.ed-mask-in` yPercent 112/.95s/stagger .09 @ .12 → `.ed-hero-bottom` opacity 0/y 20/.75s @ .42 → `.ed-ledger-cell` opacity 0/y 18/.65s/stagger .06 @ .54.
-4. **ScrollTrigger choreography** (when available):
-   - `.ed-hero-bg img`: `to yPercent 14, scale 1.07`, scrub, trigger `.ed-hero` (`top top → bottom top`).
-   - `.ed-cta-bg`: `fromTo yPercent −8/scale 1.06 → yPercent 8/scale 1`, scrub, trigger `.ed-cta` (`top bottom → bottom top`).
-   - `[data-parallax]`: `fromTo y amt → −amt` (default 28 if missing), scrub over its own bounds.
-   - `[data-reveal]`: `from y 26, opacity 0`, .8s, `power3.out`, `clearProps: transform,opacity`, trigger `top 88%`, `once: true`.
-   - `[data-reveal-group]` → `[data-reveal-item]`: `from y 26, opacity 0`, .72s, stagger .06, `power3.out`, `clearProps`, group trigger `top 85%`, `once: true`.
-5. **Magnetic buttons** — only when not reduced-motion, `(hover: hover)` matches, and GSAP present: `[data-magnetic]` pointermove → `gsap.to` x/y = (pointer − center) × strength (attr or .22), .35s `power3.out`; pointerleave → x/y 0, .6s `elastic.out(1, 0.45)`. Instances: nav CTA `0.18`, hero primary `0.22`, CTA mailto `0.22`.
-6. **Lightbox** — `#sw-lightbox` with `.sw-lightbox-img/.sw-lightbox-cap/.sw-lightbox-close`; clicking `[data-lightbox-src]` sets src/alt/caption (from `data-lightbox-alt`), adds `.is-open`, sets `aria-hidden="false"`; closes on close button, backdrop click (`e.target === lightbox`) or Escape. No focus trap, initial focus, scroll lock or focus restoration.
-7. **Reduced motion** — `prefers-reduced-motion: reduce` (read once at load): skips Lenis, GSAP timeline/ScrollTrigger, magnetic effects. CSS disables the marquee animation and sets `transition: none` on `.ed-tab-line`, `.ed-faq-wrap`, plus the dead `.ed-index-row` / `.ed-index-row::before` selectors. `input.css`'s global reduced-motion rule (compiled into `app.css`, loaded by the landings) clamps all animation/transition durations to `.01ms` with `scroll-behavior: auto`; hover transforms (card lift, underline `scaleX`, image zoom) are not explicitly neutralized, so they still snap instantly.
+**`app.js` Alpine components**
+- `navbar`: `mobileOpen`, `activeSection` from hash; IntersectionObserver on `main section[id]` with `rootMargin: '-20% 0px -65% 0px'` and thresholds `[0, .1, .25, .5]`; picks entry with highest intersection ratio; hashchange updates; resize ≥1200 closes drawer and clears body overflow; watcher locks `body.style.overflow = 'hidden'` when open and width <1200; cleans listeners/observer on destroy.
+- `countdown`: target `Date.parse('2027-04-13T14:00:00+00:00')`; defaults `134 / 01 / 45 / 00`; ticks every 1000 ms; zero-padded days/hours/minutes/seconds; clamps all zeros after target.
+- `programTabs`: legacy Alpine component (not used by current inline programme object, kept for kit/compat).
+- `faqAccordion`: single open item (`activeAccordion = 1`), `toggle(id)` closes if same; landing FAQ uses one-at-a-time accordion.
+- `scrollTop`: `visible = window.scrollY > 400` throttled via requestAnimationFrame; `scrollTo({ top: 0, behavior: 'smooth' })`; passive scroll listener removed on destroy.
+- **Inline programme state:** 4-day data object, `activeDay = 0`; tab roving tabindex; ArrowRight/Down next, ArrowLeft/Up previous (wrap), no Home/End; clicking day updates panel, pager buttons wrap, tab underline translates `activeDay * 100%`.
+- **FAQ semantics:** buttons have `:aria-expanded`; answer wrappers use CSS grid `0fr → 1fr` transition; no `aria-controls` / panel IDs.
 
-### 7.4 Subpage/app header controller (`header.js`, 49 lines)
+**`header.js` (all editorial subpages + registration)**
+- `updateScroll`: toggles `.is-scrolled` at `y > 36`; progress fill scaleX. Runs once on load.
+- Drawer: burger click toggles `.is-open`, updates `aria-expanded`, locks `body.overflow` when open and width <1180, swaps `[data-icon="open"]` / `[data-icon="close"]` inline SVG display; drawer link click closes; Escape closes; resize ≥1180 auto-closes. Note burger `aria-label` is static "Ouvrir le menu de navigation" and does not switch to "Fermer" when open.
+- No focus trap, no `inert` on background, no backdrop element (drawer fills full viewport below top offset).
 
-Plain JS, no dependencies (CSP `'self'`), used on 16 editorial subpages + 2 registration pages:
-- On scroll and init: toggles `.ed-header.is-scrolled` at `scrollY > 36`; sets `.ed-progress-fill` `scaleX`.
-- Burger (`[aria-controls="ed-drawer"]`): toggles `.ed-drawer.is-open`, `aria-expanded`, locks `body.style.overflow = 'hidden'` when open AND `innerWidth < 1180`; swaps `[data-icon="open"]` / `[data-icon="close"]` SVG display.
-- Closes drawer when a drawer link is clicked, on `Escape`, and on resize `≥ 1180px`.
-- Active nav state is hard-coded server-side via `.is-active` / `aria-current` on each page; no scroll-spy.
-- **Not loaded** on admin/checkin (no `.ed-header` there) or landings (Alpine + `motion.js` handle chrome).
+**`registration.js` (2,521 L, shared FR/EN via `window.SW_STRINGS`)**
+- **Validation:** pure helpers at top mirror `api/_lib/validate.js` (field rules, team rules, workshop key omission when options unrendered) and are unit-tested for node tests; client validation fails fast showing every error, server remains authoritative.
+- **API contract:**
+  - `GET /api/availability` → `{registration_open, workshops:[...]}`
+  - `POST /api/register` → 201 `{reference, days, workshops[, team]}`; 200 `{status:'manage_link_sent'}` on duplicate email; 403 `{error:'registration_closed'}`; 422 validation; 429 rate limited
+  - `GET/POST /api/manage/:token` → summary/edit; 401/403/422 cases; `POST /api/manage/:token/cancel`
+  - `POST /api/resend-qr` → always 200 `{status:'ok'}`
+  - `GET /api/config` (Turnstile site key / mode)
+- **State model (Direction C):** sticky 5-pill `#section-nav` (Coordonnées, Journées, Ateliers, Équipe, Récap) with `is-active` / `is-complete`; sticky `#progress-rail` with numbered steps and sublabels; `.reg-section` anchors; CSS `:has()` hides Ateliers pill/rail step until Day 2 checked and Équipe until Day 4 checked; scrollspy updates active pill; recap card rows with “Modifier” jumps; coords collapse after valid entry with summary/avatar edit; focus-first-incomplete on failed submit.
+- **Fields & dynamic sections:** identity/contact fields (`first_name`, `last_name`, `email`, `phone`, `city`, `profile` chips, `organization`), day checkbox cards (4 hidden checkboxes `day-2027-04-13…16`), workshop AM/PM options rendered from availability + live counts, team size segmented 2/3 + team name + leader + member cards (roster), consent checkbox, recap card, test PIN field, honeypot `.hp`, hidden locale, Turnstile slot, submit button.
+- **Panels & manage mode:** pre-opening `#closed-panel` + `#registration-form-wrap[hidden]`; `#manage-identity`, `#manage-team`, `#manage-save-bar` with change diff and leave-team gate; `#manage-danger` two-step cancel confirmation; outcome panels `#confirmation-panel`, `#neutral-panel`, `#cancelled-panel`, `#invalid-link-panel`; `#resend-section` form. Confirmation is by reference + programme only (QR sent by email; no QR shown on page).
+- **Security/privacy:** manage token held in memory only and stripped from URL; Turnstile explicit render; localStorage `sw-test-pin` used only for test-mode convenience; 54 `hidden` attributes gate states; `honeypot` visually off-screen.
+- **Events:** delegated click/submit/input/change/focusout + DOMContentLoaded; inline field error regions; `aria-invalid`; live regions for async status.
 
-### 7.5 Alpine.js behaviors (`app.js` + inline data)
+**`admin.js` (1,246 L, FR-only)**
+- Auth flow: `GET /api/staff/list`, staff picker, PIN (max 8 digits), `POST /api/staff/login` (200/401/423/429 with lockout copy), `GET /api/staff/me`; views `#login-view`, `#admin-required-view` (check-in role), `#main-view`.
+- Endpoints: `/api/admin/stats`, `/api/admin/attendees`, `/api/admin/teams`, `/api/admin/checkins`, `/api/admin/audit`, `/api/admin/anonymize`, `/api/admin/export.csv`, `/api/admin/process-outbox`, `/api/admin/purge-test`, `/api/admin/send-reminders`, `/api/admin/send-announcement`; staff logout/list/me.
+- UI behavior: stats cards (`stat-active`, `stat-cancelled`, `stat-teams`, `stat-checkins`, `stat-emails`), include-test toggle (`include_test=1`), day filter pills, panels by day/workshops/check-ins/emails; teams table with search + “Charger plus”; attendees table filters (search, day, status) + pagination; check-ins day select; audit log; action results live regions; announcement CSV file upload; all test rows flagged/dashed and hidden client-side unless toggle on.
 
-- **`navbar`** (landings): `mobileOpen`; `activeSection` seeded from URL hash; `IntersectionObserver` on `main section[id]` (`rootMargin: -20% 0px -65% 0px`, thresholds `[0, .1, .25, .5]`) sets the most visible section id; `hashchange` listener syncs; `$watch('mobileOpen')` locks body overflow when open and `innerWidth < 1200`; resize closes drawer and clears overflow at `≥ 1200`; `closeMobile()`; Escape via `@keydown.escape.window="closeMobile()"`.
-- **`countdown`** (hero ledger): target `Date.parse('2027-04-13T14:00:00+00:00')`; 1s interval; zero-padded `days/hours/minutes/seconds`; static placeholders `134 / 01 / 45 / 00`.
-- **Inline `program` component** (`x-data` on `#programme`): 4-day array (`id`, `dayLabel`, `date`, `dateLabel`, `shortTitle`, `title`, `description`, `bullets`), `activeDay: 0`, `selectedDay` getter, `selectDay(i, focus)` (+ `$nextTick` focus), `onTabKey(e, i)` handling ArrowRight/Down (+1 mod 4) and ArrowLeft/Up (+3 mod 4). ARIA: `role="tablist"` (`x-ref="tabs"`), buttons `role="tab"` with `id`, `aria-controls="program-panel"`, `aria-selected`, roving `tabindex`; panel `role="tabpanel"`, `tabindex="0"`, `:aria-labelledby`. No Home/End handling in current code.
-- **`faqAccordion`** (`.ed-faq`): `activeAccordion = 1`; `toggle(id)` single-open (clicking open item closes it); `aria-expanded` bound; `.is-open` drives plus rotation and `grid-template-rows`. Buttons have no `aria-controls` and the panel wrappers have no ids/roles, so the button↔region relationship is implicit only (accessibility gap §10).
-- **`scrollTop`**: rAF-throttled `visible` when `scrollY > 400`; `window.scrollTo({ top: 0, behavior: 'smooth' })`; button `.ed-totop` with `x-cloak`, `x-show`, `x-transition`.
-- **`programTabs`** in `app.js`: dead code (no page references it).
+**`checkin.js` (1,796 L, FR-only)**
+- Auth flow shares `/api/staff/*`; views login/main; day override only honored for admin sessions (`?day=YYYY-MM-DD` rehearsal); otherwise door day is today when an event day.
+- **Scan:** camera `#camera-wrap` / `#camera-video` / `#camera-canvas`, `#camera-btn` toggles start/stop, jsQR/barcode loop; QR URL decoded to bare `reference.qr_token`; debounce same code 3 s and block while request in flight; silent ignore for non-check-in QR in camera frame; `POST /api/checkin/scan`.
+- **Manual/search:** `#code-input` + `#code-btn` call `/api/checkin/manual` (invalid paste shows invalid panel); `#search-input` queries `/api/checkin/search` with debounce, renders selectable `.search-result` rows.
+- **Outcome panel `#result-panel` (`result`, `aria-live`):** unified model for scan/manual/walk-in with kinds `loading`, `welcome`, `already_in`, `wrong_day`, `cancelled`, `invalid`, `network` etc.; actions `Entrée enregistrée — suivant`, `Refuser`, `Autoriser le retour` (`/api/checkin/reentry`), `Inscrire sur place`; beep via Web Audio honoring `localStorage['sw-checkin-sound']`; sound toggle.
+- **Walk-in form `#walkin-form`:** `wi-*` fields mirroring registration (identity, contact, profile chips, 4 day checkboxes, team size 2/3 + members, workshops AM/PM, consent), error summary, `POST /api/checkin/walkin` (201 registered / 200 already_registered / 422 errors), returns to scan.
+- **App page motion:** inline CSS globally disables transitions and smooth scroll (`*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}`) on registration as well; scanner sweep/spin are effectively suppressed by that rule. No `motion.js`, no Lenis, no GSAP.
 
-### 7.6 Interaction choreography map
+### 7.5 Reduced motion coverage
 
-| Trigger | Response |
+| Layer | Coverage |
 | :--- | :--- |
-| Page load | Hero meta fades down; H1 lines rise from masks (staggered); hero-bottom + ledger cells cascade; header/progress initialize |
-| Scroll | 2px progress bar scales; header darkens + teal hairline at y > 36; hero image drifts/zooms; CTA background moves; gallery columns counter-drift; reveals fire once |
-| Nav link hover / active | Hover/active: white text + 1.5px teal underline grows from left (.35s expo); mobile drawer link hover/active turns `#42D5CF` |
-| Nav CTA hover | Background `#0E7C82 → #0B6B72`; subtle magnetic pull |
-| Language switch | Monospace pill links; current locale teal, alternate muted → white on hover; `/` separator `#475569` |
-| Burger / drawer | Drawer fades/slides down from −10px (.3s expo); numbered links 24px Inter 800 with bottom rules; CTA bottom |
-| Marquee hover | Track animation pauses |
-| Pillar hover | Background lifts to `rgba(22,32,54,.55)` |
-| Program tab click / Arrow keys | `activeDay` changes; 3px teal underline translates (25% width × index, .45s expo); panel swaps giant numeral, date, title, description, indexed bullets |
-| Atelier card hover (live) | Accent border, `translateY(-4px)`, shadow + 1px accent ring, image `scale(1.07)` + brightness/saturate, top-right arrow chip fills accent with `#06222A` ink and shifts (2,−2), bottom 3px accent bar scales in from left |
-| Ruled list hover | Row shifts right 14px and text turns teal |
-| Gallery hover / click | Image zooms 1.05 (.75s expo); click opens blurred lightbox; close with ×, backdrop, Escape |
-| Partner hover | Cell background lifts to `rgba(22,32,54,.55)` |
-| FAQ toggle | Plus rotates 45° (.35s expo); wrapper `grid-template-rows 0fr → 1fr` (.4s expo); button turns teal when open |
-| Primary CTA hover | `#0E7C82 → #0B6B72`; magnetic pull |
-| Outline button hover | Inverts to white bg + `#0B1323` ink |
-| FAB | Appears > 400px; hover fills `#42D5CF` with `#06222A` arrow |
-| Selection / scrollbar | Solid teal selection; thin teal-on-navy scrollbar |
-
----
-
-## 8. Component Library
-
-> FR and EN landings have full class/attribute parity: 134 distinct class tokens each and identical hook counts (3 `data-magnetic`, 43 `data-reveal`, 5 `data-reveal-group`, 25 `data-reveal-item`, 2 `data-parallax`, 3 `data-lightbox-src`, 2 `.ed-ledger-num--teal`, 6 atelier cards). Only section IDs (locale-specific anchor names), copy and 42 vs 41 inline styles differ. The subpage editorial header/drawer is duplicated statically across 18 pages (16 editorial subpages + 2 registration); admin/checkin keep the legacy `.site-header`.
-
-### 8.1 Landing components (FR + EN)
-
-#### Global chrome
-
-| Component | Classes / markup | Spec & states |
-| :--- | :--- | :--- |
-| Scroll progress | `.ed-progress` > `.ed-progress-fill` | Fixed top 2px, teal fill, `scaleX` scroll progress, `aria-hidden` |
-| Skip link | `.ed-skip` | Fixed top −100 → 16 on focus, left 20, `#0E7C82` white uppercase 12/700, z 200 |
-| Fixed header | `.ed-header` > `.ed-header-inner` | **60px** bar, max-width 1240px inner, `rgba(11,19,35,.86)` + blur 14, bottom hairline; `.is-scrolled` (y > 36) darker + teal border; brand `logo-nav-dark.png` at 30px |
-| Desktop nav | `.ed-nav` > `a` (`.is-active`) | Shown ≥1180px; 7 uppercase Inter 11/700 `.12em` links: À propos, Programme, Thèmes, Public, Galerie, Infos & FAQ, Inscription (EN equivalents). Active driven by Alpine `activeSection` (landing) or hard-coded (subpages); animated 1.5px teal underline |
-| Language switcher | `.ed-lang` > `.is-current` + `/` + link | Mono 11/700 `.08em`; current teal, alternate `#91A2B8` → white hover; `/` inline `#475569`; inline-flex gap 8px |
-| Header CTA | `.ed-nav-btn` (`data-magnetic="0.18"`) | 40px tall, padding 0 18, `#0E7C82` white Inter 11/800 `.1em` uppercase, square; hover `#0B6B72`; label "Inscriptions →" (FR) / "Register →" (EN), links `#inscriptions` on landing; on subpages `.ed-nav-btn` links `/inscription` |
-| Burger | `.ed-burger` | 42×42 square, 1px line border, transparent bg, 20px stroke SVG; Alpine (landing) or header.js (subpages) toggles open/close icons and `aria-expanded` |
-| Mobile drawer | `#ed-drawer.ed-drawer` (inside `x-data="navbar"`) | Fixed under header (declared `top: 68px`, i.e. 8px below the 60px bar — drift §11.2), full height, bg `--sw-bg`, padding 28px gutter 40px, flex column space-between, 6 numbered links `01`–`06` + Inscription `→` (`.ed-drawer-link`, Inter 24/800 `-0.03em`, 16px vertical padding, hairline bottom; active/hover teal), bottom row with `.ed-lang` + `.ed-btn-primary` "Inscriptions bientôt" → `#inscriptions`; open `.is-open` (opacity + translateY 0, .3s expo); `display:none !important` ≥1180px |
-
-#### Hero & ledger
-
-| Component | Classes | Spec |
-| :--- | :--- | :--- |
-| Hero section | `.ed-hero` | `min-height: min(100svh, 760px)`, flex column space-between, `padding-top: 60px`, overflow hidden, bottom hairline |
-| Hero backdrop | `.ed-hero-bg` > `img` + `::after` | `hero-kinetic-bg.jpg` cover at 75% center, opacity .42, double linear scrim; GSAP parallax |
-| Hero meta strip | `.ed-hero-meta` > 2 spans | Mono 11/700 `.14em` uppercase `#C7D2E2`, space-between wrap, padding 28/24, bottom hairline |
-| Hero title | `.ed-hero-title` > `.ed-mask` > `.ed-mask-in` (+ `.ed-hero-title-accent`) | Inter `clamp(2.5rem, 6.2vw, 5.4rem)` / 0.92 / 900 / `-0.05em` uppercase white; accent span `#42D5CF`; two masked lines "SOLIWAYS" / "2027 / TANGER"; sits inside `.ed-hero-main` (`padding: clamp(28px, 5vh, 56px) 0`) |
-| Hero bottom grid | `.ed-hero-bottom` | 2 cols `1.3fr / 0.7fr` gap `32px 56px` align end, top hairline, padding-top 32, margin-top 28 → 1 col ≤900px |
-| Hero lead | `.ed-hero-lead` | `clamp(1rem,1.5vw,1.25rem)` / 1.65 `#C7D2E2`, max 58ch, `<strong>` lead line |
-| Hero actions | `.ed-hero-actions` > `.ed-btn-primary` + `.ed-btn-outline` | 12px gap; primary links `#programme` / `#program` (`data-magnetic="0.22"`), outline links `#a-propos` / `#about` |
-| Countdown ledger | `.ed-ledger` (`x-data="countdown"`, `aria-label`) > 4 × `.ed-ledger-cell` > `.ed-ledger-num` + `.ed-ledger-lbl` | Bottom-anchored ruled 4-col strip, bg `rgba(11,19,35,.88)`, top hairline, left dividers; each cell is a flex **row** (`align-items: baseline; justify-content: space-between; gap: 12px`) with padding `18px clamp(16px, 2.5vw, 32px)`; numerals Inter `clamp(1.5rem,2.5vw,2.3rem)` / 900 / tabular white — days & seconds carry `.ed-ledger-num--teal` (`#42D5CF`); labels mono 10.5/700 `.14em` uppercase muted; 2×2 ≤900px (cells 3–4 get top border, cell 3 loses left border) |
-
-#### Buttons & shared editorial primitives
-
-| Component | Classes | Spec & states |
-| :--- | :--- | :--- |
-| Primary button | `.ed-btn-primary` | Square, padding 16×28, `#0E7C82` fill, white Inter 12/800 `.1em` uppercase, 1px `rgba(66,213,207,.4)` border; hover `#0B6B72`; magnetic; used hero, drawer, CTA |
-| Outline button | `.ed-btn-outline` | Square, padding 16×26, transparent, white Inter 12/800 `.1em`, 1px `rgba(240,244,252,.28)`; hover white bg + `#0B1323` ink; used hero "À propos", program "Voir le programme complet →", themes "Voir les six thématiques en détail →", gallery "Voir les éditions précédentes →", CTA "Voir la page Inscription" |
-| Container / section | `.ed-wrap`, `.ed-section`, `.ed-section--alt` | 1240px container with `clamp(20px, 4vw, 56px)` gutter; section padding `clamp(52px, 6vw, 84px) 0`, bottom hairline; alt = flat `#0D1424` |
-| Section header block | `.ed-section-top` > `.ed-kicker` + `<div>` (`.ed-h2` + `.ed-p`) | Grid `minmax(0, 0.28fr) / minmax(0, 0.72fr)`, gap `16px 40px`, margin-bottom `clamp(28px, 4vw, 48px)`; kicker mono 11/700 `.16em` teal (inline blue/violet variants), `padding-top: 6px`; H2 `clamp(1.75rem, 3.2vw, 2.75rem)`/1.04/900/`-0.04em`; paragraph `clamp(1rem, 1.35vw, 1.15rem)`/1.72 `#A5B2C5` max 64ch, `margin-top: 20px`; 1 col ≤900px |
-| Hero-adjacent labels | — | Optional second `.ed-kicker` with inline blue/violet color in Vision / Audience / Partners / Sponsors / FAQ blocks |
-
-#### Marquee, stats, pillars, vision
-
-| Component | Classes | Spec |
-| :--- | :--- | :--- |
-| Kinetic marquee | `.ed-marquee` > `.ed-marquee-track` > `.ed-marquee-item` + `.ed-marquee-sep` | Full-bleed `#101828` band, 20px vertical padding, bottom hairline, `aria-hidden="true"`; track flex gap 44px, width max-content, `ed-scroll 28s linear infinite`, paused on hover; 14 items (7 × 2 duplicated: Développement Web, Intelligence Artificielle, AI Agents, Cybersécurité, Freelance & Entrepreneuriat IT, AI Automation — n8n, Hackathon Web) in Inter `clamp(1rem,2vw,1.5rem)`/800/`-0.02em` uppercase `#C7D2E2`, separators `/` teal |
-| Impact stats row | `.ed-stats-row` (`data-reveal-group`) > 4 × `.ed-stat` (`data-reveal-item`) > `.ed-stat-num` + `.ed-stat-cap` | 4 ruled cols top+bottom borders, margin-top 56px; cell padding 28px 20px, left dividers (first no divider/pad-left 0); numeral Inter `clamp(1.8rem,3.2rem)`/900/`-0.04em` white (inline accents: `#42D5CF` 4 Jours, `#7EA4E8` 6 Thèmes, `#A78BFA` 1 Hackathon); caption mono 11/`.1em` uppercase muted margin-top 10px; 2×2 ≤820px |
-| Pillars | `.ed-pillars` (`data-reveal-group`) > 3 × `article.ed-pillar` (`data-reveal-item`) > `.ed-pillar-idx` + `h3` + `p` | 3 ruled cols, top hairline, margin-top 56px; cell `36px 28px 28px`, left dividers, hover `rgba(22,32,54,.55)`; index mono 12/700 teal (02 blue `#7EA4E8`, 03 violet `#A78BFA` inline); H3 `clamp(1.6rem,2.6vw,2.2rem)`/800/`-0.03em`; body 15/1.7 `#A5B2C5`; 1 col ≤820px |
-| Vision split | `.ed-vision-split` (`data-reveal`) | 2 cols `1.3fr / 0.7fr` gap `40px 56px` centered → 1 col ≤880px; left: blue kicker "Notre Vision", inline H3 `clamp(1.6rem,3vw,2.6rem)`/800/1.12/`-0.035em` white, paragraph; right `.ed-emblem-box` |
-| Emblem box | `.ed-emblem-box` | 1px line border, bg `#162036`, padding 40px, flex column centered gap 18px; `<picture>` logo `logo-darkmode.webp/.png` 180px tall with drop-shadow `0 0 24px rgba(37,166,172,.35)`; quote mono 11/`.1em` uppercase `#C7D2E2` (inline) |
-
-#### Program ledger (4-day tabs)
-
-| Component | Classes | Spec & states |
-| :--- | :--- | :--- |
-| Tabs bar | `.ed-tabs[role="tablist"]` > `.ed-tab-line` + Alpine `x-for` buttons `.ed-tab-btn[role="tab"]` | 4 equal cols, top+bottom hairlines, margin-bottom 48px; absolute 3px teal `.ed-tab-line` (width 25%, `translateX(activeDay*100%)`, .45s expo, `aria-hidden`); buttons padding 22×20, left dividers, transparent bg, text `#91A2B8`; hover `rgba(22,32,54,.45)` + white; `[aria-selected="true"]` bg `rgba(37,166,172,.08)` + white; content: `.ed-tab-num` mono 11/700 `.14em` teal, `.ed-tab-date` Inter 19/800 `-0.02em`, `.ed-tab-sub` 12.5 `#91A2B8`; ≤820px 2×2, line hidden, selected gets 2px bottom teal border |
-| Day panel | `#program-panel.ed-day-panel[role="tabpanel"]` | 2 cols `0.3fr / 0.7fr` gap `32px 56px` → 1 col ≤820px. Left: giant `.ed-day-big-num` Inter `clamp(3.6rem, 7vw, 6rem)`/900/0.86/`-0.06em` `rgba(66,213,207,.35)` + inline mono date eyebrow 11/`.14em` `#42D5CF` (`margin: 18px 0 0`). Right: inline H3 title `clamp(1.7rem,3.6vw,2.9rem)`/900/`-0.04em` white, `.ed-p` description, `.ed-day-bullets` (top hairline, margin-top 28px, items flex align-start gap 16, padding 16px 0, bottom hairline, 15.5/1.6 `#C7D2E2`, `.idx` mono 12/700 teal `01…`), bottom link wrapper + `.ed-btn-outline` |
-| Program data | Inline `x-data` | 4 days with FR/EN copy, bullets; Day 2 has 7 bullets (6 workshops + Forum), Day 4 6 bullets |
-
-#### Themes — asymmetric editorial atelier cards (live, markup + CSS matched)
-
-Markup per card (FR/EN identical structure): `<a href="/themes" class="ed-atelier-card ed-atelier-card--wide|--med|--third|--full" style="--card-accent:…" data-reveal-item>` → `.ed-atelier-media` (`img` + `.ed-atelier-scrim`) → optional `.ed-atelier-top` (`.ed-atelier-tag` > `.ed-atelier-dot` + text, `.ed-atelier-arrow-btn` "→") → `.ed-atelier-body` (`.ed-atelier-eyebrow`, `h3.ed-atelier-title`, `p.ed-atelier-desc`).
-
-| Aspect | Spec (current CSS + markup) |
-| :--- | :--- |
-| Grid | `.ed-atelier-grid`: 12 cols, `gap: 18px` |
-| Card | `.ed-atelier-card` square, `background: #080f1d`, border `rgba(148,163,184,.2)`, overflow hidden, flex column `justify-content: flex-end`, `min-height: 360px`, `--card-accent` defaults to `--sw-teal-ui`; transition border-color .35s / transform .45s expo / box-shadow .45s; hover: border → `var(--card-accent)`, `translateY(-4px)`, `box-shadow: 0 28px 64px -26px rgba(0,0,0,.92), 0 0 0 1px color-mix(in srgb, var(--card-accent) 28%, transparent)`; `::after` 3px bottom bar in accent, `scaleX(0→1)` from left (.5s expo) |
-| Size modifiers | `--wide` span 7, min-h **300px** · `--med` span 5, min-h **300px** · `--third` span 4, min-h **265px** · `--full` span 12, min-h **240px**, 2-col internal grid `minmax(0,0.95fr) minmax(0,1.05fr)` (body left, media right) |
-| Media | `.ed-atelier-media` absolute inset 0, z 0, overflow hidden; full card: relative (inset auto), **order 2**, min-height 280px, `border-left: 1px solid rgba(148,163,184,.16)`; `img` cover + `transition: transform .9s expo, filter .55s ease`; card hover: `scale(1.07)` + `brightness(1.08) saturate(1.1)` |
-| Scrim | `.ed-atelier-scrim` absolute inset 0, z 1, `linear-gradient(180deg, rgba(8,15,29,.12) 0%, rgba(8,15,29,.45) 48%, rgba(8,15,29,.94) 100%)`; full card: `linear-gradient(90deg, rgba(8,15,29,.65) 0%, rgba(8,15,29,.08) 40%, transparent 100%)` |
-| Top chips | `.ed-atelier-top` absolute top/left/right 18px, z 3, flex between, `pointer-events: none`; `.ed-atelier-tag` inline-flex gap 8px, padding 6×12, bg `rgba(11,19,35,.82)`, border `rgba(255,255,255,.18)`, `backdrop-filter: blur(10px)`, mono 10.5/700 `.12em` uppercase white, contains `.ed-atelier-dot` (6px square accent with `box-shadow: 0 0 10px accent`); `.ed-atelier-arrow-btn` 36px square, same bg/border, white "→" 16px; card hover fills chip with accent, border accent, ink `#06222A`, `translate(2px, -2px)` (.35s expo) |
-| Body | `.ed-atelier-body` relative z 3, padding `26px 26px 28px`, flex column gap 10; full card: **order 1**, `justify-content: flex-end`, padding `36px 40px`, `background: linear-gradient(145deg, rgba(16,24,40,.96) 0%, rgba(11,19,35,.98) 100%)`; `.ed-atelier-eyebrow` mono 11/700 `.14em` uppercase `var(--card-accent)`; `.ed-atelier-title` Inter `clamp(1.35rem, 2.2vw, 1.9rem)` / 800 / 1.08 / `-0.035em` white (wide & full: `clamp(1.6rem, 2.8vw, 2.3rem)`); `.ed-atelier-desc` 14.5 / 1.62 `--sw-ink-2` max 52ch |
-| Responsive | ≤1060px: wide/med/third → span 6, min-h 360px; full → 1 col, media order 1 (min-h 240px, border-bottom instead of border-left), body order 2 (padding 28px). ≤680px: all cards span 12, min-h 320px |
-| Live card map (FR/EN) | 01 Développement Web `--wide` accent `#42d5cf`, tag "Atelier 01 · 14 Avril", eyebrow "Track & Hackathon" · 02 Intelligence Artificielle `--med` `#7ea4e8`, tag "Atelier 02", eyebrow "14 Avril" · 03 AI Agents `--third` `#a78bfa`, tag "Atelier 03" · 04 Cybersécurité `--third` `#34d399`, tag "Atelier 04" · 05 Freelance & Entrepreneuriat IT `--third` `#ffd98a`, tag "Atelier 05" · 06 AI Automation — n8n `--full` `#42d5cf`, eyebrow "14 Avril", **no `.ed-atelier-top`** (so no tag/dot/arrow chip), body ends with an inline-styled teal "Découvrir l'atelier →" line (`margin-top:8px`, mono 11/700 `.12em` uppercase `#42d5cf`) |
-| Image weight | Six 1344×756 JPGs (420–644 KB each, ~2.9 MB total) loaded lazily; markup declares 1600×900 |
-
-Footer link under grid: wrapper `margin-top:36px` + `.ed-btn-outline` → `/themes` ("Voir les six thématiques en détail →"; EN `/en/themes`).
-
-#### Split lists, gallery, partners, CTA, FAQ, footer
-
-| Component | Classes | Spec |
-| :--- | :--- | :--- |
-| Split layout | `.ed-split` | `0.44fr / 0.56fr` gap `36px 64px`, align start → 1 col ≤900px |
-| Sticky left column | `.ed-sticky` | `position: sticky; top: 96px` → static ≤900px; holds kicker + `.ed-h2` (`margin-top:16px` inline) + `.ed-p` |
-| Ruled list | `ul.ed-ruled-list` (`data-reveal-group`) > `li` (`data-reveal-item`) > `.idx` + span | Top hairline, li flex align baseline gap 20, padding 22px 0, bottom hairline, Inter `clamp(1.05rem,1.5vw,1.25rem)`/700 `#F0F4FC`; hover padding-left 14px + teal text (.3s expo); `.idx` mono 11/700 teal. Used by Audience `#equipe` (6 items) and Why participate `#pourquoi-participer` (6 items) |
-| Gallery | `.ed-gallery` > `figure.ed-shot.ed-shot--wide` + `div.ed-shot--side` > 2 × `figure.ed-shot` | 12 cols gap 24px; wide span 7 media 16/13; side span 5 column gap 24, each media 16/11; figure border `rgba(148,163,184,.2)` bg `#0B101C`, `cursor: zoom-in`, `data-parallax` (`20` / `-16`), `data-lightbox-src` (WebP) + `data-lightbox-alt`; `<picture>` WebP + JFIF fallback; image hover `scale(1.05)` .75s expo; `figcaption` top hairline padding 14×18 flex between mono 11/`.08em` uppercase `#C7D2E2` with `[+]`; ≤900px full width |
-| Lightbox | `#sw-lightbox.sw-lightbox` > `.sw-lightbox-inner` > `.sw-lightbox-close` + `.sw-lightbox-img` + `.sw-lightbox-cap` | Fixed full-screen `rgba(6,10,20,.94)` + blur 12, z 200; inner max `min(1120px,100%)`; image max-height 78vh, 1px strong border; close 40×40 square absolute top −18/right 0, bg `--sw-bg` white; caption mono 12/`.08em` uppercase `#C7D2E2` centered margin-top 12; opacity transition .25s; `role="dialog" aria-modal="true" aria-hidden` |
-| Partners | `.ed-partners` > 2 × `a.ed-partner` > `<picture>` | 2 bordered cells, top+bottom hairlines, padding 48×32, left divider, hover `rgba(22,32,54,.55)`; logo height 84px contain; SOLICODE Tanger → solicode.co, Artvot → artvot.com; 1 col ≤720px |
-| Sponsors section | `.ed-section.ed-section--alt` inline `padding:56px 0` | `.ed-section-top` inline `margin-bottom:0`, violet kicker `08 — Sponsors`, `.ed-h2` inline `font-size:clamp(1.8rem,4vw,3.2rem)` "Nos sponsors seront annoncés prochainement." |
-| CTA finale | `.ed-cta` > `img.ed-cta-bg` + `.ed-wrap.ed-cta-inner` (`data-reveal`) | Section padding `clamp(56px, 8vw, 96px) 0`, bottom hairline, overflow hidden; aurora image absolute `inset -10% 0`, height 120%, opacity .45, GSAP scrub; `::after` vertical navy scrim; content in 1240px wrap: teal kicker "09 — Inscriptions · Ouverture le 20 mars 2027", `.ed-cta-title` Inter `clamp(2.2rem, 5vw, 4.2rem)`/0.96/900/`-0.045em` uppercase "Rejoignez<br><span teal>SOLIWAYS 2027</span>", `.ed-p` inline `#C7D2E2` (`margin-top:24px`), action row inline flex wrap gap 14 margin-top 36: `.ed-btn-primary` mailto "Être prévenu de l'ouverture →" (`data-magnetic="0.22"`) + `.ed-btn-outline` `/inscription` |
-| Practical info + FAQ | `.ed-split` > `aside` (`data-reveal`) with `dl.ed-facts` + `.ed-faq` (`x-data="faqAccordion"`, `data-reveal`) | `dl.ed-facts`: top hairline; each row flex between gap 20 padding 16px 0, bottom hairline, 14px; `dt` mono 11/700 `.1em` uppercase muted; `dd` 700 white right-aligned max 280px (Dates inline `#42D5CF`, Inscriptions inline `#FFD98A`). FAQ: top hairline; each `.ed-faq-item` bottom hairline, `.is-open`; `.ed-faq-btn` full-width flex between gap 18, padding 22px 0, transparent, white Inter `clamp(1rem,1.4vw,1.15rem)`/700, hover/open teal; `.ed-faq-plus` mono 20 teal (rotates 45° when open, .35s expo); `.ed-faq-wrap` grid rows 0fr→1fr (.4s expo) > `.ed-faq-inner` overflow hidden > `.ed-faq-body` padding 0 0 24, 15/1.72 `#A5B2C5` max 68ch; 8 FAQ items (first open by default); item 7 contains inline teal underlined mailto link |
-| Footer | `footer.ed-footer` > `.ed-wrap` > `.ed-footer-grid` + `.ed-footer-bottom` | bg `#0B101C`, padding 64px 0 36px; grid `1.4fr 1fr 0.9fr 1fr` gap 36 (>2 cols ≤900, 1 col ≤560); col 1: logo-nav-dark inline 34px + paragraph 14/1.7 `#91A2B8` max 34ch inline; cols titled `h3` mono 11/700 `.14em` uppercase muted (`Navigation`, `Informations`, `Contact`); `ul` grid gap 8 14px; links `#C7D2E2` → hover teal; inline teal for English version & email; bottom bar margin-top 52, padding-top 24, top hairline, flex between wrap gap 14, mono 11 `#91A2B8`: copyright + "Haut de page ↑" anchor to `#accueil` |
-| Back to top | `button.ed-totop` inside `x-data="scrollTop"` with `x-cloak x-show="visible" x-transition` | 44×44 square fixed right/bottom 24, z 80, bg `--sw-bg`, 1px `rgba(66,213,207,.45)`, teal `↑`; hover fills `#42D5CF` with `#06222A`; appears > 400px, smooth scroll to top |
-
-**Landing section order (FR / EN IDs):** header drawer → `#accueil` / `#home` hero + ledger → marquee → `#a-propos` / `#about` (section-top, vision split, stats row, pillars) → `#programme` / `#program` (tabs + day panel, alt) → `#thematiques` / `#themes` (atelier grid) → `#equipe` / `#team` (split + ruled audience list, alt) → `#pourquoi-participer` / `#why-join` (split + ruled reasons) → `#galerie` / `#gallery` (contact-sheet gallery, alt) → `#partenaires` / `#partners` → `#sponsors` (alt, shared ID) → `#inscriptions` / `#registration` (CTA finale) → `#pratique` / `#practical` (facts + FAQ) → footer → lightbox → FAB.
+| **Landing CSS** `@media (prefers-reduced-motion: reduce)` | Disables marquee track, shimmer and beam animations; removes transitions on tab line, FAQ wrap, dead `.ed-index-row`; hides film grain. Hover transforms/borders and spotlight CSS remain active. |
+| **Landing JS** | `motion.js` reads `prefers-reduced-motion` once at load: skips Lenis, entrance timeline, scroll triggers, magnetic pull, spotlight pointer tracking, ticker. Gallery/lightbox and command palette remain interactive (instant state changes). |
+| **Subpage CSS** | Disables **all** transitions and animations for `body.ed-subpage *` and `.ed-beam::before`; 404/editorial only. Header drawer still animates? Its transition is also disabled under reduced motion. |
+| **Registration / admin / check-in** | Inline CSS already forces `transition: none !important; scroll-behavior: auto !important` globally on all app pages. |
+| **Gaps** | `prefers-reduced-motion` is read only at load in `motion.js` (not reactive); landing hover/spotlight decorative motion is not fully suppressed; command palette and lightbox have no motion-specific handling beyond instant CSS. |
 
 <!-- APPEND -->

@@ -28,6 +28,11 @@
 }
 
 /* Theme browser surfaces */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 ::selection {
   background: var(--ed-teal-ui);
   color: #06222a;
@@ -54,7 +59,7 @@ body.ed-subpage {
 
 /* Wide architectural container (with room for fixed 68px header) */
 body.ed-subpage .wrap {
-  width: min(1180px, calc(100% - clamp(32px, 5vw, 72px))) !important;
+  width: min(1400px, calc(100% - clamp(24px, 3vw, 48px))) !important;
   margin: 0 auto !important;
   padding: 60px 0 56px !important;
 }
@@ -103,9 +108,9 @@ body.ed-subpage .wrap {
   justify-content: space-between;
   gap: 20px;
   width: 100%;
-  max-width: 1240px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 0 clamp(20px, 4vw, 56px);
+  padding: 0 clamp(16px, 2.2vw, 32px);
 }
 .ed-brand {
   display: inline-flex;
@@ -508,7 +513,7 @@ body.ed-subpage::after {
   margin-top: 64px;
 }
 .ed-footer-wrap {
-  width: min(1180px, calc(100% - clamp(32px, 5vw, 72px)));
+  width: min(1400px, calc(100% - clamp(24px, 3vw, 48px)));
   margin: 0 auto;
 }
 .ed-footer-grid {
@@ -594,7 +599,8 @@ body.ed-404 button {
 
 @media (max-width: 760px) {
   body.ed-subpage .wrap {
-    width: calc(100% - 32px) !important;
+    width: calc(100% - 28px) !important;
+    padding: 60px 0 44px !important;
   }
   body.ed-subpage .facts {
     border-left: 0 !important;
@@ -602,9 +608,16 @@ body.ed-404 button {
   body.ed-subpage .facts li {
     border-right: 0 !important;
     border-bottom: 1px solid var(--ed-line) !important;
+    padding: 14px 4px !important;
   }
   body.ed-subpage .facts li:last-child {
     border-bottom: 0 !important;
+  }
+  body.ed-subpage .ed-day-bullets {
+    padding-left: 20px;
+  }
+  body.ed-subpage .ed-day-bullets li::before {
+    left: -19px;
   }
 }
 

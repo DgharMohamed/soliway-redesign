@@ -66,12 +66,12 @@
     const gsap = window.gsap;
     const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
 
-    tl.from('.ed-hero-kicker', { opacity: 0, y: 12, duration: 0.55 }, 0.05)
-      .from('.ed-mask-in', { yPercent: 112, duration: 0.85, stagger: 0.08 }, 0.12)
-      .from('.ed-hero-lead', { opacity: 0, y: 14, duration: 0.6 }, 0.3)
-      .from('.ed-hero-actions > *', { opacity: 0, y: 12, duration: 0.55, stagger: 0.07 }, 0.38)
-      .from('.ed-hero-logo-img', { opacity: 0, scale: 0.96, duration: 0.85 }, 0.18)
-      .from('.ed-ledger-cell', { opacity: 0, y: 14, duration: 0.55, stagger: 0.05 }, 0.45);
+    tl.from('.ed-mask-in', { yPercent: 112, duration: 0.85, stagger: 0.08 }, 0.06)
+      .from('.ed-hero-lead', { opacity: 0, y: 14, duration: 0.6 }, 0.24)
+      .from('.ed-hero-meta-strip', { opacity: 0, y: 12, duration: 0.55 }, 0.32)
+      .from('.ed-hero-actions > *', { opacity: 0, y: 12, duration: 0.55, stagger: 0.07 }, 0.4)
+      .from('.ed-hero-logo-img', { opacity: 0, scale: 0.96, duration: 0.85 }, 0.14)
+      .from('.ed-ledger-cell', { opacity: 0, y: 14, duration: 0.55, stagger: 0.05 }, 0.46);
 
     if (window.ScrollTrigger) {
       const ctaBg = document.querySelector('.ed-cta-bg');
@@ -298,127 +298,4 @@
       tickers.forEach((el) => obs.observe(el));
     }
   }
-
-  // 8. Command Palette — Ctrl + K (#9)
-  const isFr = (document.documentElement.lang || 'fr').toLowerCase().startsWith('fr');
-  const cmdItems = isFr
-    ? [
-        { label: 'À propos de SOLIWAYS', cat: 'Section', href: '#a-propos' },
-        { label: 'Programme — 4 Jours', cat: 'Section', href: '#programme' },
-        { label: 'Les 6 Thématiques & Ateliers', cat: 'Section', href: '#thematiques' },
-        { label: 'Public concerné', cat: 'Section', href: '#equipe' },
-        { label: 'Galerie — Retour en images', cat: 'Section', href: '#galerie' },
-        { label: 'Infos pratiques & FAQ', cat: 'Section', href: '#pratique' },
-        { label: 'Page Programme officiel', cat: 'Page', href: '/programme' },
-        { label: 'Page Thématiques', cat: 'Page', href: '/themes' },
-        { label: 'Page Ateliers', cat: 'Page', href: '/ateliers' },
-        { label: 'Page Hackathon web', cat: 'Page', href: '/hackathon' },
-        { label: 'Page Inscription', cat: 'Action', href: '/inscription' },
-        { label: 'Switch to English (EN)', cat: 'Langue', href: '/en' },
-      ]
-    : [
-        { label: 'About SOLIWAYS', cat: 'Section', href: '#about' },
-        { label: 'Program — 4 Days', cat: 'Section', href: '#program' },
-        { label: 'The 6 Themes & Workshops', cat: 'Section', href: '#themes' },
-        { label: 'Who is it for?', cat: 'Section', href: '#team' },
-        { label: 'Gallery — Past highlights', cat: 'Section', href: '#gallery' },
-        { label: 'Practical Info & FAQ', cat: 'Section', href: '#practical' },
-        { label: 'Official Program Page', cat: 'Page', href: '/en/programme' },
-        { label: 'Themes Page', cat: 'Page', href: '/en/themes' },
-        { label: 'Workshops Page', cat: 'Page', href: '/en/workshops' },
-        { label: 'Web Hackathon Page', cat: 'Page', href: '/en/hackathon' },
-        { label: 'Registration Page', cat: 'Action', href: '/en/registration' },
-        { label: 'Passer en français (FR)', cat: 'Language', href: '/' },
-      ];
-
-  const cmdBackdrop = document.createElement('div');
-  cmdBackdrop.className = 'ed-cmdk-backdrop';
-  cmdBackdrop.setAttribute('aria-hidden', 'true');
-  cmdBackdrop.innerHTML = `
-    <div class="ed-cmdk-dialog" role="dialog" aria-modal="true" aria-label="${isFr ? 'Navigation rapide' : 'Quick jump'}">
-      <div class="ed-cmdk-head">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#42d5cf" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-        <input type="search" class="ed-cmdk-input" placeholder="${isFr ? 'Rechercher une section, une page…' : 'Jump to a section, page…'}" autocomplete="off">
-        <span class="ed-cmdk-kbd">ESC</span>
-      </div>
-      <div class="ed-cmdk-list"></div>
-      <div class="ed-cmdk-foot">
-        <span>↑↓ ${isFr ? 'Naviguer' : 'Navigate'} · ↵ ${isFr ? 'Ouvrir' : 'Open'}</span>
-        <span>SOLIWAYS 2027</span>
-      </div>
-    </div>`;
-  document.body.appendChild(cmdBackdrop);
-
-  const cmdInput = cmdBackdrop.querySelector('.ed-cmdk-input');
-  const cmdList = cmdBackdrop.querySelector('.ed-cmdk-list');
-  let selectedIdx = 0;
-  let visibleItems = cmdItems;
-
-  const renderCmd = (query = '') => {
-    const q = query.trim().toLowerCase();
-    visibleItems = cmdItems.filter(
-      (i) => !q || i.label.toLowerCase().includes(q) || i.cat.toLowerCase().includes(q)
-    );
-    selectedIdx = 0;
-    cmdList.innerHTML = visibleItems.length
-      ? visibleItems
-          .map(
-            (item, i) =>
-              `<a href="${item.href}" class="ed-cmdk-item${i === 0 ? ' is-selected' : ''}" data-idx="${i}"><span>${item.label}</span><span class="ed-cmdk-cat">${item.cat}</span></a>`
-          )
-          .join('')
-      : `<div style="padding:18px;text-align:center;color:#a8b7cc;font-size:13px">${isFr ? 'Aucun résultat' : 'No results'}</div>`;
-    cmdList.querySelectorAll('.ed-cmdk-item').forEach((a) => {
-      a.addEventListener('click', () => closeCmd());
-    });
-  };
-
-  const openCmd = () => {
-    cmdBackdrop.classList.add('is-open');
-    cmdBackdrop.setAttribute('aria-hidden', 'false');
-    cmdInput.value = '';
-    renderCmd('');
-    setTimeout(() => cmdInput.focus(), 40);
-  };
-  const closeCmd = () => {
-    cmdBackdrop.classList.remove('is-open');
-    cmdBackdrop.setAttribute('aria-hidden', 'true');
-  };
-
-  document.querySelectorAll('[data-cmdk-open]').forEach((btn) =>
-    btn.addEventListener('click', openCmd)
-  );
-  cmdBackdrop.addEventListener('click', (e) => {
-    if (e.target === cmdBackdrop) closeCmd();
-  });
-  cmdInput.addEventListener('input', (e) => renderCmd(e.target.value));
-
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if (cmdBackdrop.classList.contains('is-open')) closeCmd();
-      else openCmd();
-      return;
-    }
-    if (!cmdBackdrop.classList.contains('is-open')) return;
-    if (e.key === 'Escape') {
-      closeCmd();
-    } else if (e.key === 'ArrowDown' && visibleItems.length) {
-      e.preventDefault();
-      selectedIdx = (selectedIdx + 1) % visibleItems.length;
-      cmdList.querySelectorAll('.ed-cmdk-item').forEach((el, i) =>
-        el.classList.toggle('is-selected', i === selectedIdx)
-      );
-    } else if (e.key === 'ArrowUp' && visibleItems.length) {
-      e.preventDefault();
-      selectedIdx = (selectedIdx - 1 + visibleItems.length) % visibleItems.length;
-      cmdList.querySelectorAll('.ed-cmdk-item').forEach((el, i) =>
-        el.classList.toggle('is-selected', i === selectedIdx)
-      );
-    } else if (e.key === 'Enter' && visibleItems[selectedIdx]) {
-      e.preventDefault();
-      const target = cmdList.querySelector(`.ed-cmdk-item[data-idx="${selectedIdx}"]`);
-      if (target) target.click();
-    }
-  });
 })();
