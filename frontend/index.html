@@ -384,10 +384,22 @@
 
       <!-- Ruled Live Countdown Ledger -->
       <div class="ed-ledger" x-data="countdown" aria-label="Compte à rebours avant l’ouverture">
-        <div class="ed-ledger-cell"><span class="ed-ledger-num ed-ledger-num--teal" x-text="days">134</span><span class="ed-ledger-lbl">Jours</span></div>
-        <div class="ed-ledger-cell"><span class="ed-ledger-num" x-text="hours">01</span><span class="ed-ledger-lbl">Heures</span></div>
-        <div class="ed-ledger-cell"><span class="ed-ledger-num" x-text="minutes">45</span><span class="ed-ledger-lbl">Minutes</span></div>
-        <div class="ed-ledger-cell"><span class="ed-ledger-num ed-ledger-num--teal" x-text="seconds">00</span><span class="ed-ledger-lbl">Secondes</span></div>
+        <div class="ed-ledger-cell ed-ledger-cell--primary" style="--cell-accent:#42d5cf">
+          <div class="ed-ledger-head"><span class="ed-ledger-lbl">Jours</span><span class="ed-ledger-tag">Ouverture · 13 Avr</span></div>
+          <span class="ed-ledger-num ed-ledger-num--teal" x-text="days">134</span>
+        </div>
+        <div class="ed-ledger-cell" style="--cell-accent:#7ea4e8">
+          <div class="ed-ledger-head"><span class="ed-ledger-lbl">Heures</span><span class="ed-ledger-tag">14h00 GMT</span></div>
+          <span class="ed-ledger-num" x-text="hours">01</span>
+        </div>
+        <div class="ed-ledger-cell" style="--cell-accent:#a78bfa">
+          <div class="ed-ledger-head"><span class="ed-ledger-lbl">Minutes</span><span class="ed-ledger-tag">SOLICODE</span></div>
+          <span class="ed-ledger-num" x-text="minutes">45</span>
+        </div>
+        <div class="ed-ledger-cell" style="--cell-accent:#34d399">
+          <div class="ed-ledger-head"><span class="ed-ledger-lbl">Secondes</span><span class="ed-ledger-tag">En direct</span></div>
+          <span class="ed-ledger-num" x-text="seconds">00</span>
+        </div>
       </div>
     </section>
 
