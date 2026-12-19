@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T14:15:00Z",
+  "title": "Design System: SOLIWAYS 2027",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Turquoise Brand", "canonical": "#25A6AC", "tonalRamp": ["#0B3436", "#104F52", "#176B6F", "#1E878C", "#25A6AC", "#50BFC4", "#89D7DA", "#E6F6F7"] },
+      "primary-accessible": { "role": "primary", "displayName": "Accessible CTA Teal", "canonical": "#0E7C82", "tonalRamp": ["#062B2D", "#083D40", "#0A5458", "#0B6B72", "#0E7C82", "#3A9DA3", "#7CC3C7", "#E4F4F5"] },
+      "teal-ui": { "role": "primary", "displayName": "Luminous UI Teal", "canonical": "#42D5CF", "tonalRamp": ["#06222A", "#0E4246", "#1A6B6E", "#249A9A", "#42D5CF", "#65D7DD", "#A8ECE9", "#DFF6F5"] },
+      "secondary": { "role": "secondary", "displayName": "Digital Blue", "canonical": "#456BB8", "tonalRamp": ["#16223C", "#22345B", "#2E4679", "#365696", "#456BB8", "#7EA4E8", "#B2C8F2", "#EEF2FA"] },
+      "accent": { "role": "tertiary", "displayName": "Innovation Violet", "canonical": "#6554B8", "tonalRamp": ["#201A3E", "#31285C", "#41367C", "#52429C", "#6554B8", "#8877D4", "#A78BFA", "#F1EFFB"] },
+      "dark": { "role": "neutral", "displayName": "Bleu Nuit", "canonical": "#101828", "tonalRamp": ["#0B101C", "#0B1323", "#101828", "#162036", "#1A2640", "#22314E", "#475569", "#94A3B8"] },
+      "text-primary-light": { "role": "neutral", "displayName": "Ice White Text", "canonical": "#F0F4FC", "tonalRamp": ["#8195AF", "#91A2B8", "#A5B2C5", "#B6C2D4", "#C7D2E2", "#D2D9E5", "#E2E8F0", "#F0F4FC"] },
+      "success": { "role": "semantic", "displayName": "Confirmed Emerald", "canonical": "#10B981", "tonalRamp": ["#064E3B", "#065F46", "#047857", "#059669", "#10B981", "#2FAE6E", "#6EE7B7", "#9FE8C0"] },
+      "warning-amber": { "role": "semantic", "displayName": "Rehearsal Amber", "canonical": "#FFD98A", "tonalRamp": ["#3A2A00", "#5C4308", "#8A6512", "#B07410", "#E0B46C", "#F59E0B", "#FFD98A", "#FFF1CC"] },
+      "danger-border": { "role": "semantic", "displayName": "Validation Rose", "canonical": "#E06C6C", "tonalRamp": ["#4A1414", "#6A2424", "#8F2D2D", "#C44545", "#E06C6C", "#FF9C9C", "#FFB3B3", "#FFD7D7"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display / Hero H1", "purpose": "Primary hero title and editorial subpage H1." },
+      "headline": { "displayName": "Section H2", "purpose": "Major section titles and panel headers." },
+      "title": { "displayName": "Card H3", "purpose": "Theme cards, pillar titles, and modal headings." },
+      "body-lead": { "displayName": "Body Lead", "purpose": "Hero narratives and section lead paragraphs." },
+      "body": { "displayName": "Body Base", "purpose": "Standard descriptions, FAQ answers, and agenda items." },
+      "label": { "displayName": "Label / Eyebrow", "purpose": "Uppercase pills, dates, table headers, and step counters." },
+      "mono": { "displayName": "Monospace Reference", "purpose": "Booking reference chips and UI kit component tags." }
+    },
+    "shadows": [
+      { "name": "glow-primary", "value": "0 0 25px -5px rgba(37, 166, 172, 0.45)", "purpose": "Primary CTAs, IconBoxes, and scroll-to-top button." },
+      { "name": "glow-nav", "value": "0 0 20px -8px rgba(37, 166, 172, 0.65)", "purpose": "Compact topbar registration button." },
+      { "name": "glow-accent", "value": "0 0 25px -5px rgba(101, 84, 184, 0.45)", "purpose": "Innovation/hackathon accent highlights." },
+      { "name": "card-dark", "value": "0 20px 40px -15px rgba(0, 0, 0, 0.6)", "purpose": "Elevated dark cards, countdown box, and modals." },
+      { "name": "card-light", "value": "0 15px 35px -10px rgba(16, 24, 40, 0.08)", "purpose": "Light-surface cards defined in Tailwind config." },
+      { "name": "focus-ring-app", "value": "0 0 0 3px rgba(66, 213, 207, 0.25)", "purpose": "Form input focus halo on registration/admin/check-in." }
+    ],
+    "motion": [
+      { "name": "duration-fast", "value": "180ms", "purpose": "Nav links, language switcher, and CTA hover transitions." },
+      { "name": "duration-base", "value": "200ms", "purpose": "Buttons, arrows, and mobile navigation drawer." },
+      { "name": "duration-slow", "value": "300ms", "purpose": "Card hover lifts, icon scaling, and glow transitions." },
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Documented brand easing curve in charte.md." },
+      { "name": "scan-sweep", "value": "2.4s ease-in-out infinite", "purpose": "Laser scan line animation in QR check-in frame." }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "360px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "table-stack", "value": "720px" },
+      { "name": "subpage-mobile", "value": "760px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "nav-desktop", "value": "1200px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (Marketing)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast dark-teal CTA used on landing pages with white text and sliding arrow.",
+      "html": "<a href=\"#programme\" class=\"ds-btn-primary\"><span>Découvrir le programme</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M14 5l7 7m0 0l-7 7m7-7H3\"/></svg></a>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 10px; padding: 16px 32px; border-radius: 12px; font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 16px; color: #FFFFFF; background: #0E7C82; text-decoration: none; box-shadow: 0 0 25px -5px rgba(37, 166, 172, 0.45); transition: background 0.2s ease, transform 0.2s ease; } .ds-btn-primary svg { transition: transform 0.2s ease; } .ds-btn-primary:hover { background: #0B6B72; } .ds-btn-primary:hover svg { transform: translateX(4px); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid #42D5CF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Pill Button (App)",
+      "kind": "button",
+      "refersTo": "button-primary-pill",
+      "description": "Filled luminous teal pill CTA used on registration, admin, and check-in consoles.",
+      "html": "<button type=\"button\" class=\"ds-btn-pill\">Confirmer l’inscription</button>",
+      "css": ".ds-btn-pill { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 14px 28px; font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: 15px; color: #06222A; background: #42D5CF; cursor: pointer; transition: filter 0.18s ease, transform 0.18s ease; } .ds-btn-pill:hover { filter: brightness(1.06); transform: translateY(-1px); } .ds-btn-pill:focus-visible { outline: 2px solid #F0F4FC; outline-offset: 2px; }"
+    },
+    {
+      "name": "Event Date Pill Badge",
+      "kind": "chip",
+      "refersTo": "badge-date",
+      "description": "Floating hero pill displaying event dates and venue with live pulsing dot.",
+      "html": "<span class=\"ds-badge-date\"><span class=\"ds-badge-dot\"></span><strong>13 — 16 AVRIL 2027</strong><span class=\"ds-badge-sep\">•</span><span>SOLICODE TANGER</span></span>",
+      "css": ".ds-badge-date { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 9999px; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 600; background: rgba(22, 32, 54, 0.9); border: 1px solid #22314E; color: #CBD5E1; backdrop-filter: blur(8px); } .ds-badge-date strong { color: #25A6AC; font-weight: 700; } .ds-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: #25A6AC; box-shadow: 0 0 8px #25A6AC; } .ds-badge-sep { color: #94A3B8; }"
+    },
+    {
+      "name": "App Text Input",
+      "kind": "input",
+      "refersTo": "input-app",
+      "description": "Registration and staff console form input with high-contrast navy surface and teal focus ring.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Adresse e-mail</span><input type=\"email\" class=\"ds-input\" placeholder=\"nom@exemple.com\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font-family: Manrope, Inter, sans-serif; } .ds-field-label { font-size: 14px; font-weight: 600; color: #F0F4FC; } .ds-input { width: 100%; padding: 12px 14px; border: 1.5px solid #3A5A86; border-radius: 10px; background: #1B2D4A; color: #F0F4FC; font-family: inherit; font-size: 15px; transition: border-color 0.18s ease, box-shadow 0.18s ease; } .ds-input::placeholder { color: #8FA6C4; } .ds-input:focus { border-color: #42D5CF; outline: none; box-shadow: 0 0 0 3px rgba(66, 213, 207, 0.25); }"
+    },
+    {
+      "name": "Subpage Panel Card",
+      "kind": "card",
+      "refersTo": "panel-app",
+      "description": "Translucent dark container used for program days, registration steps, and admin sections.",
+      "html": "<article class=\"ds-panel\"><p class=\"ds-panel-date\">13 AVRIL 2027</p><h3 class=\"ds-panel-title\">Ouverture &amp; ateliers</h3><p class=\"ds-panel-body\">Découverte des thématiques numériques et lancement officiel à SOLICODE Tanger.</p></article>",
+      "css": ".ds-panel { border: 1px solid #20334A; border-radius: 21px; background: rgba(10, 20, 36, 0.7); padding: 28px 32px; color: #F0F4FC; font-family: Manrope, Inter, sans-serif; } .ds-panel-date { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: #68D4D0; } .ds-panel-title { margin: 0 0 10px; font-family: Inter, sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; } .ds-panel-body { margin: 0; font-size: 15px; line-height: 1.75; color: #A5B2C5; }"
+    },
+    {
+      "name": "Topbar Navigation Link",
+      "kind": "nav",
+      "refersTo": "button-dark",
+      "description": "Desktop fixed-topbar link with bottom turquoise active underline.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#programme\" class=\"ds-nav-link is-active\">Programme</a><a href=\"#themes\" class=\"ds-nav-link\">Thèmes</a><a href=\"#faq\" class=\"ds-nav-link\">FAQ</a></nav>",
+      "css": ".ds-nav { display: inline-flex; align-items: center; gap: 18px; padding: 0 20px; height: 56px; border-radius: 12px; background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(148, 163, 184, 0.16); font-family: Manrope, sans-serif; } .ds-nav-link { display: inline-flex; align-items: center; min-height: 42px; color: #CBD5E1; font-size: 12px; font-weight: 500; text-decoration: none; transition: color 0.18s ease; } .ds-nav-link:hover, .ds-nav-link.is-active { color: #F8FAFC; } .ds-nav-link.is-active { box-shadow: inset 0 -2px #25A6AC; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night-Cyber Tech Campus",
+    "overview": "SOLIWAYS 2027 uses a dark, futuristic navy-and-slate canvas punctuated by luminous turquoise accents, electric digital blue, and violet innovation highlights. Built for students, developers, engineers, and digital innovators in Tangier, Morocco, the interface balances high-energy event persuasion on the bilingual landing pages with crisp, high-contrast utility across registration, editorial subpages, admin management, and door check-in.",
+    "keyCharacteristics": [
+      "Deep navy-slate dark mode as the default visual surface across every shipped page (color-scheme: dark).",
+      "Turquoise as the primary interactive signal, shifting to deeper teal (#0E7C82) behind white text and brighter cyan-teal (#42D5CF) behind dark ink (#06222A) or as text/border highlights.",
+      "Inter for high-impact geometric headings; Manrope for calm, legible UI and editorial prose; monospace for booking references and component labels.",
+      "Layered glassmorphism (backdrop-blur), soft neon glow shadows on primary CTAs, and crisp 1px slate/blue borders defining surface boundaries.",
+      "Built-in prefers-reduced-motion: reduce support across both Tailwind (input.css) and inline subpage/app stylesheets."
+    ],
+    "rules": [
+      { "name": "The Contrast-Matched Teal Rule", "body": "Never put white text on raw #25A6AC for small button labels; use #0E7C82 with white text on landing pages, or #42D5CF with deep teal-black ink (#06222A) on app/registration pills.", "section": "colors" },
+      { "name": "The Luminous-on-Dark Rule", "body": "When rendering secondary blue or violet as text on dark navy surfaces, step up from #456BB8 / #6554B8 to #7EA4E8 / #A78BFA so text stays readable.", "section": "colors" },
+      { "name": "The Tight-Display Rule", "body": "Headings at H1 and H2 use negative letter-spacing (-0.025em to -0.05em) and tight line-height (1.02–1.2), while uppercase micro-labels invert to wide tracking (0.08em–0.25em).", "section": "typography" },
+      { "name": "The Tabular-Countdown Rule", "body": "Any live-updating numeric readout (countdowns, KPI counters, table metrics) must maintain consistent glyph width via tabular-nums.", "section": "typography" },
+      { "name": "The Glow-for-Action Rule", "body": "Colored neon shadows (shadow-glow-primary, shadow-glow-accent) are reserved for primary CTAs, active focal badges, and hero icon boxes—never on body containers or dense data tables.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use #0E7C82 (or darker) behind white button text, and pair #42D5CF pill buttons with #06222A dark ink for WCAG compliance.",
+      "Do keep 44px minimum height on interactive pills, toggles, and mobile touch controls (min-height: 44px).",
+      "Do honor prefers-reduced-motion: reduce for transitions, smooth scroll, and scanner animations.",
+      "Do apply tabular-nums to countdown digits, KPI stats, and time-based readouts.",
+      "Do keep headings in Inter with tight tracking and body/UI copy in Manrope."
+    ],
+    "donts": [
+      "Don't place white text directly over #25A6AC for small UI button labels (only 3.5:1 contrast).",
+      "Don't scatter neon glow shadows across body cards, tables, or paragraphs—keep glows on focal CTAs and IconBoxes.",
+      "Don't mix uncompiled CDN Tailwind with app.css in production pages (ui-kit/ previews use CDN only for standalone viewing).",
+      "Don't invent light-mode overrides without updating color-scheme: dark and checking semantic contrast across all three dialects.",
+      "Don't leave raw #456BB8 or #6554B8 as small text on #0B1323—use #7EA4E8 and #A78BFA instead."
+    ]
+  }
+}

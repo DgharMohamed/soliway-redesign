@@ -55,10 +55,17 @@
 
   <!-- Compiled Tailwind CSS -->
   <link rel="stylesheet" href="/assets/css/app.css">
+  <!-- Framer / Motion Interactive Redesign Layer -->
+  <link rel="stylesheet" href="/assets/css/framer-redesign.css">
 
   <!-- Alpine.js -->
   <script defer src="/assets/js/app.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js" integrity="sha384-iZD2X8o1Zdq0HR5H/7oa8W30WS4No+zWCKUPD7fHRay9I1Gf+C4F8sVmw7zec1wW" crossorigin="anonymous"></script>
+  <!-- Vendored Motion Libraries (Self-hosted, CSP safe) -->
+  <script defer src="/assets/js/vendor/gsap.min.js"></script>
+  <script defer src="/assets/js/vendor/ScrollTrigger.min.js"></script>
+  <script defer src="/assets/js/vendor/lenis.min.js"></script>
+  <script defer src="/assets/js/motion.js"></script>
 
   <!-- Schema.org structured data: Organization, WebSite, WebPage, Event, FAQPage, BreadcrumbList -->
   <script type="application/ld+json">
@@ -293,554 +300,539 @@
     window.addEventListener('load', function(){ setTimeout(loadGtag, 1000); });
   </script>
 </head>
-<body class="bg-[#0b1323] text-slate-100 font-sans antialiased selection:bg-primary selection:text-white relative">
-  <a href="#home" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#0E7C82] focus:text-white">Skip to main content</a>
-  <!-- Shared atmospheric circuit background -->
-  <div class="fixed inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden="true">
-    <div class="absolute top-1/4 left-1/2 -translate-x-1/2 w-[750px] h-[520px] bg-primary/10 rounded-full blur-[130px]"></div>
-    <div class="absolute top-1/3 left-3/4 w-[480px] h-[420px] bg-accent/15 rounded-full blur-[110px]"></div>
-    <svg class="absolute inset-0 w-full h-full opacity-20" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <pattern id="site-circuit-pattern" width="120" height="120" patternUnits="userSpaceOnUse">
-          <path d="M 0 60 L 50 60 L 60 70 L 120 70" fill="none" stroke="#65d7dd" stroke-width="0.8"/>
-          <path d="M 60 0 L 60 40 L 70 50 L 70 120" fill="none" stroke="#65d7dd" stroke-width="0.8"/>
-          <circle cx="50" cy="60" r="2.5" fill="#65d7dd"/>
-          <circle cx="70" cy="50" r="2.5" fill="#c9beff"/>
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#site-circuit-pattern)"/>
-    </svg>
-  </div>
+<body class="ed-body">
+  <div class="ed-progress" aria-hidden="true"><div class="ed-progress-fill"></div></div>
+  <a href="#home" class="ed-skip">Skip to main content</a>
 
-  <!-- Nav -->
-  <header x-data="navbar" @keydown.escape.window="closeMobile()" class="relative z-50">
-    <button x-cloak x-show="mobileOpen" x-transition.opacity @click="closeMobile()" class="soli-nav-overlay" aria-label="Close navigation menu" tabindex="-1"></button>
-    <div class="soli-topbar">
-      <div class="soli-topbar-inner">
-        <a href="#home" @click="closeMobile()" class="soli-brand" aria-label="SOLIWAYS 2027, Home"><img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS" width="193" height="48"></a>
-        <nav id="site-navigation" class="soli-navigation" :class="mobileOpen ? 'is-open' : ''" aria-label="Main navigation">
-          <div class="soli-nav-links">            <a @click="closeMobile()" href="#home" class="soli-nav-link" :class="activeSection === 'home' ? 'is-active' : ''" :aria-current="activeSection === 'home' ? 'location' : null">Home</a>
-            <a @click="closeMobile()" href="#about" class="soli-nav-link" :class="activeSection === 'about' ? 'is-active' : ''" :aria-current="activeSection === 'about' ? 'location' : null">About</a>
-            <a @click="closeMobile()" href="#program" class="soli-nav-link" :class="activeSection === 'program' ? 'is-active' : ''" :aria-current="activeSection === 'program' ? 'location' : null">Program</a>
-            <a @click="closeMobile()" href="#themes" class="soli-nav-link" :class="activeSection === 'themes' ? 'is-active' : ''" :aria-current="activeSection === 'themes' ? 'location' : null">Themes</a>
-            <a @click="closeMobile()" href="#team" class="soli-nav-link" :class="activeSection === 'team' ? 'is-active' : ''" :aria-current="activeSection === 'team' ? 'location' : null">Audience</a>
-            <a @click="closeMobile()" href="#why-attend" class="soli-nav-link" :class="activeSection === 'why-attend' ? 'is-active' : ''" :aria-current="activeSection === 'why-attend' ? 'location' : null">Why attend?</a>
-            <a @click="closeMobile()" href="#practical" class="soli-nav-link" :class="activeSection === 'practical' ? 'is-active' : ''" :aria-current="activeSection === 'practical' ? 'location' : null">Practical info</a>
-            <a @click="closeMobile()" href="#partners" class="soli-nav-link" :class="activeSection === 'partners' ? 'is-active' : ''" :aria-current="activeSection === 'partners' ? 'location' : null">Partners</a>
-            <a @click="closeMobile()" href="/en/registration" class="soli-nav-link">Registration</a>
-            <a @click="closeMobile()" href="/en/faq" class="soli-nav-link">FAQ</a>
-          </div>
-          <div class="soli-nav-actions">
-            <div class="soli-language" aria-label="Language"><a @click="closeMobile()" href="/" class="soli-language-link">FR</a><span class="soli-language-divider" aria-hidden="true">|</span><span class="soli-language-current" aria-current="page">EN</span></div>
-            <a @click="closeMobile()" href="#registration" class="soli-registration"><span>Registrations soon</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7 7 7-7 7"/></svg></a>
-          </div>
-        </nav>
-        <button @click="mobileOpen = !mobileOpen" class="soli-menu-toggle" aria-label="Open navigation menu" :aria-expanded="mobileOpen ? 'true' : 'false'" aria-controls="site-navigation"><svg x-show="!mobileOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h16M4 12h16M4 17h16"/></svg><svg x-cloak x-show="mobileOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 6 12 12M18 6 6 18"/></svg></button>
+  <div x-data="navbar" @keydown.escape.window="closeMobile()">
+  <header class="ed-header">
+    <div class="ed-header-inner">
+      <a href="#home" class="ed-brand" aria-label="SOLIWAYS 2027 - Home">
+        <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS official logo" width="193" height="48">
+      </a>
+
+      <nav class="ed-nav" aria-label="Main navigation">
+        <a href="#about" :class="activeSection === 'about' ? 'is-active' : ''">About</a>
+        <a href="#program" :class="activeSection === 'program' ? 'is-active' : ''">Program</a>
+        <a href="#themes" :class="activeSection === 'themes' ? 'is-active' : ''">Themes</a>
+        <a href="#team" :class="activeSection === 'team' ? 'is-active' : ''">Audience</a>
+        <a href="#gallery" :class="activeSection === 'gallery' ? 'is-active' : ''">Gallery</a>
+        <a href="#practical" :class="activeSection === 'practical' ? 'is-active' : ''">Info &amp; FAQ</a>
+        <a href="/en/registration">Registration</a>
+      </nav>
+
+      <div class="ed-nav-right">
+        <button type="button" class="ed-cmdk-trigger" data-cmdk-open aria-label="Quick search (Ctrl+K)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+          <span class="ed-cmdk-kbd">⌘K</span>
+        </button>
+        <div class="ed-lang" aria-label="Language">
+          <a href="/">FR</a>
+          <span style="color:#475569">/</span>
+          <span class="is-current" aria-current="page">EN</span>
+        </div>
+        <a href="#registration" class="ed-nav-btn" data-magnetic="0.18">Register →</a>
       </div>
+
+      <button @click="mobileOpen = !mobileOpen" class="ed-burger" aria-label="Open navigation menu" :aria-expanded="mobileOpen ? 'true' : 'false'" aria-controls="ed-drawer">
+        <svg x-show="!mobileOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg x-cloak x-show="mobileOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
     </div>
   </header>
 
-  <main class="relative z-10">
-    <section id="home" class="relative overflow-hidden pt-32 pb-20 sm:pt-40 sm:pb-28">
-      <div class="relative max-w-7xl mx-auto px-6 sm:px-12 text-center space-y-8">
-        <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-semibold bg-dark-surface/90 border border-dark-border shadow-lg backdrop-blur">
-          <span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
-          <span class="text-primary font-bold">April 13–16, 2027</span>
-          <span class="text-slate-400">•</span>
-          <span class="text-slate-300">SOLICODE TANGIER, MOROCCO</span>
+  <nav id="ed-drawer" class="ed-drawer" :class="mobileOpen ? 'is-open' : ''" aria-label="Mobile navigation">
+    <div>
+      <a @click="closeMobile()" href="#about" class="ed-drawer-link"><span>About</span><span>01</span></a>
+      <a @click="closeMobile()" href="#program" class="ed-drawer-link"><span>Program</span><span>02</span></a>
+      <a @click="closeMobile()" href="#themes" class="ed-drawer-link"><span>Themes</span><span>03</span></a>
+      <a @click="closeMobile()" href="#team" class="ed-drawer-link"><span>Audience</span><span>04</span></a>
+      <a @click="closeMobile()" href="#gallery" class="ed-drawer-link"><span>Gallery</span><span>05</span></a>
+      <a @click="closeMobile()" href="#practical" class="ed-drawer-link"><span>Info &amp; FAQ</span><span>06</span></a>
+      <a @click="closeMobile()" href="/en/registration" class="ed-drawer-link"><span>Registration</span><span>→</span></a>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:24px">
+      <div class="ed-lang"><a href="/">FR</a><span>/</span><span class="is-current">EN</span></div>
+      <a @click="closeMobile()" href="#registration" class="ed-btn-primary">Registration soon</a>
+    </div>
+  </nav>
+  </div>
+
+  <main>
+    <!-- 2. CENTERED KEYNOTE HERO STAGE -->
+    <section id="home" class="ed-hero">
+      <div class="ed-hero-bg" aria-hidden="true">
+        <img src="/assets/img/hero-kinetic-bg.jpg" alt="" width="1600" height="900" decoding="async">
+      </div>
+      <div class="ed-hero-gridlines" aria-hidden="true"></div>
+
+      <div class="ed-wrap ed-hero-center">
+        <div class="ed-hero-beacon">
+          <span class="ed-hero-beacon-dot" aria-hidden="true"></span>
+          <span>April 13 — 16, 2027 · SOLICODE, Tangier</span>
         </div>
-        <div class="space-y-4 max-w-4xl mx-auto">
-          <div class="font-heading font-black text-xs sm:text-sm uppercase tracking-[0.25em] text-transparent bg-clip-text bg-gradient-to-r from-primary via-secondary to-accent">
-            The Way to Success • Your future starts here
+
+        <div class="ed-hero-emblem-stage">
+          <span class="ed-hero-orbit ed-hero-orbit--a" aria-hidden="true"></span>
+          <span class="ed-hero-orbit ed-hero-orbit--b" aria-hidden="true"></span>
+          <span class="ed-hero-emblem-glow" aria-hidden="true"></span>
+          <picture>
+            <source srcset="/assets/img/logo-darkmode.webp" type="image/webp">
+            <img class="ed-hero-emblem-img" src="/assets/img/logo-darkmode.png" alt="SOLIWAYS official logo" width="326" height="616" decoding="async">
+          </picture>
+        </div>
+
+        <h1 class="ed-hero-title">
+          <span class="ed-mask"><span class="ed-mask-in">SOLIWAYS <span class="ed-hero-title-accent ed-shimmer">2027</span></span></span>
+        </h1>
+
+        <p class="ed-hero-lead"><strong>Learn. Connect. Build.</strong> — Four days of workshops, networking, and a web hackathon in Tangier.</p>
+
+        <div class="ed-hero-actions">
+          <a href="#program" class="ed-btn-primary" data-magnetic="0.22">Explore the program →</a>
+          <a href="/en/registration" class="ed-btn-outline">Registration</a>
+        </div>
+      </div>
+
+      <div class="ed-ledger ed-beam" x-data="countdown" aria-label="Countdown to opening">
+        <div class="ed-ledger-cell"><span class="ed-ledger-num ed-ledger-num--teal" x-text="days">134</span><span class="ed-ledger-lbl">Days</span></div>
+        <div class="ed-ledger-cell"><span class="ed-ledger-num" x-text="hours">01</span><span class="ed-ledger-lbl">Hours</span></div>
+        <div class="ed-ledger-cell"><span class="ed-ledger-num" x-text="minutes">45</span><span class="ed-ledger-lbl">Minutes</span></div>
+        <div class="ed-ledger-cell"><span class="ed-ledger-num ed-ledger-num--teal" x-text="seconds">00</span><span class="ed-ledger-lbl">Seconds</span></div>
+      </div>
+    </section>
+
+    <div class="ed-marquee" aria-hidden="true">
+      <div class="ed-marquee-track">
+        <span class="ed-marquee-item">Web Development <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Artificial Intelligence <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">AI Agents <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Cybersecurity <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">IT Freelancing &amp; Entrepreneurship <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">AI Automation — n8n <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Web Hackathon <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Web Development <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Artificial Intelligence <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">AI Agents <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Cybersecurity <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">IT Freelancing &amp; Entrepreneurship <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">AI Automation — n8n <span class="ed-marquee-sep">/</span></span>
+        <span class="ed-marquee-item">Web Hackathon <span class="ed-marquee-sep">/</span></span>
+      </div>
+    </div>
+
+    <section id="about" class="ed-section ed-section--wash-blue">
+      <div class="ed-wrap">
+        <div class="ed-section-top" data-reveal>
+          <span class="ed-kicker">01 — About</span>
+          <div>
+            <h2 class="ed-h2">Digital technologies and innovation.</h2>
+            <p class="ed-p">SOLIWAYS 2027 is a four-day technology and innovation event bringing together youth, students, developers, and digital enthusiasts to learn, connect, and build through hands-on workshops, talks, career networking, and a web hackathon.</p>
           </div>
-          <h1 class="font-heading text-4xl sm:text-6xl lg:text-7xl font-extrabold text-white tracking-tight leading-[1.1]">
-            SOLIWAYS 2027
-            <span class="block text-2xl sm:text-4xl lg:text-5xl font-bold mt-2 text-transparent bg-clip-text bg-gradient-to-r from-primary via-cyan-200 to-white">
-              Learn. Share. Create.
-            </span>
-          </h1>
-          <p class="text-slate-300 text-base sm:text-lg lg:text-xl font-normal leading-relaxed max-w-2xl mx-auto pt-2">SOLIWAYS 2027 takes place at SOLICODE in Tangier, April 13-16, 2027. The event opens April 13 at 14:00 Morocco time (GMT), with four days of workshops, meetups and a web hackathon.</p>
         </div>
-        <!-- Countdown initial values are a snapshot as of 30 Nov 2026; Alpine.js updates them live. -->
-        <div class="max-w-xl mx-auto pt-4" x-data="countdown">
-          <div class="grid grid-cols-4 gap-3 sm:gap-4 p-4 rounded-3xl bg-dark-surface/80 border border-dark-border shadow-card-dark backdrop-blur">
-            <div class="p-2 sm:p-3"><span class="block font-heading font-black text-2xl sm:text-4xl text-primary tabular-nums" x-text="days">134</span><span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Days</span></div>
-            <div class="p-2 sm:p-3 border-l border-dark-border/60"><span class="block font-heading font-black text-2xl sm:text-4xl text-white tabular-nums" x-text="hours">01</span><span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Hours</span></div>
-            <div class="p-2 sm:p-3 border-l border-dark-border/60"><span class="block font-heading font-black text-2xl sm:text-4xl text-white tabular-nums" x-text="minutes">45</span><span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Minutes</span></div>
-            <div class="p-2 sm:p-3 border-l border-dark-border/60"><span class="block font-heading font-black text-2xl sm:text-4xl text-cyan-300 tabular-nums" x-text="seconds">00</span><span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Seconds</span></div>
+        <div class="ed-vision-split" data-reveal>
+          <div>
+            <span class="ed-kicker" style="color:#7ea4e8">Our Vision</span>
+            <h3 style="margin:14px 0 0;font-family:Inter,sans-serif;font-size:clamp(1.6rem,3vw,2.6rem);font-weight:800;line-height:1.12;letter-spacing:-0.035em;color:#fff">We believe technology is not just a set of tools, but a true lever for transformation.</h3>
+            <p class="ed-p">Through SOLIWAYS, we aim to create an environment uniting knowledge, creativity, and real-world experience where every participant can learn, share ideas, and take the next step in their personal and professional journey.</p>
+          </div>
+          <div class="ed-emblem-box">
+            <picture><source srcset="/assets/img/logo-darkmode.webp" type="image/webp"><img src="/assets/img/logo-darkmode.png" alt="SOLIWAYS official logo" width="326" height="616" loading="lazy" decoding="async"></picture>
+            <p style="margin:0;font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#c7d2e2">“Technology at the heart of learning and sharing.”</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-4 pt-4">
-          <a href="#program" class="inline-flex items-center gap-2.5 px-8 py-4 rounded-xl font-heading font-semibold text-white bg-[#0E7C82] hover:bg-[#0B6B72] active:scale-[0.98] transition-all duration-200 shadow-glow-primary group">
-            <span>Discover the program</span>
-            <svg class="w-4 h-4 transform group-hover:translate-x-1 transition duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-          </a>
-          <a href="#about" class="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-heading font-semibold text-slate-900 bg-white hover:bg-slate-100 active:scale-[0.98] transition-all duration-200 shadow-sm">
-            <span>About SOLIWAYS</span>
-          </a>
+        <div class="ed-stats-row" data-reveal-group>
+          <div class="ed-stat" data-reveal-item><div class="ed-stat-num" data-ticker="1000" data-prefix="+">+1000</div><div class="ed-stat-cap">Previous editions</div></div>
+          <div class="ed-stat" data-reveal-item><div class="ed-stat-num" style="color:#42d5cf" data-ticker="4" data-suffix=" Days">4 Days</div><div class="ed-stat-cap">Full immersion</div></div>
+          <div class="ed-stat" data-reveal-item><div class="ed-stat-num" style="color:#7ea4e8" data-ticker="6" data-suffix=" Themes">6 Themes</div><div class="ed-stat-cap">Workshops &amp; Tech</div></div>
+          <div class="ed-stat" data-reveal-item><div class="ed-stat-num" style="color:#a78bfa" data-ticker="1" data-suffix=" Hackathon">1 Hackathon</div><div class="ed-stat-cap">Web development</div></div>
         </div>
-        <div class="pt-12 sm:pt-16 max-w-6xl mx-auto">
-          <div class="grid grid-cols-2 xl:grid-cols-4 p-4 sm:p-6 lg:p-8 rounded-3xl bg-dark-surface/60 border border-dark-border backdrop-blur">
-            <div class="text-center p-3 sm:p-5">
-              <div class="font-heading font-black text-2xl sm:text-3xl text-white tracking-tight">+1000</div>
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mt-1">Attendees at previous editions</div>
-            </div>
-            <div class="text-center p-3 sm:p-5 border-l border-dark-border/60">
-              <div class="font-heading font-black text-2xl sm:text-3xl text-primary tracking-tight">4 Days</div>
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mt-1">Full immersion</div>
-            </div>
-            <div class="text-center p-3 sm:p-5 border-t border-dark-border/60 xl:border-t-0 xl:border-l">
-              <div class="font-heading font-black text-2xl sm:text-3xl text-[#7EA4E8] tracking-tight">6 Themes</div>
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mt-1">Workshops & Tech</div>
-            </div>
-            <div class="text-center p-3 sm:p-5 border-t border-l border-dark-border/60 xl:border-t-0">
-              <div class="font-heading font-black text-2xl sm:text-3xl text-[#A78BFA] tracking-tight">1 Hackathon</div>
-              <div class="text-xs font-medium uppercase tracking-wider text-slate-400 mt-1">Web development</div>
-            </div>
-          </div>
+        <div class="ed-pillars" data-reveal-group>
+          <article class="ed-pillar" data-reveal-item><span class="ed-pillar-idx">01 /</span><h3>Learn</h3><p>Explore new concepts and diverse fields across IT.</p></article>
+          <article class="ed-pillar" data-reveal-item><span class="ed-pillar-idx" style="color:#7ea4e8">02 /</span><h3>Connect</h3><p>Share ideas and discover inspiring experiences.</p></article>
+          <article class="ed-pillar" data-reveal-item><span class="ed-pillar-idx" style="color:#a78bfa">03 /</span><h3>Practice</h3><p>Put knowledge into action through workshops and a hackathon.</p></article>
         </div>
       </div>
     </section>
 
-    <section id="about" class="py-20 sm:py-28 relative">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-16">
-        <div class="relative max-w-5xl overflow-hidden rounded-3xl border border-dark-border bg-gradient-to-br from-dark-surface to-dark p-8 shadow-2xl sm:p-10">
-          <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-primary/5 rounded-full blur-3xl pointer-events-none" aria-hidden="true"></div>
-          <div class="relative z-10 max-w-4xl space-y-4">
-            <div class="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-primary">About SOLIWAYS</div>
-            <h2 class="font-heading text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">SOLIWAYS 2027: digital technologies and innovation</h2>
-            <p class="text-base leading-relaxed text-slate-300 sm:text-lg">SOLIWAYS 2027 is an event dedicated to digital technologies and innovation, bringing together young people, students, developers, and digital enthusiasts in a space for learning, discovery, and exchange. For four days, the event offers a rich experience of hands-on workshops, talks, professional meetups, and technology challenges.</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div class="lg:col-span-7 bg-gradient-to-br from-dark-surface to-dark border border-dark-border rounded-3xl p-8 sm:p-10 space-y-6 shadow-2xl relative overflow-hidden">
-            <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
-            <div class="space-y-3">
-              <span class="text-xs font-mono uppercase tracking-wider text-[#7EA4E8] font-semibold">Our Vision</span>
-              <h3 class="font-heading text-2xl font-bold text-white">We believe technology is more than a set of tools: it is a powerful driver of transformation.</h3>
-              <p class="text-slate-400 text-sm leading-relaxed">Through SOLIWAYS, we aim to create an environment that brings together knowledge, creativity, and experience, where every participant can learn, share ideas, and take a new step in their personal and professional journey.</p>
-            </div>
-            <div class="pt-4 border-t border-dark-border grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="space-y-2 bg-dark/60 p-4 rounded-2xl border border-dark-border/60">
-                <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">01</div>
-                <h4 class="font-heading font-bold text-white text-base">Learn</h4>
-                <p class="text-slate-400 text-xs leading-relaxed">Explore new concepts and various IT domains.</p>
-              </div>
-              <div class="space-y-2 bg-dark/60 p-4 rounded-2xl border border-dark-border/60">
-                <div class="w-8 h-8 rounded-lg bg-secondary/10 flex items-center justify-center text-[#7EA4E8] font-bold text-sm">02</div>
-                <h4 class="font-heading font-bold text-white text-base">Share</h4>
-                <p class="text-slate-400 text-xs leading-relaxed">Exchange ideas and discover inspiring experiences.</p>
-              </div>
-              <div class="space-y-2 bg-dark/60 p-4 rounded-2xl border border-dark-border/60">
-                <div class="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center text-[#A78BFA] font-bold text-sm">03</div>
-                <h4 class="font-heading font-bold text-white text-base">Create</h4>
-                <p class="text-slate-400 text-xs leading-relaxed">Put knowledge into practice through workshops and a hackathon.</p>
-              </div>
-            </div>
-          </div>
-          <div class="lg:col-span-5 bg-gradient-to-tr from-dark to-dark-surface border border-dark-border rounded-3xl p-8 flex flex-col justify-between h-full min-h-[420px] shadow-2xl relative overflow-hidden group">
-            <div class="absolute inset-0 bg-gradient-to-r from-primary/10 to-accent/10 opacity-50 group-hover:opacity-75 transition duration-500"></div>
-            <div class="relative z-10 flex items-center justify-between"><span class="text-xs uppercase tracking-widest text-slate-400 font-semibold">SOLIWAYS Initiative</span><div class="w-2 h-2 rounded-full bg-primary animate-pulse"></div></div>
-            <div class="relative z-10 text-center py-6 space-y-3">
-              <div class="inline-block p-6 rounded-3xl bg-dark/90 border border-primary/30 shadow-glow-primary group-hover:scale-105 transition duration-300">
-                <picture>
-                  <source srcset="/assets/img/logo-darkmode.webp" type="image/webp">
-                  <img src="/assets/img/logo-darkmode.png" alt="SOLIWAYS official logo" width="326" height="616" loading="lazy" decoding="async" class="h-44 w-auto mx-auto object-contain drop-shadow-[0_0_20px_rgba(37,166,172,0.45)]">
-                </picture>
-              </div>
-            </div>
-            <div class="relative z-10 p-4 rounded-xl bg-dark/70 border border-dark-border text-center text-xs text-slate-300">"Technology at the heart of learning and sharing."</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="program" class="program-redesign" x-data="{
+    <section id="program" class="ed-section ed-section--alt" x-data="{
       activeDay: 0,
       days: [
-        { id: '01', dayLabel: 'DAY 01', date: 'APRIL 13', dateLabel: 'APRIL 13 · 2027', shortTitle: 'Opening & Networking', title: 'Opening & Networking', description: 'The official launch of SOLIWAYS 2027 in an atmosphere focused on technology, exchange, and discovering new opportunities.', bullets: ['Welcoming partners and sponsors.', 'Official opening ceremony.', 'Introducing SOLIWAYS, its goals, and its program.', 'Discussing the latest developments in artificial intelligence.', 'Networking among partners.'] },
-        { id: '02', dayLabel: 'DAY 02', date: 'APRIL 14', dateLabel: 'APRIL 14 · 2027', shortTitle: 'Specialized Workshops & Opportunities Forum', title: 'Specialized Workshops & Opportunities Forum', description: 'A day dedicated to hands-on learning and discovering new tools and technologies in six themed workshops.', bullets: ['Workshop — Web Development', 'Workshop — Artificial Intelligence', 'Workshop — AI Agents', 'Workshop — Cybersecurity', 'Workshop — IT Freelancing & Entrepreneurship', 'Workshop — AI Automation — n8n', 'Jobs & Internship Forum — Meet companies to discover internship and job opportunities, understand market expectations, and build your professional network.'] },
-        { id: '03', dayLabel: 'DAY 03', date: 'APRIL 15', dateLabel: 'APRIL 15 · 2027', shortTitle: 'Meetups, Speakers & Talks', title: 'Meetups, Speakers & Talks', description: 'A space for exchange and discovery, bringing together students, digital enthusiasts, professionals, and companies.', bullets: ['Meetups about technology projects and experiences.', 'Meet and connect with participants and professionals.', 'Talks on Artificial Intelligence.', 'Sessions on Cybersecurity.', 'Share experiences and discover the latest digital trends.'] },
-        { id: '04', dayLabel: 'DAY 04', date: 'APRIL 16', dateLabel: 'APRIL 16 · 2027', shortTitle: 'Hackathon — From Ideas to Solutions', title: 'Hackathon — From Ideas to Solutions', description: 'A collaborative challenge that brings participants together in teams to turn their ideas into digital solutions and working prototypes.', bullets: ['Team check-in and idea selection.', 'Identify problems and design solutions.', 'Develop prototypes.', 'Present projects to a jury.', 'Evaluate projects and select the winning teams.', 'Award prizes and celebrate the achievements.'] }
+        { id: '01', dayLabel: 'DAY 01', date: 'APRIL 13', dateLabel: 'APRIL 13, 2027', shortTitle: 'Opening & Networking', title: 'Opening & Networking', description: 'Official launch of SOLIWAYS 2027 in an atmosphere dedicated to technology, dialogue, and new opportunities.', bullets: ['Welcome for partners and sponsors.', 'Official opening ceremony.', 'Presentation of SOLIWAYS, its goals, and program.', 'Discussions on the latest developments in artificial intelligence.', 'Networking between partners.'] },
+        { id: '02', dayLabel: 'DAY 02', date: 'APRIL 14', dateLabel: 'APRIL 14, 2027', shortTitle: 'Workshops & Forum', title: 'Specialized Workshops & Opportunity Forum', description: 'A day dedicated to hands-on learning and discovering new tools across six thematic workshops plus a jobs and internships forum.', bullets: ['Workshop — Web Development', 'Workshop — Artificial Intelligence', 'Workshop — AI Agents', 'Workshop — Cybersecurity', 'Workshop — IT Freelancing & Entrepreneurship', 'Workshop — AI Automation — n8n', 'Jobs & Internships Forum — Meet companies directly and grow your professional network.'] },
+        { id: '03', dayLabel: 'DAY 03', date: 'APRIL 15', dateLabel: 'APRIL 15, 2027', shortTitle: 'Meetups & Talks', title: 'Meetups, Speakers & Talks', description: 'A space for exchange uniting students, digital enthusiasts, professionals, and companies.', bullets: ['Meetups around tech projects and experiences.', 'Direct exchanges between participants and professionals.', 'Talks on Artificial Intelligence.', 'Sessions on Cybersecurity.', 'Experience sharing and emerging digital trends.'] },
+        { id: '04', dayLabel: 'DAY 04', date: 'APRIL 16', dateLabel: 'APRIL 16, 2027', shortTitle: 'Hackathon', title: 'Hackathon — From Ideas to Solutions', description: 'A collaborative challenge bringing teams of 2 to 3 together to turn ideas into real digital prototypes.', bullets: ['Team check-in and idea selection.', 'Problem framing and solution design.', 'Prototype development.', 'Project pitches in front of a jury.', 'Evaluation and selection of winning teams.', 'Awards ceremony and celebration.'] }
       ],
-      get selectedDay() {
-        return this.days[this.activeDay] || this.days[0] || {
-          id: '00',
-          dateLabel: '',
-          title: 'Program unavailable',
-          description: 'The content for this day will be available soon.',
-          bullets: []
-        };
-      },
-      selectDay(index, focus = false) {
-        if (!Number.isInteger(index) || !this.days[index]) return;
-        this.activeDay = index;
-        if (focus) this.$nextTick(() => this.$refs.tabs?.querySelectorAll('[role=tab]')[index]?.focus());
-      },
-      onTabKey(event, index) { let next = index; if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (index + 1) % this.days.length; else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = (index + this.days.length - 1) % this.days.length; else if (event.key === 'Home') next = 0; else if (event.key === 'End') next = this.days.length - 1; else return; event.preventDefault(); this.selectDay(next, true); }
+      get selectedDay() { return this.days[this.activeDay] || this.days[0]; },
+      selectDay(i, focus = false) { this.activeDay = i; if (focus) this.$nextTick(() => this.$refs.tabs?.querySelectorAll('[role=tab]')[i]?.focus()); },
+      onTabKey(e, i) { let n = i; if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % 4; else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i + 3) % 4; else return; e.preventDefault(); this.selectDay(n, true); }
     }">
-      <style>
-        .program-redesign{--pr-line:rgba(255,255,255,.08);--pr-muted:#8a97ad;--pr-white:#f2f6fc;--pr-teal:#3fd6c4;position:relative;padding:72px 24px 80px;background:linear-gradient(180deg,#0a1220 0%,#0b1424 100%);color:var(--pr-white)}
-        .pr-wrap{max-width:1220px;margin:auto}.pr-top{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:42px}.pr-top h2{max-width:760px;margin:0;font:800 clamp(42px,6vw,72px)/1 Inter,sans-serif;letter-spacing:-.065em}.pr-meta{margin:0 0 7px;color:#a1aec1;font:500 14px/1.5 Manrope,sans-serif;white-space:nowrap}
-        .pr-card{min-height:495px;display:grid;grid-template-columns:275px minmax(0,1fr);overflow:hidden;border:1px solid var(--pr-line);border-radius:24px;background:#0d1626;box-shadow:0 24px 70px #02081340}.pr-tabs{display:flex;flex-direction:column;gap:7px;padding:16px;background:#0c1829;border-right:1px solid var(--pr-line)}.pr-tab{position:relative;min-height:94px;padding:15px 14px;text-align:left;border:1px solid transparent;border-radius:14px;background:transparent;color:var(--pr-muted);font:inherit;cursor:pointer;transition:background .2s,color .2s,border-color .2s}.pr-tab:hover{background:#14243a}.pr-tab:focus-visible{outline:2px solid var(--pr-teal);outline-offset:2px}.pr-tab[aria-selected=true]{border-color:#24586a;background:linear-gradient(110deg,#153243,#15273d);box-shadow:inset 3px 0 var(--pr-teal);color:var(--pr-white)}.pr-day-label{display:block;margin-bottom:7px;color:#748ba6;font:800 9px/1.2 'IBM Plex Mono',monospace;letter-spacing:.16em}.pr-day-date{display:block;font:800 20px/1 Inter,sans-serif;letter-spacing:-.04em}.pr-short{display:block;max-width:205px;margin-top:8px;color:#91a2b7;font:700 10px/1.4 Manrope,sans-serif}.pr-arrow{position:absolute;top:15px;right:14px;color:var(--pr-teal);opacity:0;transition:opacity .2s}.pr-tab[aria-selected=true] .pr-arrow{opacity:1}
-        .pr-panel{display:flex;min-width:0;flex-direction:column;padding:48px 46px 17px}.pr-panel-inner{flex:1}.pr-heading{position:relative;display:flex;align-items:center;gap:18px;padding:0 0 23px;border-bottom:1px solid #1b2b40}.pr-number{min-width:76px;color:rgba(63,214,196,.52);font:800 clamp(66px,8vw,82px)/.85 Inter,sans-serif;letter-spacing:-.09em}.pr-info{min-width:0}.pr-date-label{margin:0 0 10px;color:var(--pr-teal);font:900 10px/1.2 'IBM Plex Mono',monospace;letter-spacing:.13em}.pr-title{margin:0;color:var(--pr-white);font:800 clamp(25px,3vw,38px)/1.08 Inter,sans-serif;letter-spacing:-.055em}.pr-edition{position:absolute;top:3px;right:0;color:#7187a2;font:800 8px/1 'IBM Plex Mono',monospace;letter-spacing:.16em}.pr-description{max-width:720px;margin:22px 0 21px;color:#a5b2c5;font:400 14px/1.75 Manrope,sans-serif}.pr-bullets{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:14px 32px;list-style:none;margin:0;padding:0 0 35px}.pr-bullet{display:flex;align-items:flex-start;gap:10px;color:#d2d9e5;font:400 12px/1.55 Manrope,sans-serif;animation:pr-enter .25s both}.pr-bullet:nth-child(2){animation-delay:35ms}.pr-bullet:nth-child(3){animation-delay:70ms}.pr-bullet:nth-child(4){animation-delay:105ms}.pr-bullet:nth-child(5){animation-delay:140ms}.pr-bullet:nth-child(6){animation-delay:175ms}.pr-bullet:nth-child(7){animation-delay:210ms}.pr-check{display:grid;flex:0 0 18px;width:18px;height:18px;place-items:center;margin-top:-1px;border:1px solid #176d75;border-radius:50%;color:var(--pr-teal);font-size:11px}.pr-footer{display:flex;min-height:57px;align-items:center;justify-content:space-between;border-top:1px solid #1b2b40;color:#8195af;font:900 9px/1.2 'IBM Plex Mono',monospace;letter-spacing:.14em}.pr-motto{display:flex;align-items:center;gap:10px}.pr-dot{width:8px;height:8px;border-radius:50%;background:var(--pr-teal);box-shadow:0 0 0 5px #153442}
-        @keyframes pr-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(max-width:900px){.program-redesign{padding:56px 20px}.pr-top{display:block;margin-bottom:28px}.pr-top h2{font-size:clamp(42px,8vw,62px)}.pr-meta{margin:16px 0 0;white-space:normal}.pr-card{grid-template-columns:minmax(0,1fr);min-height:0}.pr-tabs{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--pr-line);scrollbar-width:thin}.pr-tab{flex:0 0 150px;min-height:72px;padding:12px}.pr-short{display:none}.pr-day-date{font-size:17px}.pr-panel{min-height:390px;padding:32px 24px 0}.pr-number{min-width:60px;font-size:64px}.pr-title{font-size:clamp(23px,4vw,32px)}.pr-bullets{grid-template-columns:1fr;gap:12px;padding-bottom:27px}.pr-edition{display:none}}@media(max-width:480px){.program-redesign{padding:44px 12px}.pr-top h2{font-size:40px}.pr-panel{padding:27px 17px 0}.pr-heading{gap:12px}.pr-number{min-width:54px;font-size:58px}.pr-title{font-size:22px}.pr-day-label{font-size:8px}}@media(prefers-reduced-motion:reduce){.program-redesign *{animation:none!important;transition:none!important}}
-      </style>
-      <div class="pr-wrap">
-        <header class="pr-top"><h2>Four days. A new<br>perspective.</h2><p class="pr-meta">April 13–16, 2027 · SOLICODE, Tangier</p></header>
-        <div class="pr-card">
-          <div class="pr-tabs" role="tablist" aria-label="Choose a day" aria-orientation="vertical" x-ref="tabs"><button class="pr-tab" type="button" role="tab" id="program-tab-01" aria-controls="program-panel" :aria-selected="activeDay === 0" :tabindex="activeDay === 0 ? 0 : -1" @click="selectDay(0)" @keydown="onTabKey($event, 0)"><span class="pr-day-label">DAY 01</span><span class="pr-day-date">APRIL 13</span><span class="pr-short">Opening &amp; Networking</span><span class="pr-arrow" aria-hidden="true">→</span></button><button class="pr-tab" type="button" role="tab" id="program-tab-02" aria-controls="program-panel" :aria-selected="activeDay === 1" :tabindex="activeDay === 1 ? 0 : -1" @click="selectDay(1)" @keydown="onTabKey($event, 1)"><span class="pr-day-label">DAY 02</span><span class="pr-day-date">APRIL 14</span><span class="pr-short">Specialized Workshops &amp; Opportunities Forum</span><span class="pr-arrow" aria-hidden="true">→</span></button><button class="pr-tab" type="button" role="tab" id="program-tab-03" aria-controls="program-panel" :aria-selected="activeDay === 2" :tabindex="activeDay === 2 ? 0 : -1" @click="selectDay(2)" @keydown="onTabKey($event, 2)"><span class="pr-day-label">DAY 03</span><span class="pr-day-date">APRIL 15</span><span class="pr-short">Meetups, Speakers &amp; Talks</span><span class="pr-arrow" aria-hidden="true">→</span></button><button class="pr-tab" type="button" role="tab" id="program-tab-04" aria-controls="program-panel" :aria-selected="activeDay === 3" :tabindex="activeDay === 3 ? 0 : -1" @click="selectDay(3)" @keydown="onTabKey($event, 3)"><span class="pr-day-label">DAY 04</span><span class="pr-day-date">APRIL 16</span><span class="pr-short">Hackathon — From Ideas to Solutions</span><span class="pr-arrow" aria-hidden="true">→</span></button></div>
-          <div class="pr-panel" id="program-panel" role="tabpanel" tabindex="0" :aria-labelledby="`program-tab-${selectedDay.id}`">
-            <div class="pr-panel-inner">
-              <div class="pr-heading"><span class="pr-number" aria-hidden="true" x-text="selectedDay.id">01</span><div class="pr-info"><p class="pr-date-label" x-text="selectedDay.dateLabel">APRIL 13 · 2027</p><h3 class="pr-title" x-text="selectedDay.title">Opening &amp; Networking</h3></div><span class="pr-edition">SOLIWAYS / 2027</span></div>
-              <p class="pr-description" x-text="selectedDay.description">The official launch of SOLIWAYS 2027 in an atmosphere focused on technology, exchange, and discovering new opportunities.</p>
-              <ul class="pr-bullets"><template x-for="(bullet, index) in selectedDay.bullets" :key="`${selectedDay.id}-${index}`"><li class="pr-bullet"><span class="pr-check" aria-hidden="true">&#10003;</span><span x-text="bullet"></span></li></template></ul>            </div>
-            <footer class="pr-footer"><span class="pr-motto"><i class="pr-dot" aria-hidden="true"></i> LEARN · CONNECT · CREATE</span><span x-text="`${selectedDay.id} / ${String(days.length).padStart(2, '0')}`">01 / 04</span></footer>
+      <div class="ed-wrap">
+        <div class="ed-section-top" data-reveal>
+          <span class="ed-kicker">02 — Program</span>
+          <div>
+            <h2 class="ed-h2">Four days. One new perspective.</h2>
+            <p class="ed-p">Each day of SOLIWAYS offers a distinct experience, from exploring emerging technologies to building concrete digital solutions.</p>
+          </div>
+        </div>
+        <div class="ed-tabs" role="tablist" aria-label="Choose a day" x-ref="tabs">
+          <div class="ed-tab-line" :style="`transform: translateX(${activeDay * 100}%)`" aria-hidden="true"></div>
+          <template x-for="(day, index) in days" :key="day.id">
+            <button type="button" role="tab" class="ed-tab-btn" :id="`program-tab-${day.id}`" aria-controls="program-panel" :aria-selected="activeDay === index" :tabindex="activeDay === index ? 0 : -1" @click="selectDay(index)" @keydown="onTabKey($event, index)">
+              <span class="ed-tab-head">
+                <span class="ed-tab-num" x-text="day.dayLabel"></span>
+                <span class="ed-tab-dot" aria-hidden="true"></span>
+              </span>
+              <span class="ed-tab-date" x-text="day.date"></span>
+              <span class="ed-tab-sub" x-text="day.shortTitle"></span>
+            </button>
+          </template>
+        </div>
+        <div class="ed-day-panel ed-beam" id="program-panel" role="tabpanel" tabindex="0" :aria-labelledby="`program-tab-${selectedDay.id}`">
+          <aside class="ed-day-aside">
+            <div>
+              <p class="ed-day-big-num" x-text="selectedDay.id">01</p>
+              <p style="margin:14px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#42d5cf" x-text="selectedDay.dateLabel">APRIL 13, 2027</p>
+            </div>
+            <dl class="ed-day-meta-list">
+              <div><dt>Venue</dt><dd>SOLICODE, Tangier</dd></div>
+              <div><dt>Sessions</dt><dd x-text="`${selectedDay.bullets.length} items`">5 items</dd></div>
+              <div><dt>Format</dt><dd x-text="selectedDay.shortTitle">Opening &amp; Networking</dd></div>
+            </dl>
+          </aside>
+          <div class="ed-day-content">
+            <h3 class="ed-day-title" x-text="selectedDay.title">Opening &amp; Networking</h3>
+            <p class="ed-day-desc" x-text="selectedDay.description"></p>
+            <ul class="ed-day-bullets"><template x-for="(bullet, i) in selectedDay.bullets" :key="`${selectedDay.id}-${i}`"><li><span class="idx" x-text="String(i + 1).padStart(2, '0')"></span><span x-text="bullet"></span></li></template></ul>
+            <div class="ed-day-foot">
+              <a href="/en/programme" class="ed-btn-outline">View full program →</a>
+              <div class="ed-day-pager">
+                <button type="button" @click="selectDay((activeDay + days.length - 1) % days.length)" aria-label="Previous day">←</button>
+                <span class="ed-day-count" x-text="`${selectedDay.id} / 04`">01 / 04</span>
+                <button type="button" @click="selectDay((activeDay + 1) % days.length)" aria-label="Next day">→</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-        <p class="mt-8 text-center"><a href="/en/programme" class="font-semibold text-primary underline">See the full four-day programme &rarr;</a></p>
-    <section id="themes" class="py-20 sm:py-28 relative">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-16">
-        <div class="max-w-3xl space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 uppercase tracking-widest">Exploration Areas</div>
-          <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Themes at the <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-300">heart of the event</span></h2>
-          <p class="text-slate-300 text-base sm:text-lg">Explore the fields shaping the future of digital technology and take part in hands-on experiences to develop your skills.</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          <article class="bg-gradient-to-b from-dark-surface to-dark border border-dark-border rounded-3xl p-6 sm:p-8 space-y-4 hover:border-primary/50 transition duration-300 group shadow-card-dark hover:-translate-y-1">
-            <div class="flex items-center justify-between"><div class="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary group-hover:scale-110 transition duration-300"><span class="font-heading font-bold text-lg">01</span></div><span class="text-xs font-mono text-primary font-bold">01</span></div>
-            <h3 class="font-heading text-xl font-bold text-white group-hover:text-primary transition duration-200">Web Development</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">Designing and developing applications and websites.</p>
-          </article>
-          <article class="bg-gradient-to-b from-dark-surface to-dark border border-dark-border rounded-3xl p-6 sm:p-8 space-y-4 hover:border-secondary/50 transition duration-300 group shadow-card-dark hover:-translate-y-1">
-            <div class="flex items-center justify-between"><div class="w-12 h-12 rounded-2xl bg-secondary/10 border border-secondary/20 flex items-center justify-center text-[#7EA4E8] group-hover:scale-110 transition duration-300"><span class="font-heading font-bold text-lg">02</span></div><span class="text-xs font-mono text-[#7EA4E8] font-bold">02</span></div>
-            <h3 class="font-heading text-xl font-bold text-white group-hover:text-[#7EA4E8] transition duration-200">Artificial Intelligence</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">Discovering AI and its applications.</p>
-          </article>
-          <article class="bg-gradient-to-b from-dark-surface to-dark border border-dark-border rounded-3xl p-6 sm:p-8 space-y-4 hover:border-accent/50 transition duration-300 group shadow-card-dark hover:-translate-y-1">
-            <div class="flex items-center justify-between"><div class="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center text-[#A78BFA] group-hover:scale-110 transition duration-300"><span class="font-heading font-bold text-lg">03</span></div><span class="text-xs font-mono text-[#A78BFA] font-bold">03</span></div>
-            <h3 class="font-heading text-xl font-bold text-white group-hover:text-[#A78BFA] transition duration-200">AI Agents</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">Building intelligent agents that can carry out tasks.</p>
-          </article>
-          <article class="bg-gradient-to-b from-dark-surface to-dark border border-dark-border rounded-3xl p-6 sm:p-8 space-y-4 hover:border-emerald-400/50 transition duration-300 group shadow-card-dark hover:-translate-y-1">
-            <div class="flex items-center justify-between"><div class="w-12 h-12 rounded-2xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition duration-300"><span class="font-heading font-bold text-lg">04</span></div><span class="text-xs font-mono text-emerald-400 font-bold">04</span></div>
-            <h3 class="font-heading text-xl font-bold text-white group-hover:text-emerald-400 transition duration-200">Cybersecurity</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">Protecting digital systems and data.</p>
-          </article>
-          <article class="bg-gradient-to-b from-dark-surface to-dark border border-dark-border rounded-3xl p-6 sm:p-8 space-y-4 hover:border-amber-400/50 transition duration-300 group shadow-card-dark hover:-translate-y-1">
-            <div class="flex items-center justify-between"><div class="w-12 h-12 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition duration-300"><span class="font-heading font-bold text-lg">05</span></div><span class="text-xs font-mono text-amber-400 font-bold">05</span></div>
-            <h3 class="font-heading text-xl font-bold text-white group-hover:text-amber-400 transition duration-200">IT Freelancing & Entrepreneurship</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">Career development and building digital projects.</p>
-          </article>
-          <article class="bg-gradient-to-b from-dark-surface to-dark border border-dark-border rounded-3xl p-6 sm:p-8 space-y-4 hover:border-cyan-300/50 transition duration-300 group shadow-card-dark hover:-translate-y-1">
-            <div class="flex items-center justify-between"><div class="w-12 h-12 rounded-2xl bg-cyan-300/10 border border-cyan-300/20 flex items-center justify-center text-cyan-300 group-hover:scale-110 transition duration-300"><span class="font-heading font-bold text-lg">06</span></div><span class="text-xs font-mono text-cyan-300 font-bold">06</span></div>
-            <h3 class="font-heading text-xl font-bold text-white group-hover:text-cyan-300 transition duration-200">AI Automation — n8n</h3>
-            <p class="text-slate-400 text-sm leading-relaxed">Automating tasks and building intelligent workflows.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-        <div class="text-center"><a href="/en/themes" class="font-semibold text-primary underline">See the six themes in detail &rarr;</a></div>
-    <section id="team" class="py-20 sm:py-28 relative bg-[#0d1424]/75">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12">
-        <div class="relative bg-gradient-to-br from-dark-surface via-dark to-[#121c30] border border-dark-border rounded-3xl p-8 sm:p-14 overflow-hidden shadow-2xl">
-          <div class="absolute -right-20 -bottom-20 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div class="max-w-4xl space-y-6 relative z-10">
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-secondary/15 text-[#7EA4E8] border border-secondary/30 uppercase tracking-widest">Who can attend?</div>
-            <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Who is SOLIWAYS for?</h2>
-            <p class="text-slate-300 text-base sm:text-lg leading-relaxed">SOLIWAYS is for anyone curious about technology and eager to learn, grow, and innovate.</p>
-            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-300 text-sm sm:text-base">
-              <li class="flex gap-3"><span class="text-primary" aria-hidden="true">•</span><span>High school and university students.</span></li>
-              <li class="flex gap-3"><span class="text-primary" aria-hidden="true">•</span><span>Beginners in digital technology.</span></li>
-              <li class="flex gap-3"><span class="text-primary" aria-hidden="true">•</span><span>Developers and programming enthusiasts.</span></li>
-              <li class="flex gap-3"><span class="text-primary" aria-hidden="true">•</span><span>AI and new technology enthusiasts.</span></li>
-              <li class="flex gap-3"><span class="text-primary" aria-hidden="true">•</span><span>Freelancers and digital project founders.</span></li>
-              <li class="flex gap-3"><span class="text-primary" aria-hidden="true">•</span><span>Companies and professionals looking for new talent.</span></li>
-            </ul>
+    <section id="themes" class="ed-section ed-section--dots">
+      <div class="ed-wrap">
+        <div class="ed-section-top" data-reveal>
+          <span class="ed-kicker">03 — Tracks</span>
+          <div>
+            <h2 class="ed-h2">Six themes at the heart of the event.</h2>
+            <p class="ed-p">Explore the fields shaping the digital future and take part in practical experiences to sharpen your skills.</p>
           </div>
         </div>
-      </div>
-    </section>
-
-<section id="why-attend" class="py-20 sm:py-28 relative">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-12">
-        <div class="max-w-3xl space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 uppercase tracking-widest">Why attend?</div>
-          <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Why attend SOLIWAYS?</h2>
-          <p class="text-slate-300 text-base sm:text-lg leading-relaxed">More than an event, SOLIWAYS is an experience that can open up new perspectives.</p>
-          <p class="text-slate-400 text-sm sm:text-base">By taking part, you will have the opportunity to:</p>
-        </div>
-        <ul class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <li class="rounded-2xl bg-dark-surface border border-dark-border p-6 text-slate-200 flex gap-4"><span class="text-primary font-heading font-bold">01</span><span>Gain new technical skills.</span></li>
-          <li class="rounded-2xl bg-dark-surface border border-dark-border p-6 text-slate-200 flex gap-4"><span class="text-primary font-heading font-bold">02</span><span>Learn from professionals and experts.</span></li>
-          <li class="rounded-2xl bg-dark-surface border border-dark-border p-6 text-slate-200 flex gap-4"><span class="text-primary font-heading font-bold">03</span><span>Discover internship and job opportunities.</span></li>
-          <li class="rounded-2xl bg-dark-surface border border-dark-border p-6 text-slate-200 flex gap-4"><span class="text-primary font-heading font-bold">04</span><span>Build your professional network.</span></li>
-          <li class="rounded-2xl bg-dark-surface border border-dark-border p-6 text-slate-200 flex gap-4"><span class="text-primary font-heading font-bold">05</span><span>Collaborate on projects and technology challenges.</span></li>
-          <li class="rounded-2xl bg-dark-surface border border-dark-border p-6 text-slate-200 flex gap-4"><span class="text-primary font-heading font-bold">06</span><span>Showcase your talents, ideas, and creativity.</span></li>
-        </ul>
-      </div>
-    </section>
-
-        <section id="gallery" class="py-20 sm:py-28 relative bg-[#0d1424]/75">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-10">
-        <div class="max-w-3xl space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 uppercase tracking-widest">Gallery</div>
-          <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Event <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-300">Highlights</span></h2>
-          <p class="text-slate-300 text-base sm:text-lg">Some highlights from previous editions.</p>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <figure class="lg:col-span-7 rounded-3xl overflow-hidden border border-dark-border shadow-card-dark relative group h-full">
-            <picture class="block w-full h-full">
-              <source srcset="/assets/img/gallery-1.webp" type="image/webp">
-              <img src="/assets/img/soliH1%20(2).jfif" alt="Award ceremony with winners receiving prizes and certificates at a previous SOLIWAYS edition" width="1031" height="864" loading="lazy" decoding="async" class="w-full h-full min-h-[280px] sm:min-h-[420px] lg:min-h-[520px] object-cover group-hover:scale-[1.02] transition duration-500">
-            </picture>
-            <figcaption class="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/85 to-transparent text-xs text-slate-300">Award ceremony – Previous edition</figcaption>
-          </figure>
-          <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-6 h-full">
-            <figure class="rounded-3xl overflow-hidden border border-dark-border shadow-card-dark relative group h-full">
-              <picture class="block w-full h-full">
-                <source srcset="/assets/img/gallery-2.webp" type="image/webp">
-                <img src="/assets/img/soliH1%20(3).jfif" alt="Audience attending a previous SOLIWAYS edition" width="1280" height="853" loading="lazy" decoding="async" class="w-full h-full min-h-[220px] sm:min-h-[240px] lg:min-h-[250px] object-cover group-hover:scale-[1.02] transition duration-500">
-              </picture>
-              <figcaption class="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/85 to-transparent text-xs text-slate-300">Audience – Previous edition</figcaption>
-            </figure>
-            <figure class="rounded-3xl overflow-hidden border border-dark-border shadow-card-dark relative group h-full">
-              <picture class="block w-full h-full">
-                <source srcset="/assets/img/gallery-3.webp" type="image/webp">
-                <img src="/assets/img/soliH1%20(4).jfif" alt="Team presenting a project at a previous SOLIWAYS edition" width="1600" height="1200" loading="lazy" decoding="async" class="w-full h-full min-h-[220px] sm:min-h-[240px] lg:min-h-[250px] object-cover group-hover:scale-[1.02] transition duration-500">
-              </picture>
-              <figcaption class="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/85 to-transparent text-xs text-slate-300">Project presentation – Previous edition</figcaption>
-            </figure>
-          </div>
-        </div>
-      </div>
-    </section>
-
-        <p class="text-center"><a href="/en/past-editions" class="font-semibold text-primary underline">See past editions &rarr;</a></p>
-    <!-- SECTION: Partners -->
-    <section id="partners" class="py-14 sm:py-18 relative">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-8">
-        <div class="max-w-3xl space-y-3">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-secondary/15 text-[#7EA4E8] border border-secondary/30 uppercase tracking-widest">Partners</div>
-          <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Our <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-300">Partners</span></h2>
-          <p class="text-slate-300 text-base sm:text-lg">Supporting the SOLIWAYS initiative.</p>
-        </div>
-        <div class="flex flex-wrap items-center justify-center gap-4">
-          <a href="https://solicode.co/" target="_blank" rel="noopener noreferrer" class="p-6 sm:p-8 rounded-2xl bg-dark-surface/90 border border-dark-border shadow-card-dark flex items-center justify-center max-w-lg w-full sm:w-auto hover:border-primary/40 transition duration-300">
-            <picture class="flex items-center justify-center">
-              <source srcset="/assets/img/solicode_tanger_cover.webp" type="image/webp">
-              <img src="/assets/img/solicode_tanger_cover.png" alt="SOLICODE Tangier logo" width="2010" height="500" loading="lazy" decoding="async" class="h-20 sm:h-24 md:h-28 w-auto max-w-full object-contain drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
-            </picture>
+        <div class="ed-atelier-grid" data-reveal-group>
+          <a href="/en/themes" class="ed-atelier-card ed-atelier-card--wide" style="--card-accent:#42d5cf" data-reveal-item>
+            <div class="ed-atelier-media">
+              <img src="/assets/img/atelier-web.jpg" alt="Web Development Workshop — SOLIWAYS 2027" width="1600" height="900" loading="lazy" decoding="async">
+            </div>
+            <div class="ed-atelier-scrim" aria-hidden="true"></div>
+            <div class="ed-atelier-top">
+              <span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Workshop 01 · April 14</span>
+              <span class="ed-atelier-arrow-btn" aria-hidden="true">↗</span>
+            </div>
+            <div class="ed-atelier-body">
+              <span class="ed-atelier-eyebrow">Track &amp; Hackathon</span>
+              <h3 class="ed-atelier-title">Web Development</h3>
+              <p class="ed-atelier-desc">Design and build modern web applications and websites.</p>
+            </div>
           </a>
-          <a href="https://artvot.com/" target="_blank" rel="noopener noreferrer" class="p-6 sm:p-8 rounded-2xl bg-dark-surface/90 border border-dark-border shadow-card-dark flex items-center justify-center max-w-lg w-full sm:w-auto hover:border-primary/40 transition duration-300">
-            <picture class="flex items-center justify-center">
-              <source srcset="/assets/img/artvot-logo.webp" type="image/webp">
-              <img src="/assets/img/artvot-logo.png" alt="Artvot logo" width="926" height="768" loading="lazy" decoding="async" class="h-20 sm:h-24 md:h-28 w-auto max-w-full object-contain drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
-            </picture>
+
+          <a href="/en/themes" class="ed-atelier-card ed-atelier-card--med" style="--card-accent:#7ea4e8" data-reveal-item>
+            <div class="ed-atelier-media">
+              <img src="/assets/img/atelier-ai.jpg" alt="Artificial Intelligence Workshop — SOLIWAYS 2027" width="1600" height="900" loading="lazy" decoding="async">
+            </div>
+            <div class="ed-atelier-scrim" aria-hidden="true"></div>
+            <div class="ed-atelier-top">
+              <span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Workshop 02</span>
+              <span class="ed-atelier-arrow-btn" aria-hidden="true">↗</span>
+            </div>
+            <div class="ed-atelier-body">
+              <span class="ed-atelier-eyebrow">April 14</span>
+              <h3 class="ed-atelier-title">Artificial Intelligence</h3>
+              <p class="ed-atelier-desc">Discover AI fundamentals and real-world applications.</p>
+            </div>
+          </a>
+
+          <a href="/en/themes" class="ed-atelier-card ed-atelier-card--third" style="--card-accent:#a78bfa" data-reveal-item>
+            <div class="ed-atelier-media">
+              <img src="/assets/img/atelier-agents.jpg" alt="AI Agents Workshop — SOLIWAYS 2027" width="1600" height="900" loading="lazy" decoding="async">
+            </div>
+            <div class="ed-atelier-scrim" aria-hidden="true"></div>
+            <div class="ed-atelier-top">
+              <span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Workshop 03</span>
+              <span class="ed-atelier-arrow-btn" aria-hidden="true">↗</span>
+            </div>
+            <div class="ed-atelier-body">
+              <span class="ed-atelier-eyebrow">April 14</span>
+              <h3 class="ed-atelier-title">AI Agents</h3>
+              <p class="ed-atelier-desc">Build intelligent agents capable of executing tasks.</p>
+            </div>
+          </a>
+
+          <a href="/en/themes" class="ed-atelier-card ed-atelier-card--third" style="--card-accent:#34d399" data-reveal-item>
+            <div class="ed-atelier-media">
+              <img src="/assets/img/atelier-cyber.jpg" alt="Cybersecurity Workshop — SOLIWAYS 2027" width="1600" height="900" loading="lazy" decoding="async">
+            </div>
+            <div class="ed-atelier-scrim" aria-hidden="true"></div>
+            <div class="ed-atelier-top">
+              <span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Workshop 04</span>
+              <span class="ed-atelier-arrow-btn" aria-hidden="true">↗</span>
+            </div>
+            <div class="ed-atelier-body">
+              <span class="ed-atelier-eyebrow">April 14</span>
+              <h3 class="ed-atelier-title">Cybersecurity</h3>
+              <p class="ed-atelier-desc">Protect digital systems and sensitive data.</p>
+            </div>
+          </a>
+
+          <a href="/en/themes" class="ed-atelier-card ed-atelier-card--third" style="--card-accent:#ffd98a" data-reveal-item>
+            <div class="ed-atelier-media">
+              <img src="/assets/img/atelier-freelance.jpg" alt="IT Freelancing & Entrepreneurship Workshop — SOLIWAYS 2027" width="1600" height="900" loading="lazy" decoding="async">
+            </div>
+            <div class="ed-atelier-scrim" aria-hidden="true"></div>
+            <div class="ed-atelier-top">
+              <span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Workshop 05</span>
+              <span class="ed-atelier-arrow-btn" aria-hidden="true">↗</span>
+            </div>
+            <div class="ed-atelier-body">
+              <span class="ed-atelier-eyebrow">April 14</span>
+              <h3 class="ed-atelier-title">IT Freelancing &amp; Entrepreneurship</h3>
+              <p class="ed-atelier-desc">Career growth and launching digital ventures.</p>
+            </div>
+          </a>
+
+          <a href="/en/themes" class="ed-atelier-card ed-atelier-card--full" style="--card-accent:#42d5cf" data-reveal-item>
+            <div class="ed-atelier-media">
+              <img src="/assets/img/atelier-n8n.jpg" alt="AI Automation n8n Workshop — SOLIWAYS 2027" width="1600" height="900" loading="lazy" decoding="async">
+              <div class="ed-atelier-scrim" aria-hidden="true"></div>
+            </div>
+            <div class="ed-atelier-body">
+              <span class="ed-atelier-eyebrow">Workshop 06 · April 14</span>
+              <h3 class="ed-atelier-title">AI Automation — n8n</h3>
+              <p class="ed-atelier-desc">Automate repetitive workflows and orchestrate intelligent pipelines.</p>
+              <span style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#42d5cf">Explore workshop ↗</span>
+            </div>
           </a>
         </div>
+        <div style="margin-top:36px"><a href="/en/themes" class="ed-btn-outline">Explore all six themes →</a></div>
       </div>
     </section>
 
-    <!-- SECTION: Sponsors -->
-    <section id="sponsors" class="py-14 sm:py-18 relative bg-[#0d1424]/75 border-y border-white/5">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-8">
-        <div class="max-w-3xl space-y-3">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent/15 text-[#A78BFA] border border-accent/30 uppercase tracking-widest">Sponsors</div>
-          <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Our <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-300">Sponsors</span></h2>
-          <p class="text-slate-300 text-base sm:text-lg">Our sponsors will be announced soon.</p>
+    <section id="team" class="ed-section ed-section--alt">
+      <div class="ed-wrap">
+        <div class="ed-split">
+          <div class="ed-sticky" data-reveal>
+            <span class="ed-kicker" style="color:#7ea4e8">04 — Audience</span>
+            <h2 class="ed-h2" style="margin-top:16px">Who is SOLIWAYS for?</h2>
+            <p class="ed-p">SOLIWAYS welcomes everyone curious about technology and eager to learn, progress, and innovate.</p>
+          </div>
+          <ul class="ed-ruled-list" data-reveal-group>
+            <li data-reveal-item><span class="idx">01</span><span>High-school and university students.</span></li>
+            <li data-reveal-item><span class="idx">02</span><span>Beginners exploring the digital world.</span></li>
+            <li data-reveal-item><span class="idx">03</span><span>Developers and coding enthusiasts.</span></li>
+            <li data-reveal-item><span class="idx">04</span><span>Artificial intelligence and emerging tech enthusiasts.</span></li>
+            <li data-reveal-item><span class="idx">05</span><span>Freelancers and digital project builders.</span></li>
+            <li data-reveal-item><span class="idx">06</span><span>Companies and professionals looking for new talent.</span></li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <section id="registration" class="py-20 sm:py-28 relative">
-      <div class="max-w-5xl mx-auto px-6 sm:px-12">
-        <div class="relative bg-gradient-to-r from-[#101c30] via-dark-surface to-[#15233c] border-2 border-primary/30 rounded-3xl p-8 sm:p-14 text-center space-y-8 overflow-hidden shadow-2xl">
-          <div class="relative z-10 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/30 uppercase tracking-widest">Event Registration</div>
-          <div class="relative z-10 max-w-3xl mx-auto space-y-4">
-            <h2 class="font-heading text-3xl sm:text-5xl font-extrabold text-white tracking-tight">Join <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-300">SOLIWAYS 2027</span></h2>
-            <p class="text-slate-300 text-base sm:text-lg leading-relaxed">Prepare to spend four days dedicated to IT, digital technologies, and knowledge sharing. From April 13–16, 2027, meet us at SOLICODE Tangier.</p>
+    <section id="why-join" class="ed-section">
+      <div class="ed-wrap">
+        <div class="ed-split">
+          <div class="ed-sticky" data-reveal>
+            <span class="ed-kicker">05 — Why Join</span>
+            <h2 class="ed-h2" style="margin-top:16px">More than an event.</h2>
+            <p class="ed-p">SOLIWAYS is an experience designed to open new opportunities:</p>
           </div>
-          <div class="relative z-10 max-w-xl mx-auto bg-dark/70 border border-dark-border rounded-2xl p-6 space-y-4 backdrop-blur">
-            <div class="flex items-center justify-center gap-2 text-sm font-semibold text-white"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span><span>Registration opens 20 March 2027</span></div>
-            <p class="text-xs text-slate-400 leading-relaxed">The registration link will be published on the Registration page on 20 March 2027.</p>
-            <a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-heading font-semibold text-sm text-white bg-[#0E7C82] hover:bg-[#0E7C82]/80 transition"><span>Get notified when registration opens</span></a>
-          </div>
-
-          <p class="relative z-10 text-sm"><a href="/en/registration" class="font-semibold text-primary underline">See the Registration page &rarr;</a></p>
+          <ul class="ed-ruled-list" data-reveal-group>
+            <li data-reveal-item><span class="idx">01</span><span>Gain new technical skills.</span></li>
+            <li data-reveal-item><span class="idx">02</span><span>Learn from professionals and experts.</span></li>
+            <li data-reveal-item><span class="idx">03</span><span>Discover internship and job opportunities.</span></li>
+            <li data-reveal-item><span class="idx">04</span><span>Grow your professional network.</span></li>
+            <li data-reveal-item><span class="idx">05</span><span>Collaborate on tech projects and challenges.</span></li>
+            <li data-reveal-item><span class="idx">06</span><span>Showcase your talent, ideas, and creativity.</span></li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <section id="practical" class="py-20 sm:py-28 relative bg-[#0d1424]/75">
-      <div class="max-w-7xl mx-auto px-6 sm:px-12 space-y-16">
-        <div class="max-w-3xl space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-secondary/15 text-[#7EA4E8] border border-secondary/30 uppercase tracking-widest">Practical Info & FAQ</div>
-          <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight">Everything you need to know about <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-300">SOLIWAYS 2027</span></h2>
+    <section id="gallery" class="ed-section ed-section--alt ed-section--dots">
+      <div class="ed-wrap">
+        <div class="ed-section-top" data-reveal>
+          <span class="ed-kicker">06 — Gallery</span>
+          <div>
+            <h2 class="ed-h2">Past highlights.</h2>
+            <p class="ed-p">Moments from previous editions of SOLIWAYS.</p>
+            <div style="margin-top:20px"><a href="/en/past-editions" class="ed-btn-outline">View past editions →</a></div>
+          </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div class="lg:col-span-5 bg-dark-surface border border-dark-border rounded-3xl p-6 sm:p-8 space-y-6 shadow-card-dark">
-            <h3 class="font-heading text-xl font-bold text-white flex items-center gap-2"><span>Official Information</span></h3>
-            <div class="space-y-4 text-sm divide-y divide-dark-border">
-              <div class="pt-3 first:pt-0 flex justify-between items-start"><span class="text-slate-400">Event</span><span class="font-semibold text-white text-right">SOLIWAYS 2027</span></div>
-              <div class="pt-3 flex justify-between items-start"><span class="text-slate-400">Organization</span><span class="font-semibold text-white text-right">SOLIWAYS</span></div>
-              <div class="pt-3 flex justify-between items-start"><span class="text-slate-400">Dates</span><span class="font-semibold text-primary text-right">April 13–16, 2027</span></div>
-              <div class="pt-3 flex justify-between items-start"><span class="text-slate-400">Location</span><span class="font-semibold text-white text-right">SOLICODE, Tangier, Morocco</span></div>
-              <div class="pt-3 flex justify-between items-start"><span class="text-slate-400">Audience</span><span class="font-semibold text-white text-right">General public & IT students</span></div>
-              <div class="pt-3 flex justify-between items-start"><span class="text-slate-400">Registration</span><span class="font-semibold text-amber-400 text-right">Opens 20 March 2027 (the official link will be published on the Registration page that day; no ticket price published)</span></div>
+
+        <div class="ed-gallery-stage" data-gallery-stage data-reveal>
+          <div class="ed-gallery-feature">
+            <img data-gallery-main src="/assets/img/gallery-1.webp" alt="Awards ceremony – Previous edition" width="1031" height="864" loading="lazy" decoding="async">
+            <div class="ed-gallery-scrim" aria-hidden="true"></div>
+            <div class="ed-gallery-hud-top">
+              <span class="ed-gallery-counter" data-gallery-counter>01 / 03</span>
+              <button type="button" class="ed-gallery-zoom-btn" data-gallery-zoom aria-label="Open fullscreen">Fullscreen ↗</button>
             </div>
-            <div class="pt-4 border-t border-dark-border space-y-2">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Want to know more?</span>
-              <p class="text-xs text-slate-400 leading-relaxed">Official information will be communicated closer to the event.</p>
+            <div class="ed-gallery-hud-bottom">
+              <div class="ed-gallery-cap-wrap">
+                <span class="ed-gallery-cap-kicker" data-gallery-kicker>Previous edition</span>
+                <h3 class="ed-gallery-cap-title" data-gallery-title>Awards ceremony</h3>
+              </div>
+              <div class="ed-gallery-controls">
+                <button type="button" class="ed-gallery-nav" data-gallery-prev aria-label="Previous photo">←</button>
+                <button type="button" class="ed-gallery-nav" data-gallery-next aria-label="Next photo">→</button>
+              </div>
             </div>
           </div>
-          <div class="lg:col-span-7 space-y-4" x-data="faqAccordion">
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(1)" :aria-expanded="activeAccordion === 1 ? 'true' : 'false'" aria-controls="en-faq-panel-1" id="en-faq-trigger-1" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>What is SOLIWAYS 2027?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 1 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 1" id="en-faq-panel-1" role="region" aria-labelledby="en-faq-trigger-1" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">SOLIWAYS 2027 is a four-day event about digital technologies and knowledge sharing, organized by SOLIWAYS at SOLICODE in Tangier. Its published program includes workshops, a jobs and internships forum, meetups, talks, and a web hackathon.</div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(2)" :aria-expanded="activeAccordion === 2 ? 'true' : 'false'" aria-controls="en-faq-panel-2" id="en-faq-trigger-2" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>When does SOLIWAYS 2027 take place?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 2 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 2" id="en-faq-panel-2" role="region" aria-labelledby="en-faq-trigger-2" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">SOLIWAYS 2027 takes place from April 13 to 16, 2027. The official opening is April 13, 2027 at 14:00 Morocco time (GMT).</div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(3)" :aria-expanded="activeAccordion === 3 ? 'true' : 'false'" aria-controls="en-faq-panel-3" id="en-faq-trigger-3" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>Where is SOLIWAYS 2027 held?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 3 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 3" id="en-faq-panel-3" role="region" aria-labelledby="en-faq-trigger-3" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">The event is held at SOLICODE in Tangier, Morocco. The full street address has not been published on the website.</div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(4)" :aria-expanded="activeAccordion === 4 ? 'true' : 'false'" aria-controls="en-faq-panel-4" id="en-faq-trigger-4" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>Who can participate in SOLIWAYS 2027?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 4 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 4" id="en-faq-panel-4" role="region" aria-labelledby="en-faq-trigger-4" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">SOLIWAYS 2027 is open to the general public, including high-school and university students, curious beginners, technology enthusiasts, developers, and freelancers.</div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(5)" :aria-expanded="activeAccordion === 5 ? 'true' : 'false'" aria-controls="en-faq-panel-5" id="en-faq-trigger-5" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>What activities and workshops are planned?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 5 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 5" id="en-faq-panel-5" role="region" aria-labelledby="en-faq-trigger-5" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">On April 13, the program lists the opening, welcome activities for partners and sponsors, and discussion around AI. April 14 includes six workshops: web development, artificial intelligence, AI Agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n, plus a jobs and internships forum. April 15 includes meetups and talks on AI and cybersecurity. April 16 is dedicated to the web hackathon.</div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(6)" :aria-expanded="activeAccordion === 6 ? 'true' : 'false'" aria-controls="en-faq-panel-6" id="en-faq-trigger-6" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>What happens in the web hackathon?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 6 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 6" id="en-faq-panel-6" role="region" aria-labelledby="en-faq-trigger-6" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">On April 16, teams of 2 to 3 people — registered in advance by their team leader — will choose ideas, design and develop web prototypes, then present their projects to a jury. The program includes project evaluation, selection of winning teams, and an awards ceremony.</div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(7)" :aria-expanded="activeAccordion === 7 ? 'true' : 'false'" aria-controls="en-faq-panel-7" id="en-faq-trigger-7" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>How can visitors register, and what does participation cost?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 7 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 7" id="en-faq-panel-7" role="region" aria-labelledby="en-faq-trigger-7" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">Registration opens on 20 March 2027. The official registration link will be published on the Registration page that day. No ticket price has been published. <a class="text-primary hover:underline" href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens">Email us to be notified when registration opens.</a></div>
-            </div>
-            <div class="bg-dark-surface border border-dark-border rounded-2xl overflow-hidden transition">
-              <h3 class="m-0">
-                <button @click="toggle(8)" :aria-expanded="activeAccordion === 8 ? 'true' : 'false'" aria-controls="en-faq-panel-8" id="en-faq-trigger-8" class="w-full p-5 text-left flex items-center justify-between gap-4 font-heading font-semibold text-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-dark transition">
-                  <span>What is SOLIWAYS known for?</span>
-                  <svg class="w-5 h-5 text-primary transform transition-transform duration-300" :class="activeAccordion === 8 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-              </h3>
-              <div x-cloak x-show="activeAccordion === 8" id="en-faq-panel-8" role="region" aria-labelledby="en-faq-trigger-8" class="px-5 pb-5 text-sm text-slate-400 leading-relaxed border-t border-dark-border/50 pt-3">More than 1,000 people have attended previous SOLIWAYS editions. The published 2027 program focuses on digital technologies and includes workshops, meetups, talks, and a web hackathon.</div>
-            </div>
+
+          <div class="ed-gallery-thumbs" role="group" aria-label="Choose a photo">
+            <button type="button" class="ed-gthumb is-active" aria-pressed="true" data-src="/assets/img/gallery-1.webp" data-kicker="Previous edition" data-title="Awards ceremony">
+              <span class="ed-gthumb-img"><img src="/assets/img/gallery-1.webp" alt="" loading="lazy"></span>
+              <span class="ed-gthumb-meta"><span class="ed-gthumb-idx">01</span><span class="ed-gthumb-title">Awards ceremony</span></span>
+            </button>
+            <button type="button" class="ed-gthumb" aria-pressed="false" data-src="/assets/img/gallery-2.webp" data-kicker="Previous edition" data-title="Audience attending SOLIWAYS">
+              <span class="ed-gthumb-img"><img src="/assets/img/gallery-2.webp" alt="" loading="lazy"></span>
+              <span class="ed-gthumb-meta"><span class="ed-gthumb-idx">02</span><span class="ed-gthumb-title">Audience &amp; community</span></span>
+            </button>
+            <button type="button" class="ed-gthumb" aria-pressed="false" data-src="/assets/img/gallery-3.webp" data-kicker="Previous edition" data-title="Team pitching project to jury">
+              <span class="ed-gthumb-img"><img src="/assets/img/gallery-3.webp" alt="" loading="lazy"></span>
+              <span class="ed-gthumb-meta"><span class="ed-gthumb-idx">03</span><span class="ed-gthumb-title">Project pitch</span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="partners" class="ed-section">
+      <div class="ed-wrap">
+        <div class="ed-section-top" data-reveal>
+          <span class="ed-kicker" style="color:#7ea4e8">07 — Partners</span>
+          <div><h2 class="ed-h2">Our partners.</h2><p class="ed-p">Supporting the SOLIWAYS initiative.</p></div>
+        </div>
+        <div class="ed-partners">
+          <a href="https://solicode.co/" target="_blank" rel="noopener noreferrer" class="ed-partner"><picture><source srcset="/assets/img/solicode_tanger_cover.webp" type="image/webp"><img src="/assets/img/solicode_tanger_cover.png" alt="SOLICODE Tangier logo" width="2010" height="500" loading="lazy" decoding="async"></picture></a>
+          <a href="https://artvot.com/" target="_blank" rel="noopener noreferrer" class="ed-partner"><picture><source srcset="/assets/img/artvot-logo.webp" type="image/webp"><img src="/assets/img/artvot-logo.png" alt="Artvot logo" width="926" height="768" loading="lazy" decoding="async"></picture></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="sponsors" class="ed-section ed-section--alt" style="padding:56px 0">
+      <div class="ed-wrap">
+        <div class="ed-section-top" style="margin-bottom:0" data-reveal>
+          <span class="ed-kicker" style="color:#a78bfa">08 — Sponsors</span>
+          <div><h2 class="ed-h2" style="font-size:clamp(1.8rem,4vw,3.2rem)">Our sponsors will be announced soon.</h2></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="registration" class="ed-cta ed-beam">
+      <img src="/assets/img/cta-aurora-bg.jpg" alt="" class="ed-cta-bg" width="1600" height="900" loading="lazy" decoding="async" aria-hidden="true">
+      <div class="ed-wrap ed-cta-inner" data-reveal>
+        <span class="ed-kicker">09 — Registration · Opens March 20, 2027</span>
+        <h2 class="ed-cta-title">Join<br><span style="color:#42d5cf">SOLIWAYS 2027</span></h2>
+        <p class="ed-p" style="color:#c7d2e2;margin-top:24px">Get ready for four days dedicated to IT, digital technologies, and knowledge sharing. April 13–16, 2027 at SOLICODE in Tangier.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:36px">
+          <a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens" class="ed-btn-primary" data-magnetic="0.22">Get notified when it opens →</a>
+          <a href="/en/registration" class="ed-btn-outline">View Registration page</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="practical" class="ed-section ed-section--wash-violet">
+      <div class="ed-wrap">
+        <div class="ed-section-top" data-reveal>
+          <span class="ed-kicker" style="color:#7ea4e8">10 — Info &amp; FAQ</span>
+          <h2 class="ed-h2">Everything you need to know.</h2>
+        </div>
+        <div class="ed-split">
+          <aside data-reveal>
+            <dl class="ed-facts">
+              <div><dt>Event</dt><dd>SOLIWAYS 2027</dd></div>
+              <div><dt>Organizer</dt><dd>SOLIWAYS Team</dd></div>
+              <div><dt>Dates</dt><dd style="color:#42d5cf">April 13–16, 2027</dd></div>
+              <div><dt>Venue</dt><dd>SOLICODE, Tangier, Morocco</dd></div>
+              <div><dt>Audience</dt><dd>General Public &amp; IT Students</dd></div>
+              <div><dt>Registration</dt><dd style="color:#ffd98a">Opens March 20, 2027 (no ticket price published)</dd></div>
+            </dl>
+          </aside>
+          <div class="ed-faq" x-data="faqAccordion" data-reveal>
+            <div class="ed-faq-item" :class="activeAccordion === 1 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(1)" :aria-expanded="activeAccordion === 1 ? 'true' : 'false'"><span>What is SOLIWAYS 2027?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">SOLIWAYS 2027 is a four-day event about digital technologies and knowledge sharing, organized by SOLIWAYS at SOLICODE in Tangier. Its published program includes workshops, a jobs and internships forum, meetups, talks, and a web hackathon.</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 2 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(2)" :aria-expanded="activeAccordion === 2 ? 'true' : 'false'"><span>When does SOLIWAYS 2027 take place?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">SOLIWAYS 2027 takes place from April 13 to 16, 2027. The official opening is April 13, 2027 at 14:00 Morocco time (GMT).</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 3 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(3)" :aria-expanded="activeAccordion === 3 ? 'true' : 'false'"><span>Where is SOLIWAYS 2027 held?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">The event is held at SOLICODE in Tangier, Morocco. The full street address has not been published on the website.</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 4 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(4)" :aria-expanded="activeAccordion === 4 ? 'true' : 'false'"><span>Who can participate in SOLIWAYS 2027?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">SOLIWAYS 2027 is open to the general public, including high-school and university students, curious beginners, technology enthusiasts, developers, and freelancers.</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 5 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(5)" :aria-expanded="activeAccordion === 5 ? 'true' : 'false'"><span>What activities and workshops are planned?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">On April 13, the program lists the opening, welcome activities for partners and sponsors, and discussion around AI. April 14 includes six workshops: web development, artificial intelligence, AI Agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n, plus a jobs and internships forum. April 15 includes meetups and talks on AI and cybersecurity. April 16 is dedicated to the web hackathon.</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 6 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(6)" :aria-expanded="activeAccordion === 6 ? 'true' : 'false'"><span>What happens in the web hackathon?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">On April 16, teams of 2 to 3 people — registered in advance by their team leader — will choose ideas, design and develop web prototypes, then present their projects to a jury. The program includes project evaluation, selection of winning teams, and an awards ceremony.</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 7 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(7)" :aria-expanded="activeAccordion === 7 ? 'true' : 'false'"><span>How can visitors register, and what does participation cost?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">Registration opens on 20 March 2027. The official registration link will be published on the Registration page that day. No ticket price has been published.</div></div></div></div>
+            <div class="ed-faq-item" :class="activeAccordion === 8 ? 'is-open' : ''"><button type="button" class="ed-faq-btn" @click="toggle(8)" :aria-expanded="activeAccordion === 8 ? 'true' : 'false'"><span>What is SOLIWAYS known for?</span><span class="ed-faq-plus">+</span></button><div class="ed-faq-wrap"><div class="ed-faq-inner"><div class="ed-faq-body">More than 1,000 people have attended previous SOLIWAYS editions. The published 2027 program focuses on digital technologies and includes workshops, meetups, talks, and a web hackathon.</div></div></div></div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-dark-border bg-dark/85 relative z-10 overflow-hidden">
-    <div class="max-w-7xl mx-auto px-6 sm:px-12 py-16 space-y-12">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
-        <div class="lg:col-span-4 space-y-4">
-          <div class="flex items-center gap-3">
-            <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS logo" width="193" height="48" loading="lazy" decoding="async" class="h-10 w-auto">
-          </div>
-          <p class="text-sm text-slate-400 max-w-sm leading-relaxed">Event organized by SOLIWAYS in Tangier from April 13–16, 2027. Technology at the heart of learning and sharing.</p>
-          <div class="pt-2 text-xs text-slate-400 font-mono tracking-wider">THE WAY TO SUCCESS • YOUR FUTURE STARTS HERE</div>
+  <footer class="ed-footer">
+    <div class="ed-wrap">
+      <div class="ed-footer-grid">
+        <div>
+          <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS logo" width="193" height="48" loading="lazy" decoding="async" style="height:34px;width:auto">
+          <p style="margin:14px 0 0;font-size:14px;line-height:1.7;color:#91a2b8;max-width:34ch">Organized by SOLIWAYS in Tangier, April 13–16, 2027. Technology at the heart of learning and sharing.</p>
         </div>
-        <div class="lg:col-span-3 space-y-3">
-          <span class="text-xs font-semibold uppercase tracking-wider text-white">Site Navigation</span>
-          <ul class="space-y-2 text-sm text-slate-400">
-            <li><a href="#home" class="hover:text-primary transition">Home</a></li>
-            <li><a href="#about" class="hover:text-primary transition">About SOLIWAYS</a></li>
-            <li><a href="/en/programme" class="hover:text-primary transition">Official Program (4 days)</a></li>
-            <li><a href="/en/themes" class="hover:text-primary transition">Themes</a></li>
-            <li><a href="/en/hackathon" class="hover:text-primary transition">Web Hackathon</a></li>
-            <li><a href="/en/workshops" class="hover:text-primary transition">Workshops</a></li>
-            <li><a href="/en/speakers" class="hover:text-primary transition">Speakers</a></li>
-            <li><a href="/en/registration" class="hover:text-primary transition">Registration</a></li>
-            <li><a href="/en/faq" class="hover:text-primary transition">FAQ</a></li>
-            <li><a href="/en/past-editions" class="hover:text-primary transition">Past editions</a></li>
-            <li><a href="/en/contact" class="hover:text-primary transition">Contact</a></li>
-            <li><a href="#team" class="hover:text-primary transition">Audience</a></li>
-            <li><a href="#why-attend" class="hover:text-primary transition">Why attend?</a></li>
-            <li><a href="#partners" class="hover:text-primary transition">Partners & Sponsors</a></li>
-            <li><a href="#practical" class="hover:text-primary transition">Practical Info & FAQ</a></li>
-            <li><a href="/" class="hover:text-primary transition">Français</a></li>
+        <div>
+          <h3>Navigation</h3>
+          <ul>
+            <li><a href="#home">Home</a></li>
+            <li><a href="/en/programme">Program (4 days)</a></li>
+            <li><a href="/en/themes">The 6 Themes</a></li>
+            <li><a href="/en/hackathon">Web Hackathon</a></li>
+            <li><a href="/en/workshops">Workshops</a></li>
+            <li><a href="/en/registration">Registration</a></li>
+            <li><a href="/en/faq">FAQ</a></li>
+            <li><a href="/" style="color:#42d5cf">Version française</a></li>
           </ul>
         </div>
-        <div class="lg:col-span-2 space-y-3">
-          <span class="text-xs font-semibold uppercase tracking-wider text-white">Key Info</span>
-          <div class="space-y-2 text-xs text-slate-400">
-            <p><strong class="text-slate-300">Location:</strong> SOLICODE, Tangier, Morocco</p>
-            <p><strong class="text-slate-300">Dates:</strong> April 13–16, 2027</p>
-            <p><strong class="text-slate-300">Organization:</strong> SOLIWAYS</p>
-          </div>
+        <div>
+          <h3>Information</h3>
+          <ul>
+            <li>SOLICODE, Tangier, Morocco</li>
+            <li>April 13–16, 2027</li>
+            <li>SOLIWAYS</li>
+          </ul>
         </div>
-        <div class="lg:col-span-3 space-y-3">
-          <span class="text-xs font-semibold uppercase tracking-wider text-white">Contact</span>
-          <div class="space-y-2 text-xs text-slate-400">
-            <p><strong class="text-slate-300">Email:</strong> <a href="mailto:soli-ways@soli-ways.online" class="text-primary underline transition">soli-ways@soli-ways.online</a></p>
-            <p><strong class="text-slate-300">Instagram:</strong> <a href="https://www.instagram.com/soli_ways/" target="_blank" rel="noopener noreferrer" class="text-primary underline transition">@soli_ways</a></p>
-          </div>
+        <div>
+          <h3>Contact</h3>
+          <ul>
+            <li><a href="mailto:soli-ways@soli-ways.online" style="color:#42d5cf">soli-ways@soli-ways.online</a></li>
+            <li><a href="https://www.instagram.com/soli_ways/" target="_blank" rel="noopener noreferrer">@soli_ways</a></li>
+          </ul>
         </div>
       </div>
-      <div class="pt-8 border-t border-dark-border flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-        <div>
-          © 2027 SOLIWAYS — Organized by SOLIWAYS. All rights reserved.
-          <br>Powered by Aura-Soli Team
-          <br>Last updated: 17 December 2026 · By the SOLIWAYS 2027 team.
-        </div>
-        <div class="flex items-center gap-6">
-          <a href="#home" class="hover:text-slate-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:rounded">Back to top ↑</a>
-        </div>
+      <div class="ed-footer-bottom">
+        <span>© 2027 SOLIWAYS — All rights reserved. · Powered by Aura-Soli Team</span>
+        <a href="#home">Back to top ↑</a>
       </div>
     </div>
   </footer>
 
+  <div id="sw-lightbox" class="sw-lightbox" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="sw-lightbox-inner">
+      <button type="button" class="sw-lightbox-close" aria-label="Close">×</button>
+      <img class="sw-lightbox-img" src="" alt="">
+      <p class="sw-lightbox-cap"></p>
+    </div>
+  </div>
+
   <div x-data="scrollTop">
-    <button x-cloak x-show="visible" x-transition @click="scrollToTop()" class="fixed bottom-6 right-6 z-40 p-3 rounded-full bg-[#0E7C82] text-white shadow-glow-primary hover:bg-[#0B6B72] active:scale-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70" aria-label="Back to top">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
-    </button>
+    <button x-cloak x-show="visible" x-transition @click="scrollToTop()" class="ed-totop" aria-label="Back to top">↑</button>
   </div>
 </body>
 </html>

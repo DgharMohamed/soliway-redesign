@@ -149,21 +149,54 @@
   ]
 }
   </script>
+  <link rel="stylesheet" href="/assets/css/editorial-subpages.css">
 </head>
-<body>
+<body class="ed-subpage">
   <div class="wrap">
-    <header class="site-header">
-      <a class="brand" href="/en"><img src="/assets/img/logo-s.png" width="366" height="343" alt="SOLIWAYS logo"> SOLIWAYS 2027</a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="/en">Home</a>
-        <a href="/en/programme" aria-current="page">Programme</a>
+    <div class="ed-progress" aria-hidden="true"><div class="ed-progress-fill"></div></div>
+  <header class="ed-header">
+    <div class="ed-header-inner">
+      <a href="/en" class="ed-brand" aria-label="SOLIWAYS 2027 - Home">
+        <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS official logo" width="193" height="48">
+      </a>
+      <nav class="ed-nav" aria-label="Main navigation">
+        <a href="/en#about">About</a>
+        <a href="/en/programme" class="is-active">Program</a>
         <a href="/en/themes">Themes</a>
-        <a href="/en/hackathon">Hackathon</a>
+        <a href="/en#team">Audience</a>
+        <a href="/en/past-editions">Gallery</a>
+        <a href="/en/faq">Info &amp; FAQ</a>
         <a href="/en/registration">Registration</a>
-        <a href="/en/faq">FAQ</a>
-        <a class="lang" href="/programme" lang="fr">Français</a>
       </nav>
-    </header>
+      <div class="ed-nav-right">
+        <div class="ed-lang" aria-label="Language">
+          <a href="/programme">FR</a>
+          <span style="color:#475569">/</span>
+          <span class="is-current" aria-current="page">EN</span>
+        </div>
+        <a href="/en/registration" class="ed-nav-btn">Register →</a>
+      </div>
+      <button type="button" class="ed-burger" aria-label="Open navigation menu" aria-expanded="false" aria-controls="ed-drawer">
+        <svg data-icon="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg data-icon="close" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav id="ed-drawer" class="ed-drawer" aria-label="Mobile navigation">
+    <div>
+      <a href="/en#about" class="ed-drawer-link"><span>About</span><span>01</span></a>
+      <a href="/en/programme" class="ed-drawer-link is-active"><span>Program</span><span>02</span></a>
+      <a href="/en/themes" class="ed-drawer-link"><span>Themes</span><span>03</span></a>
+      <a href="/en#team" class="ed-drawer-link"><span>Audience</span><span>04</span></a>
+      <a href="/en/past-editions" class="ed-drawer-link"><span>Gallery</span><span>05</span></a>
+      <a href="/en/faq" class="ed-drawer-link"><span>Info &amp; FAQ</span><span>06</span></a>
+      <a href="/en/registration" class="ed-drawer-link"><span>Registration</span><span>→</span></a>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:24px">
+      <div class="ed-lang"><a href="/programme">FR</a><span>/</span><span class="is-current">EN</span></div>
+      <a href="/en/registration" class="ed-drawer-cta">Registration soon</a>
+    </div>
+  </nav>
     <main>
       <p class="crumbs"><a href="/en">Home</a> &gt; Programme</p>
       <h1>SOLIWAYS 2027 programme: four days in Tangier</h1>
@@ -176,67 +209,113 @@
       </ul>
 
       <section aria-labelledby="day-1-title">
-        <article class="day" id="day-1">
-          <p class="date">Day 01 · April 13, 2027</p>
-          <h2 id="day-1-title">Opening &amp; Networking</h2>
-          <p>The official launch of SOLIWAYS 2027 in an atmosphere focused on technology, exchange, and discovering new opportunities.</p>
-          <ul>
-            <li>Welcoming partners and sponsors.</li>
-            <li>Official opening ceremony at 14:00 (Morocco time).</li>
-            <li>Introducing SOLIWAYS, its goals, and its program.</li>
-            <li>Discussing the latest developments in artificial intelligence.</li>
-            <li>Networking among partners.</li>
-          </ul>
+        <article class="ed-day-panel ed-beam" id="day-1">
+          <aside class="ed-day-aside">
+            <div>
+              <p class="ed-day-big-num">01</p>
+              <p style="margin:14px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#42d5cf">Day 01 · April 13, 2027</p>
+            </div>
+            <dl class="ed-day-meta-list">
+              <div><dt>Venue</dt><dd>SOLICODE, Tangier</dd></div>
+              <div><dt>Sessions</dt><dd>5 items</dd></div>
+            </dl>
+          </aside>
+          <div class="ed-day-content">
+            <h2 id="day-1-title">Opening &amp; Networking</h2>
+            <p class="ed-day-desc">The official launch of SOLIWAYS 2027 in an atmosphere focused on technology, exchange, and discovering new opportunities.</p>
+            <ul class="ed-day-bullets">
+              <li><span class="idx">01</span><span>Welcoming partners and sponsors.</span></li>
+              <li><span class="idx">02</span><span>Official opening ceremony at 14:00 (Morocco time).</span></li>
+              <li><span class="idx">03</span><span>Introducing SOLIWAYS, its goals, and its program.</span></li>
+              <li><span class="idx">04</span><span>Discussing the latest developments in artificial intelligence.</span></li>
+              <li><span class="idx">05</span><span>Networking among partners.</span></li>
+            </ul>
+            
+          </div>
         </article>
       </section>
 
       <section aria-labelledby="day-2-title">
-        <article class="day" id="day-2">
-          <p class="date">Day 02 · April 14, 2027</p>
-          <h2 id="day-2-title">Specialized Workshops &amp; Opportunities Forum</h2>
-          <p>A day dedicated to hands-on learning and discovering new tools and technologies. Six workshops on the event's six themes, plus a jobs and internships forum.</p>
-          <ul>
-            <li>Workshop — Web Development</li>
-            <li>Workshop — Artificial Intelligence</li>
-            <li>Workshop — AI Agents</li>
-            <li>Workshop — Cybersecurity</li>
-            <li>Workshop — IT Freelancing &amp; Entrepreneurship</li>
-            <li>Workshop — AI Automation — n8n</li>
-            <li>Jobs &amp; Internship Forum</li>
-          </ul>
-          <p><a href="/en/themes">See the six themes</a></p>
+        <article class="ed-day-panel ed-beam" id="day-2">
+          <aside class="ed-day-aside">
+            <div>
+              <p class="ed-day-big-num">02</p>
+              <p style="margin:14px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#42d5cf">Day 02 · April 14, 2027</p>
+            </div>
+            <dl class="ed-day-meta-list">
+              <div><dt>Venue</dt><dd>SOLICODE, Tangier</dd></div>
+              <div><dt>Sessions</dt><dd>7 items</dd></div>
+            </dl>
+          </aside>
+          <div class="ed-day-content">
+            <h2 id="day-2-title">Specialized Workshops &amp; Opportunities Forum</h2>
+            <p class="ed-day-desc">A day dedicated to hands-on learning and discovering new tools and technologies. Six workshops on the event's six themes, plus a jobs and internships forum.</p>
+            <ul class="ed-day-bullets">
+              <li><span class="idx">01</span><span>Workshop — Web Development</span></li>
+              <li><span class="idx">02</span><span>Workshop — Artificial Intelligence</span></li>
+              <li><span class="idx">03</span><span>Workshop — AI Agents</span></li>
+              <li><span class="idx">04</span><span>Workshop — Cybersecurity</span></li>
+              <li><span class="idx">05</span><span>Workshop — IT Freelancing &amp; Entrepreneurship</span></li>
+              <li><span class="idx">06</span><span>Workshop — AI Automation — n8n</span></li>
+              <li><span class="idx">07</span><span>Jobs &amp; Internship Forum</span></li>
+            </ul>
+            <a class="ed-day-link" href="/en/themes">See the six themes</a>
+          </div>
         </article>
       </section>
 
       <section aria-labelledby="day-3-title">
-        <article class="day" id="day-3">
-          <p class="date">Day 03 · April 15, 2027</p>
-          <h2 id="day-3-title">Meetups, Speakers &amp; Talks</h2>
-          <p>A space for exchange and discovery, bringing together students, digital enthusiasts, professionals, and companies.</p>
-          <ul>
-            <li>Meetups about technology projects and experiences.</li>
-            <li>Meet and connect with participants and professionals.</li>
-            <li>Talks on Artificial Intelligence.</li>
-            <li>Sessions on Cybersecurity.</li>
-            <li>Share experiences and discover the latest digital trends.</li>
-          </ul>
+        <article class="ed-day-panel ed-beam" id="day-3">
+          <aside class="ed-day-aside">
+            <div>
+              <p class="ed-day-big-num">03</p>
+              <p style="margin:14px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#42d5cf">Day 03 · April 15, 2027</p>
+            </div>
+            <dl class="ed-day-meta-list">
+              <div><dt>Venue</dt><dd>SOLICODE, Tangier</dd></div>
+              <div><dt>Sessions</dt><dd>5 items</dd></div>
+            </dl>
+          </aside>
+          <div class="ed-day-content">
+            <h2 id="day-3-title">Meetups, Speakers &amp; Talks</h2>
+            <p class="ed-day-desc">A space for exchange and discovery, bringing together students, digital enthusiasts, professionals, and companies.</p>
+            <ul class="ed-day-bullets">
+              <li><span class="idx">01</span><span>Meetups about technology projects and experiences.</span></li>
+              <li><span class="idx">02</span><span>Meet and connect with participants and professionals.</span></li>
+              <li><span class="idx">03</span><span>Talks on Artificial Intelligence.</span></li>
+              <li><span class="idx">04</span><span>Sessions on Cybersecurity.</span></li>
+              <li><span class="idx">05</span><span>Share experiences and discover the latest digital trends.</span></li>
+            </ul>
+            
+          </div>
         </article>
       </section>
 
       <section aria-labelledby="day-4-title">
-        <article class="day" id="day-4">
-          <p class="date">Day 04 · April 16, 2027</p>
-          <h2 id="day-4-title">Hackathon — From Ideas to Solutions</h2>
-          <p>A collaborative challenge that brings participants together in teams to turn their ideas into digital solutions and working prototypes.</p>
-          <ul>
-            <li>Team check-in and idea selection.</li>
-            <li>Identify problems and design solutions.</li>
-            <li>Develop prototypes.</li>
-            <li>Present projects to a jury.</li>
-            <li>Evaluate projects and select the winning teams.</li>
-            <li>Award prizes and celebrate the achievements.</li>
-          </ul>
-          <p><a href="/en/hackathon">Learn more about the web hackathon on April 16</a></p>
+        <article class="ed-day-panel ed-beam" id="day-4">
+          <aside class="ed-day-aside">
+            <div>
+              <p class="ed-day-big-num">04</p>
+              <p style="margin:14px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#42d5cf">Day 04 · April 16, 2027</p>
+            </div>
+            <dl class="ed-day-meta-list">
+              <div><dt>Venue</dt><dd>SOLICODE, Tangier</dd></div>
+              <div><dt>Sessions</dt><dd>6 items</dd></div>
+            </dl>
+          </aside>
+          <div class="ed-day-content">
+            <h2 id="day-4-title">Hackathon — From Ideas to Solutions</h2>
+            <p class="ed-day-desc">A collaborative challenge that brings participants together in teams to turn their ideas into digital solutions and working prototypes.</p>
+            <ul class="ed-day-bullets">
+              <li><span class="idx">01</span><span>Team check-in and idea selection.</span></li>
+              <li><span class="idx">02</span><span>Identify problems and design solutions.</span></li>
+              <li><span class="idx">03</span><span>Develop prototypes.</span></li>
+              <li><span class="idx">04</span><span>Present projects to a jury.</span></li>
+              <li><span class="idx">05</span><span>Evaluate projects and select the winning teams.</span></li>
+              <li><span class="idx">06</span><span>Award prizes and celebrate the achievements.</span></li>
+            </ul>
+            <a class="ed-day-link" href="/en/hackathon">Learn more about the web hackathon on April 16</a>
+          </div>
         </article>
       </section>
 
@@ -246,24 +325,49 @@
         <p><a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens">Get notified when registration opens</a></p>
       </section>
     </main>
-    <footer class="site-footer">
-      <nav aria-label="Footer">
-        <a href="/en">Home</a>
-        <a href="/en/programme">Programme</a>
-        <a href="/en/themes">Themes</a>
-        <a href="/en/hackathon">Hackathon</a>
-        <a href="/en/workshops">Workshops</a>
-        <a href="/en/speakers">Speakers</a>
-        <a href="/en/registration">Registration</a>
-        <a href="/en/faq">FAQ</a>
-        <a href="/en/past-editions">Past editions</a>
-        <a href="/en/contact">Contact</a>
-        <a href="/programme" lang="fr">Version française</a>
-      </nav>
-      <p>SOLIWAYS 2027 · April 13 – 16, 2027 · SOLICODE, Tangier, Morocco · Organized by SOLIWAYS.</p>
-      <p>Contact: <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a> · Instagram: <a href="https://www.instagram.com/soli_ways/">@soli_ways</a> · Partners: <a href="https://solicode.co/">SOLICODE</a> and <a href="https://artvot.com/">Artvot</a>.</p>
-      <p>Last updated: 1 December 2026.</p>
-    </footer>
+    <footer class="ed-footer">
+    <div class="ed-footer-wrap">
+      <div class="ed-footer-grid">
+        <div>
+          <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS logo" width="193" height="48" loading="lazy" decoding="async" style="height:34px;width:auto">
+          <p style="margin:14px 0 0;font-size:14px;line-height:1.7;color:#a8b7cc;max-width:34ch">Organized by SOLIWAYS in Tangier, April 13–16, 2027. Technology at the heart of learning and sharing.</p>
+        </div>
+        <div>
+          <h3>Navigation</h3>
+          <ul>
+            <li><a href="/en">Home</a></li>
+            <li><a href="/en/programme">Program (4 days)</a></li>
+            <li><a href="/en/themes">The 6 Themes</a></li>
+            <li><a href="/en/hackathon">Web Hackathon</a></li>
+            <li><a href="/en/workshops">Workshops</a></li>
+            <li><a href="/en/registration">Registration</a></li>
+            <li><a href="/en/faq">FAQ</a></li>
+            <li><a href="/" style="color:#42d5cf">Version française</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Information</h3>
+          <ul>
+            <li>SOLICODE, Tangier, Morocco</li>
+            <li>April 13–16, 2027</li>
+            <li>SOLIWAYS</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Contact</h3>
+          <ul>
+            <li><a href="mailto:soli-ways@soli-ways.online" style="color:#42d5cf">soli-ways@soli-ways.online</a></li>
+            <li><a href="https://www.instagram.com/soli_ways/" target="_blank" rel="noopener noreferrer">@soli_ways</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ed-footer-bottom">
+        <span>© 2027 SOLIWAYS — All rights reserved. · Powered by Aura-Soli Team</span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
   </div>
+  <script defer src="/assets/js/header.js"></script>
 </body>
 </html>

@@ -152,21 +152,54 @@
   ]
 }
   </script>
+  <link rel="stylesheet" href="/assets/css/editorial-subpages.css">
 </head>
-<body>
+<body class="ed-subpage">
   <div class="wrap">
-    <header class="site-header">
-      <a class="brand" href="/"><img src="/assets/img/logo-s.png" width="366" height="343" alt="Logo SOLIWAYS"> SOLIWAYS 2027</a>
-      <nav class="site-nav" aria-label="Navigation principale">
-        <a href="/">Accueil</a>
+    <div class="ed-progress" aria-hidden="true"><div class="ed-progress-fill"></div></div>
+  <header class="ed-header">
+    <div class="ed-header-inner">
+      <a href="/" class="ed-brand" aria-label="SOLIWAYS 2027 - Accueil">
+        <img src="/assets/img/logo-nav-dark.png" alt="Logo officiel SOLIWAYS" width="193" height="48">
+      </a>
+      <nav class="ed-nav" aria-label="Navigation principale">
+        <a href="/#a-propos">À propos</a>
         <a href="/programme">Programme</a>
-        <a href="/themes" aria-current="page">Thématiques</a>
-        <a href="/hackathon">Hackathon</a>
+        <a href="/themes" class="is-active">Thèmes</a>
+        <a href="/#equipe">Public</a>
+        <a href="/editions-precedentes">Galerie</a>
+        <a href="/faq">Infos &amp; FAQ</a>
         <a href="/inscription">Inscription</a>
-        <a href="/faq">FAQ</a>
-        <a class="lang" href="/en/themes" lang="en">English</a>
       </nav>
-    </header>
+      <div class="ed-nav-right">
+        <div class="ed-lang" aria-label="Language">
+          <span class="is-current" aria-current="page">FR</span>
+          <span style="color:#475569">/</span>
+          <a href="/en/themes">EN</a>
+        </div>
+        <a href="/inscription" class="ed-nav-btn">Inscriptions →</a>
+      </div>
+      <button type="button" class="ed-burger" aria-label="Ouvrir le menu de navigation" aria-expanded="false" aria-controls="ed-drawer">
+        <svg data-icon="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg data-icon="close" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav id="ed-drawer" class="ed-drawer" aria-label="Navigation mobile">
+    <div>
+      <a href="/#a-propos" class="ed-drawer-link"><span>À propos</span><span>01</span></a>
+      <a href="/programme" class="ed-drawer-link"><span>Programme</span><span>02</span></a>
+      <a href="/themes" class="ed-drawer-link is-active"><span>Thèmes</span><span>03</span></a>
+      <a href="/#equipe" class="ed-drawer-link"><span>Public</span><span>04</span></a>
+      <a href="/editions-precedentes" class="ed-drawer-link"><span>Galerie</span><span>05</span></a>
+      <a href="/faq" class="ed-drawer-link"><span>Infos &amp; FAQ</span><span>06</span></a>
+      <a href="/inscription" class="ed-drawer-link"><span>Inscription</span><span>→</span></a>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:24px">
+      <div class="ed-lang"><span class="is-current">FR</span><span>/</span><a href="/en/themes">EN</a></div>
+      <a href="/inscription" class="ed-drawer-cta">Inscriptions bientôt</a>
+    </div>
+  </nav>
     <main>
       <p class="crumbs"><a href="/">Accueil</a> &gt; Thématiques</p>
       <h1>Les 6 thématiques de SOLIWAYS 2027</h1>
@@ -178,36 +211,64 @@
         <li><strong>Organisateur</strong>SOLIWAYS</li>
       </ul>
       <h2>Les six thématiques</h2>
-      <div class="grid">
-        <article class="card">
-          <p class="num">01</p>
-          <h3>Développement Web</h3>
-          <p>Conception et développement d’applications et de sites web.</p>
+      <div class="ed-atelier-grid">
+        <article class="ed-atelier-card ed-atelier-card--wide" style="--card-accent:#42d5cf">
+          <div class="ed-atelier-media"><img src="/assets/img/atelier-web.jpg" alt="Atelier Développement Web — SOLIWAYS 2027" width="1600" height="900" loading="lazy"></div>
+          <div class="ed-atelier-scrim" aria-hidden="true"></div>
+          <div class="ed-atelier-top"><span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Atelier 01 · 14 Avril</span></div>
+          <div class="ed-atelier-body">
+            <span class="ed-atelier-eyebrow">Track &amp; Hackathon</span>
+            <h3 class="ed-atelier-title">Développement Web</h3>
+            <p class="ed-atelier-desc">Conception et développement d’applications et de sites web.</p>
+          </div>
         </article>
-        <article class="card">
-          <p class="num">02</p>
-          <h3>Intelligence Artificielle</h3>
-          <p>Découverte de l’IA et de ses applications.</p>
+        <article class="ed-atelier-card ed-atelier-card--med" style="--card-accent:#7ea4e8">
+          <div class="ed-atelier-media"><img src="/assets/img/atelier-ai.jpg" alt="Atelier Intelligence Artificielle — SOLIWAYS 2027" width="1600" height="900" loading="lazy"></div>
+          <div class="ed-atelier-scrim" aria-hidden="true"></div>
+          <div class="ed-atelier-top"><span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Atelier 02</span></div>
+          <div class="ed-atelier-body">
+            <span class="ed-atelier-eyebrow">14 Avril</span>
+            <h3 class="ed-atelier-title">Intelligence Artificielle</h3>
+            <p class="ed-atelier-desc">Découverte de l’IA et de ses applications.</p>
+          </div>
         </article>
-        <article class="card">
-          <p class="num">03</p>
-          <h3>AI Agents</h3>
-          <p>Création d’agents intelligents capables d’exécuter des tâches.</p>
+        <article class="ed-atelier-card ed-atelier-card--third" style="--card-accent:#a78bfa">
+          <div class="ed-atelier-media"><img src="/assets/img/atelier-agents.jpg" alt="Atelier AI Agents — SOLIWAYS 2027" width="1600" height="900" loading="lazy"></div>
+          <div class="ed-atelier-scrim" aria-hidden="true"></div>
+          <div class="ed-atelier-top"><span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Atelier 03</span></div>
+          <div class="ed-atelier-body">
+            <span class="ed-atelier-eyebrow">14 Avril</span>
+            <h3 class="ed-atelier-title">AI Agents</h3>
+            <p class="ed-atelier-desc">Création d’agents intelligents capables d’exécuter des tâches.</p>
+          </div>
         </article>
-        <article class="card">
-          <p class="num">04</p>
-          <h3>Cybersécurité</h3>
-          <p>Protection des systèmes et des données numériques.</p>
+        <article class="ed-atelier-card ed-atelier-card--third" style="--card-accent:#34d399">
+          <div class="ed-atelier-media"><img src="/assets/img/atelier-cyber.jpg" alt="Atelier Cybersécurité — SOLIWAYS 2027" width="1600" height="900" loading="lazy"></div>
+          <div class="ed-atelier-scrim" aria-hidden="true"></div>
+          <div class="ed-atelier-top"><span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Atelier 04</span></div>
+          <div class="ed-atelier-body">
+            <span class="ed-atelier-eyebrow">14 Avril</span>
+            <h3 class="ed-atelier-title">Cybersécurité</h3>
+            <p class="ed-atelier-desc">Protection des systèmes et des données numériques.</p>
+          </div>
         </article>
-        <article class="card">
-          <p class="num">05</p>
-          <h3>Freelance &amp; Entrepreneuriat IT</h3>
-          <p>Développement de carrière et création de projets numériques.</p>
+        <article class="ed-atelier-card ed-atelier-card--third" style="--card-accent:#ffd98a">
+          <div class="ed-atelier-media"><img src="/assets/img/atelier-freelance.jpg" alt="Atelier Freelance & Entrepreneuriat IT — SOLIWAYS 2027" width="1600" height="900" loading="lazy"></div>
+          <div class="ed-atelier-scrim" aria-hidden="true"></div>
+          <div class="ed-atelier-top"><span class="ed-atelier-tag"><span class="ed-atelier-dot"></span>Atelier 05</span></div>
+          <div class="ed-atelier-body">
+            <span class="ed-atelier-eyebrow">14 Avril</span>
+            <h3 class="ed-atelier-title">Freelance &amp; Entrepreneuriat IT</h3>
+            <p class="ed-atelier-desc">Développement de carrière et création de projets numériques.</p>
+          </div>
         </article>
-        <article class="card">
-          <p class="num">06</p>
-          <h3>AI Automation — n8n</h3>
-          <p>Automatisation des tâches et création de workflows intelligents.</p>
+        <article class="ed-atelier-card ed-atelier-card--full" style="--card-accent:#42d5cf">
+          <div class="ed-atelier-media"><img src="/assets/img/atelier-n8n.jpg" alt="Atelier AI Automation n8n — SOLIWAYS 2027" width="1600" height="900" loading="lazy"><div class="ed-atelier-scrim" aria-hidden="true"></div></div>
+          <div class="ed-atelier-body">
+            <span class="ed-atelier-eyebrow">Atelier 06 · 14 Avril</span>
+            <h3 class="ed-atelier-title">AI Automation — n8n</h3>
+            <p class="ed-atelier-desc">Automatisation des tâches et création de workflows intelligents.</p>
+          </div>
         </article>
       </div>
       <p style="margin-top:32px;color:#a5b2c5;line-height:1.75">Ces six thématiques structurent aussi le programme : le 14 avril, chaque thématique donne lieu à un atelier, et le programme comprend également un forum emploi et stages. <a href="/programme">Voir le programme complet des quatre jours</a>.</p>
@@ -230,24 +291,49 @@
         <p><a href="mailto:soli-ways@soli-ways.online?subject=%C3%8Atre%20pr%C3%A9venu%20de%20l%27ouverture%20des%20inscriptions%20SOLIWAYS%202027">Être prévenu de l'ouverture des inscriptions</a></p>
       </section>
     </main>
-    <footer class="site-footer">
-      <nav aria-label="Pied de page">
-        <a href="/">Accueil</a>
-        <a href="/programme">Programme</a>
-        <a href="/themes">Thématiques</a>
-        <a href="/hackathon">Hackathon</a>
-        <a href="/ateliers">Ateliers</a>
-        <a href="/intervenants">Intervenants</a>
-        <a href="/inscription">Inscription</a>
-        <a href="/faq">FAQ</a>
-        <a href="/editions-precedentes">Éditions précédentes</a>
-        <a href="/contact">Contact</a>
-        <a href="/en/themes" lang="en">English version</a>
-      </nav>
-      <p>SOLIWAYS 2027 · 13 – 16 avril 2027 · SOLICODE, Tanger, Maroc · Organisé par SOLIWAYS.</p>
-      <p>Contact : <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a> · Instagram : <a href="https://www.instagram.com/soli_ways/">@soli_ways</a> · Partenaires : <a href="https://solicode.co/">SOLICODE</a> et <a href="https://artvot.com/">Artvot</a>.</p>
-      <p>Dernière mise à jour : 1er décembre 2026.</p>
-    </footer>
+    <footer class="ed-footer">
+    <div class="ed-footer-wrap">
+      <div class="ed-footer-grid">
+        <div>
+          <img src="/assets/img/logo-nav-dark.png" alt="Logo SOLIWAYS" width="193" height="48" loading="lazy" decoding="async" style="height:34px;width:auto">
+          <p style="margin:14px 0 0;font-size:14px;line-height:1.7;color:#a8b7cc;max-width:34ch">Événement organisé par SOLIWAYS à Tanger du 13 au 16 avril 2027. La technologie au cœur de l’apprentissage et du partage.</p>
+        </div>
+        <div>
+          <h3>Navigation</h3>
+          <ul>
+            <li><a href="/">Accueil</a></li>
+            <li><a href="/programme">Programme (4 jours)</a></li>
+            <li><a href="/themes">Les 6 thématiques</a></li>
+            <li><a href="/hackathon">Hackathon web</a></li>
+            <li><a href="/ateliers">Ateliers</a></li>
+            <li><a href="/inscription">Inscription</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/en" style="color:#42d5cf">English version</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Informations</h3>
+          <ul>
+            <li>SOLICODE, Tanger, Maroc</li>
+            <li>13–16 avril 2027</li>
+            <li>SOLIWAYS</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Contact</h3>
+          <ul>
+            <li><a href="mailto:soli-ways@soli-ways.online" style="color:#42d5cf">soli-ways@soli-ways.online</a></li>
+            <li><a href="https://www.instagram.com/soli_ways/" target="_blank" rel="noopener noreferrer">@soli_ways</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ed-footer-bottom">
+        <span>© 2027 SOLIWAYS — Tous droits réservés. · Powered by Aura-Soli Team</span>
+        <a href="#top">Haut de page ↑</a>
+      </div>
+    </div>
+  </footer>
   </div>
+  <script defer src="/assets/js/header.js"></script>
 </body>
 </html>

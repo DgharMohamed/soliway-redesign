@@ -211,84 +211,195 @@
   ]
 }
   </script>
+  <link rel="stylesheet" href="/assets/css/editorial-subpages.css">
 </head>
-<body>
+<body class="ed-subpage">
   <div class="wrap">
-    <header class="site-header">
-      <a class="brand" href="/en"><img src="/assets/img/logo-s.png" width="366" height="343" alt="SOLIWAYS logo"> SOLIWAYS 2027</a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="/en">Home</a>
-        <a href="/en/programme">Programme</a>
+    <div class="ed-progress" aria-hidden="true"><div class="ed-progress-fill"></div></div>
+  <header class="ed-header">
+    <div class="ed-header-inner">
+      <a href="/en" class="ed-brand" aria-label="SOLIWAYS 2027 - Home">
+        <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS official logo" width="193" height="48">
+      </a>
+      <nav class="ed-nav" aria-label="Main navigation">
+        <a href="/en#about">About</a>
+        <a href="/en/programme" class="is-active">Program</a>
         <a href="/en/themes">Themes</a>
-        <a href="/en/hackathon" aria-current="page">Hackathon</a>
+        <a href="/en#team">Audience</a>
+        <a href="/en/past-editions">Gallery</a>
+        <a href="/en/faq">Info &amp; FAQ</a>
         <a href="/en/registration">Registration</a>
-        <a href="/en/faq">FAQ</a>
-        <a class="lang" href="/hackathon" lang="fr">Français</a>
       </nav>
-    </header>
+      <div class="ed-nav-right">
+        <div class="ed-lang" aria-label="Language">
+          <a href="/hackathon">FR</a>
+          <span style="color:#475569">/</span>
+          <span class="is-current" aria-current="page">EN</span>
+        </div>
+        <a href="/en/registration" class="ed-nav-btn">Register →</a>
+      </div>
+      <button type="button" class="ed-burger" aria-label="Open navigation menu" aria-expanded="false" aria-controls="ed-drawer">
+        <svg data-icon="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg data-icon="close" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav id="ed-drawer" class="ed-drawer" aria-label="Mobile navigation">
+    <div>
+      <a href="/en#about" class="ed-drawer-link"><span>About</span><span>01</span></a>
+      <a href="/en/programme" class="ed-drawer-link is-active"><span>Program</span><span>02</span></a>
+      <a href="/en/themes" class="ed-drawer-link"><span>Themes</span><span>03</span></a>
+      <a href="/en#team" class="ed-drawer-link"><span>Audience</span><span>04</span></a>
+      <a href="/en/past-editions" class="ed-drawer-link"><span>Gallery</span><span>05</span></a>
+      <a href="/en/faq" class="ed-drawer-link"><span>Info &amp; FAQ</span><span>06</span></a>
+      <a href="/en/registration" class="ed-drawer-link"><span>Registration</span><span>→</span></a>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:24px">
+      <div class="ed-lang"><a href="/hackathon">FR</a><span>/</span><span class="is-current">EN</span></div>
+      <a href="/en/registration" class="ed-drawer-cta">Registration soon</a>
+    </div>
+  </nav>
     <main>
       <p class="crumbs"><a href="/en">Home</a> &gt; Hackathon</p>
-      <h1>Hackathon in Tangier: the SOLIWAYS 2027 web hackathon, April 16</h1>
-      <p class="lead">The web hackathon closes SOLIWAYS 2027 on April 16, 2027, at SOLICODE, Tangier. A collaborative challenge in which teams come up with ideas, develop web prototypes and present their projects to a jury.</p>
+      <section class="ed-hack-hero ed-beam">
+        <div class="ed-hack-hero-body">
+          <span class="ed-hack-tag">Day 04 · April 16, 2027</span>
+          <h1>SOLIWAYS 2027 Web Hackathon in Tangier</h1>
+          <p class="lead">A collaborative challenge where teams of 2 to 3 come up with ideas, build working web prototypes, and pitch to a jury at SOLICODE.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">
+            <a href="/en/registration" class="ed-nav-btn">Register →</a>
+            <a href="/en/programme" class="ed-day-link" style="margin-top:0">View program</a>
+          </div>
+        </div>
+        <div class="ed-hack-hero-media">
+          <img src="/assets/img/atelier-web.jpg" alt="SOLIWAYS 2027 Web Hackathon at SOLICODE Tangier" width="1600" height="900">
+        </div>
+      </section>
+
       <ul class="facts">
         <li><strong>Date</strong>April 16, 2027</li>
         <li><strong>Event</strong>April 13 – 16, 2027</li>
+        <li><strong>Teams</strong>2 to 3 people</li>
         <li><strong>Venue</strong>SOLICODE, Tangier, Morocco</li>
-        <li><strong>Audience</strong>General public</li>
       </ul>
-      <h2>How does the hackathon work?</h2>
-      <ol class="steps">
-        <li><strong>Team check-in and idea selection.</strong> Teams of 2 to 3 people, registered in advance by their team leader, choose their ideas.</li>
-        <li><strong>Identify problems and design solutions.</strong> Each team defines the problem to solve and designs its solution.</li>
-        <li><strong>Develop web prototypes.</strong> Teams build working web prototypes.</li>
-        <li><strong>Present projects to a jury.</strong> Each team presents its project to the jury.</li>
-        <li><strong>Evaluate projects and select the winning teams.</strong> The programme includes evaluation of the projects and selection of the winning teams.</li>
-        <li><strong>Award prizes.</strong> An awards ceremony and celebration of the achievements close the day.</li>
-      </ol>
-      <h2>Who can take part?</h2>
-      <p class="body-text">SOLIWAYS 2027 is open to the general public, including high-school and university students, curious beginners, technology enthusiasts, developers and freelancers. The website does not state a specific prerequisite. The hackathon is part of a four-day programme that also includes workshops, a jobs and internships forum, meetups and talks. <a href="/en/programme">See the full four-day programme</a>.</p>
+
+      <article class="ed-day-panel ed-beam">
+        <aside class="ed-day-aside">
+          <div>
+            <p class="ed-day-big-num">04</p>
+            <p style="margin:14px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#42d5cf">APRIL 16, 2027</p>
+          </div>
+          <dl class="ed-day-meta-list">
+            <div><dt>Format</dt><dd>In-person</dd></div>
+            <div><dt>Phases</dt><dd>6 steps</dd></div>
+            <div><dt>Audience</dt><dd>General public</dd></div>
+          </dl>
+        </aside>
+        <div class="ed-day-content">
+          <h2>How does the hackathon work?</h2>
+          <p class="ed-day-desc">SOLIWAYS 2027 is open to the general public — students, beginners, developers, and freelancers — with no specific prerequisite.</p>
+          <ul class="ed-day-bullets">
+            <li><span class="idx">01</span><span><strong>Team check-in and idea selection.</strong> Teams of 2 to 3 people, registered in advance by their team leader, choose their ideas.</span></li>
+            <li><span class="idx">02</span><span><strong>Identify problems and design solutions.</strong> Each team defines the problem to solve and designs its solution.</span></li>
+            <li><span class="idx">03</span><span><strong>Develop web prototypes.</strong> Teams build working web prototypes.</span></li>
+            <li><span class="idx">04</span><span><strong>Present projects to a jury.</strong> Each team pitches its project to the jury.</span></li>
+            <li><span class="idx">05</span><span><strong>Evaluate projects and select winners.</strong> Jury evaluation and selection of the winning teams.</span></li>
+            <li><span class="idx">06</span><span><strong>Award prizes.</strong> Awards ceremony and celebration closing the day.</span></li>
+          </ul>
+          <a href="/en/programme" class="ed-day-link">See the 4-day program →</a>
+        </div>
+      </article>
+
       <h2>Hackathons announced in Morocco in 2027</h2>
-      <p class="body-text">Several hackathons have been announced in Morocco for 2027. Here are the ones whose dates and format are published on their official pages, verified on 16 December 2026:</p>
-      <ul class="steps">
-        <li><strong>SOLIWAYS 2027 — Web Hackathon.</strong> 16 April 2027, at SOLICODE, Tangier. An in-person web hackathon closing the SOLIWAYS 2027 IT event (13–16 April 2027): teams design and build web prototypes, then present them to a jury. Registration opens on 20 March 2027. <a href="/en/registration">Registration page</a>.</li>
-        <li><strong>Water4Future Students Hackathon 2027 (9th edition).</strong> 10, 11 and 12 February 2027, in person in Montpellier or online; open to students from all disciplines. The Faculté Polydisciplinaire de Larache has published an invitation for its students. Organised by the UNESCO ICIREWARD International Water Centre. <a href="https://en.unesco-montpellier.org/water4future-students" rel="noopener">Official page</a>.</li>
-        <li><strong>AICD Global Hackathon 2027: App + Agent — Morocco round.</strong> Online: Moroccan teams present their demo between 8 and 21 February 2027; Africa final on 6 March 2027 and global final on 24 April 2027. Organised by AI Community Days. <a href="https://www.aicommunitydays.ai/hackathon/morocco" rel="noopener">Official Morocco round page</a>.</li>
-        <li><strong>Hack ton Futur 2027 (7th edition).</strong> A national innovation contest for school students (4e to Terminale), organised by La French Tech Casablanca: applications until 13 March 2027, selections in the week of 23 March 2027 and a national final in May 2027. <a href="https://hacktonfutur.com/maroc/" rel="noopener">Official page</a>.</li>
-        <li><strong>InnoVenture Hackathon 2027.</strong> Organised by the Cité de l’Innovation of Université Hassan Ier; applications are open and the event dates are not stated on the official page. <a href="https://www.uh1.ac.ma/%f0%9d%90%87%f0%9d%90%80%f0%9d%90%82%f0%9d%90%8a%f0%9d%90%80%f0%9d%90%93%f0%9d%90%87%f0%9d%90%8e%f0%9d%90%8d-%f0%9d%90%88%f0%9d%90%8d%f0%9d%90%8d%f0%9d%90%8e%f0%9d%90%95%f0%9d%90%84%f0%9d%90%8d/" rel="noopener">Official page</a>.</li>
-      </ul>
-      <p class="body-text">This list only repeats information published on each event’s official page; always check the dates on the organiser’s page.</p>
+      <p class="body-text">Dates and formats published on official pages (verified December 16, 2026):</p>
+      <div class="ed-hack-cards">
+        <article class="ed-hack-card ed-hack-card--featured">
+          <span class="ed-hack-tag">April 16, 2027 · Tangier</span>
+          <h3>SOLIWAYS 2027 — Web Hackathon</h3>
+          <p>In-person web hackathon closing SOLIWAYS 2027 (April 13–16, 2027) at SOLICODE, Tangier. Registration opens March 20, 2027.</p>
+          <a href="/en/registration">Registration page →</a>
+        </article>
+        <article class="ed-hack-card">
+          <h3>Water4Future Students Hackathon 2027 (9th edition)</h3>
+          <p>February 10–12, 2027, in person in Montpellier or online; open to students from all disciplines (UNESCO ICIREWARD).</p>
+          <a href="https://en.unesco-montpellier.org/water4future-students" rel="noopener">Official page ↗</a>
+        </article>
+        <article class="ed-hack-card">
+          <h3>AICD Global Hackathon 2027 — Morocco round</h3>
+          <p>Online: demos between February 8 and 21, 2027; Africa final on March 6 and global final on April 24, 2027.</p>
+          <a href="https://www.aicommunitydays.ai/hackathon/morocco" rel="noopener">Official page ↗</a>
+        </article>
+        <article class="ed-hack-card">
+          <h3>Hack ton Futur 2027 (7th edition)</h3>
+          <p>National innovation contest for school students (La French Tech Casablanca). Applications until March 13, 2027.</p>
+          <a href="https://hacktonfutur.com/maroc/" rel="noopener">Official page ↗</a>
+        </article>
+        <article class="ed-hack-card">
+          <h3>InnoVenture Hackathon 2027</h3>
+          <p>Organised by Cité de l’Innovation, Université Hassan Ier; applications open (event dates to be confirmed on official page).</p>
+          <a href="https://www.uh1.ac.ma/%f0%9d%90%87%f0%9d%90%80%f0%9d%90%82%f0%9d%90%8a%f0%9d%90%80%f0%9d%90%93%f0%9d%90%87%f0%9d%90%8e%f0%9d%90%8d-%f0%9d%90%88%f0%9d%90%8d%f0%9d%90%8d%f0%9d%90%8e%f0%9d%90%95%f0%9d%90%84%f0%9d%90%8d/" rel="noopener">Official page ↗</a>
+        </article>
+      </div>
+
       <h2>Frequently asked questions</h2>
-      <p class="body-text"><strong>What is the next hackathon in Tangier?</strong><br>The SOLIWAYS 2027 web hackathon will take place on 16 April 2027 at SOLICODE, Tangier. It closes SOLIWAYS 2027 (13–16 April 2027).</p>
-      <p class="body-text"><strong>Where is the SOLIWAYS 2027 hackathon held?</strong><br>At SOLICODE, Tangier, Morocco.</p>
-      <p class="body-text"><strong>Who can take part in the hackathon?</strong><br>The hackathon is open to the general public: high-school and university students, curious beginners, technology enthusiasts, developers and freelancers. No specific prerequisite is stated.</p>
-      <p class="body-text"><strong>How do I register for the hackathon?</strong><br>Registration opens on 20 March 2027. The registration link will be published on this website that day. You can email <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a> to be notified when registration opens.</p>
-      <p class="body-text"><strong>What hackathons are planned in Morocco in 2027?</strong><br>Several hackathons have been announced in Morocco for 2027. They include: the SOLIWAYS 2027 web hackathon, on 16 April 2027 at SOLICODE, Tangier, closing a four-day IT event (13–16 April 2027); the Water4Future Students Hackathon, on 10, 11 and 12 February 2027, in Montpellier or online; the Morocco round of the AICD Global Hackathon 2027, online, with demos between 8 and 21 February 2027; Hack ton Futur 2027, a national contest for school students with a national final in May 2027; and the InnoVenture Hackathon 2027 at Université Hassan Ier, whose applications are open. Details and official links are in the “Hackathons announced in Morocco in 2027” section of this page.</p>
-      <p class="body-text"><strong>Is the SOLIWAYS 2027 hackathon open to participants from across Morocco?</strong><br>Yes. SOLIWAYS 2027 is open to the general public — high-school and university students, curious beginners, technology enthusiasts, developers and freelancers — and no geographic restriction is published. The event is held in person at SOLICODE, Tangier, in northern Morocco.</p>
-      <p class="body-text"><strong>How is the SOLIWAYS 2027 hackathon different from other hackathons in Morocco?</strong><br>It is a web hackathon closing a four-day IT event: the published programme also includes six workshops on 14 April (web development, artificial intelligence, AI agents, cybersecurity, IT freelancing and entrepreneurship, and AI automation with n8n), a jobs and internships forum, meetups and talks. The event is bilingual in French and English and takes place in Tangier, at SOLICODE.</p>
+      <div class="ed-hack-faq">
+        <details open><summary>What is the next hackathon in Tangier?</summary><p>The SOLIWAYS 2027 web hackathon takes place on April 16, 2027 at SOLICODE, Tangier. It closes SOLIWAYS 2027 (April 13–16, 2027).</p></details>
+        <details><summary>Where is the SOLIWAYS 2027 hackathon held?</summary><p>At SOLICODE, Tangier, Morocco.</p></details>
+        <details><summary>Who can take part in the hackathon?</summary><p>Open to the general public: high-school and university students, curious beginners, tech enthusiasts, developers, and freelancers.</p></details>
+        <details><summary>How do I register for the hackathon?</summary><p>Registration opens on March 20, 2027. Email <a href="mailto:soli-ways@soli-ways.online" style="color:#42d5cf">soli-ways@soli-ways.online</a> to be notified when it opens.</p></details>
+        <details><summary>Is the hackathon open to participants across Morocco?</summary><p>Yes. No geographic restriction is published. The event is held in person at SOLICODE, Tangier.</p></details>
+        <details><summary>How is SOLIWAYS 2027 different?</summary><p>It is a web hackathon closing a bilingual four-day IT event featuring six workshops on April 14, a jobs and internships forum, meetups, and talks.</p></details>
+      </div>
+
       <section class="note" aria-labelledby="registration">
         <h2 id="registration">Registration</h2>
         <p>Registration opens on 20 March 2027. The registration link will be published on this website that day. No ticket price has been published.</p>
-        <p><a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens">Get notified when registration opens</a></p>
+        <p style="margin-top:14px"><a href="mailto:soli-ways@soli-ways.online?subject=Notify%20me%20when%20SOLIWAYS%202027%20registration%20opens" class="ed-nav-btn">Get notified when it opens →</a></p>
       </section>
     </main>
-    <footer class="site-footer">
-      <nav aria-label="Footer">
-        <a href="/en">Home</a>
-        <a href="/en/programme">Programme</a>
-        <a href="/en/themes">Themes</a>
-        <a href="/en/hackathon">Hackathon</a>
-        <a href="/en/workshops">Workshops</a>
-        <a href="/en/speakers">Speakers</a>
-        <a href="/en/registration">Registration</a>
-        <a href="/en/faq">FAQ</a>
-        <a href="/en/past-editions">Past editions</a>
-        <a href="/en/contact">Contact</a>
-        <a href="/hackathon" lang="fr">Version française</a>
-      </nav>
-      <p>SOLIWAYS 2027 · April 13 – 16, 2027 · SOLICODE, Tangier, Morocco · Organized by SOLIWAYS.</p>
-      <p>Contact: <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a> · Instagram: <a href="https://www.instagram.com/soli_ways/">@soli_ways</a> · Partners: <a href="https://solicode.co/">SOLICODE</a> and <a href="https://artvot.com/">Artvot</a>.</p>
-      <p>Last updated: 13 December 2026.</p>
-    </footer>
+    <footer class="ed-footer">
+    <div class="ed-footer-wrap">
+      <div class="ed-footer-grid">
+        <div>
+          <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS logo" width="193" height="48" loading="lazy" decoding="async" style="height:34px;width:auto">
+          <p style="margin:14px 0 0;font-size:14px;line-height:1.7;color:#a8b7cc;max-width:34ch">Organized by SOLIWAYS in Tangier, April 13–16, 2027. Technology at the heart of learning and sharing.</p>
+        </div>
+        <div>
+          <h3>Navigation</h3>
+          <ul>
+            <li><a href="/en">Home</a></li>
+            <li><a href="/en/programme">Program (4 days)</a></li>
+            <li><a href="/en/themes">The 6 Themes</a></li>
+            <li><a href="/en/hackathon">Web Hackathon</a></li>
+            <li><a href="/en/workshops">Workshops</a></li>
+            <li><a href="/en/registration">Registration</a></li>
+            <li><a href="/en/faq">FAQ</a></li>
+            <li><a href="/" style="color:#42d5cf">Version française</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Information</h3>
+          <ul>
+            <li>SOLICODE, Tangier, Morocco</li>
+            <li>April 13–16, 2027</li>
+            <li>SOLIWAYS</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Contact</h3>
+          <ul>
+            <li><a href="mailto:soli-ways@soli-ways.online" style="color:#42d5cf">soli-ways@soli-ways.online</a></li>
+            <li><a href="https://www.instagram.com/soli_ways/" target="_blank" rel="noopener noreferrer">@soli_ways</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ed-footer-bottom">
+        <span>© 2027 SOLIWAYS — All rights reserved. · Powered by Aura-Soli Team</span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
   </div>
+  <script defer src="/assets/js/header.js"></script>
 </body>
 </html>

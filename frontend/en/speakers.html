@@ -184,21 +184,54 @@
   ]
 }
   </script>
+  <link rel="stylesheet" href="/assets/css/editorial-subpages.css">
 </head>
-<body>
+<body class="ed-subpage">
   <div class="wrap">
-    <header class="site-header">
-      <a class="brand" href="/en"><img src="/assets/img/logo-s.png" width="366" height="343" alt="SOLIWAYS logo"> SOLIWAYS 2027</a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="/en">Home</a>
-        <a href="/en/programme">Programme</a>
+    <div class="ed-progress" aria-hidden="true"><div class="ed-progress-fill"></div></div>
+  <header class="ed-header">
+    <div class="ed-header-inner">
+      <a href="/en" class="ed-brand" aria-label="SOLIWAYS 2027 - Home">
+        <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS official logo" width="193" height="48">
+      </a>
+      <nav class="ed-nav" aria-label="Main navigation">
+        <a href="/en#about" class="is-active">About</a>
+        <a href="/en/programme">Program</a>
         <a href="/en/themes">Themes</a>
-        <a href="/en/hackathon">Hackathon</a>
+        <a href="/en#team">Audience</a>
+        <a href="/en/past-editions">Gallery</a>
+        <a href="/en/faq">Info &amp; FAQ</a>
         <a href="/en/registration">Registration</a>
-        <a href="/en/faq">FAQ</a>
-        <a class="lang" href="/intervenants" lang="fr">Français</a>
       </nav>
-    </header>
+      <div class="ed-nav-right">
+        <div class="ed-lang" aria-label="Language">
+          <a href="/intervenants">FR</a>
+          <span style="color:#475569">/</span>
+          <span class="is-current" aria-current="page">EN</span>
+        </div>
+        <a href="/en/registration" class="ed-nav-btn">Register →</a>
+      </div>
+      <button type="button" class="ed-burger" aria-label="Open navigation menu" aria-expanded="false" aria-controls="ed-drawer">
+        <svg data-icon="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg data-icon="close" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav id="ed-drawer" class="ed-drawer" aria-label="Mobile navigation">
+    <div>
+      <a href="/en#about" class="ed-drawer-link is-active"><span>About</span><span>01</span></a>
+      <a href="/en/programme" class="ed-drawer-link"><span>Program</span><span>02</span></a>
+      <a href="/en/themes" class="ed-drawer-link"><span>Themes</span><span>03</span></a>
+      <a href="/en#team" class="ed-drawer-link"><span>Audience</span><span>04</span></a>
+      <a href="/en/past-editions" class="ed-drawer-link"><span>Gallery</span><span>05</span></a>
+      <a href="/en/faq" class="ed-drawer-link"><span>Info &amp; FAQ</span><span>06</span></a>
+      <a href="/en/registration" class="ed-drawer-link"><span>Registration</span><span>→</span></a>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:24px">
+      <div class="ed-lang"><a href="/intervenants">FR</a><span>/</span><span class="is-current">EN</span></div>
+      <a href="/en/registration" class="ed-drawer-cta">Registration soon</a>
+    </div>
+  </nav>
     <main>
       <p class="crumbs"><a href="/en">Home</a> &gt; Speakers</p>
       <h1>Speakers and forum at SOLIWAYS 2027</h1>
@@ -217,24 +250,49 @@
         <p>In the meantime, see the <a href="/en/programme">full four-day programme</a> and the <a href="/en/faq">frequently asked questions</a>.</p>
       </section>
     </main>
-    <footer class="site-footer">
-      <nav aria-label="Footer">
-        <a href="/en">Home</a>
-        <a href="/en/programme">Programme</a>
-        <a href="/en/themes">Themes</a>
-        <a href="/en/hackathon">Hackathon</a>
-        <a href="/en/workshops">Workshops</a>
-        <a href="/en/speakers">Speakers</a>
-        <a href="/en/registration">Registration</a>
-        <a href="/en/faq">FAQ</a>
-        <a href="/en/past-editions">Past editions</a>
-        <a href="/en/contact">Contact</a>
-        <a href="/intervenants" lang="fr">Version française</a>
-      </nav>
-      <p>SOLIWAYS 2027 · April 13 – 16, 2027 · SOLICODE, Tangier, Morocco · Organized by SOLIWAYS.</p>
-      <p>Contact: <a href="mailto:soli-ways@soli-ways.online">soli-ways@soli-ways.online</a> · Instagram: <a href="https://www.instagram.com/soli_ways/">@soli_ways</a> · Partners: <a href="https://solicode.co/">SOLICODE</a> and <a href="https://artvot.com/">Artvot</a>.</p>
-      <p>Last updated: 30 November 2026.</p>
-    </footer>
+    <footer class="ed-footer">
+    <div class="ed-footer-wrap">
+      <div class="ed-footer-grid">
+        <div>
+          <img src="/assets/img/logo-nav-dark.png" alt="SOLIWAYS logo" width="193" height="48" loading="lazy" decoding="async" style="height:34px;width:auto">
+          <p style="margin:14px 0 0;font-size:14px;line-height:1.7;color:#a8b7cc;max-width:34ch">Organized by SOLIWAYS in Tangier, April 13–16, 2027. Technology at the heart of learning and sharing.</p>
+        </div>
+        <div>
+          <h3>Navigation</h3>
+          <ul>
+            <li><a href="/en">Home</a></li>
+            <li><a href="/en/programme">Program (4 days)</a></li>
+            <li><a href="/en/themes">The 6 Themes</a></li>
+            <li><a href="/en/hackathon">Web Hackathon</a></li>
+            <li><a href="/en/workshops">Workshops</a></li>
+            <li><a href="/en/registration">Registration</a></li>
+            <li><a href="/en/faq">FAQ</a></li>
+            <li><a href="/" style="color:#42d5cf">Version française</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Information</h3>
+          <ul>
+            <li>SOLICODE, Tangier, Morocco</li>
+            <li>April 13–16, 2027</li>
+            <li>SOLIWAYS</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Contact</h3>
+          <ul>
+            <li><a href="mailto:soli-ways@soli-ways.online" style="color:#42d5cf">soli-ways@soli-ways.online</a></li>
+            <li><a href="https://www.instagram.com/soli_ways/" target="_blank" rel="noopener noreferrer">@soli_ways</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ed-footer-bottom">
+        <span>© 2027 SOLIWAYS — All rights reserved. · Powered by Aura-Soli Team</span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
   </div>
+  <script defer src="/assets/js/header.js"></script>
 </body>
 </html>
