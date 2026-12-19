@@ -146,9 +146,9 @@
     }
   }
 
-  // 4. Subtle magnetic pull on primary buttons
-  const supportsHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
-  if (!prefersReduced && supportsHover && window.gsap) {
+  // 4. Subtle magnetic pull on primary buttons (desktop pointer only)
+  const supportsHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (!prefersReduced && supportsHover && window.innerWidth > 767 && window.gsap) {
     document.querySelectorAll('[data-magnetic]').forEach((btn) => {
       const s = Number(btn.getAttribute('data-magnetic')) || 0.22;
       btn.addEventListener('pointermove', (e) => {
