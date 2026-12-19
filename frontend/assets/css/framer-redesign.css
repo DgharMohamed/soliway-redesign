@@ -503,173 +503,52 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 /* ==========================================================================
-   2. FULL REDESIGN: CENTERED KEYNOTE HERO STAGE
+   2. CLEAN ARCHITECTURAL EDITORIAL HERO (NO AI ORBITS / NO SHIMMER)
    ========================================================================== */
 .ed-hero {
   position: relative;
-  min-height: min(100svh, 800px);
+  min-height: min(100svh, 780px);
   padding: 60px 0 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
   border-bottom: 1px solid var(--sw-line);
-  background: var(--sw-bg);
-}
-.ed-hero-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-.ed-hero-bg img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  opacity: 0.46;
-  filter: saturate(1.12);
-}
-.ed-hero-bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
   background:
-    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(37, 166, 172, 0.16), rgba(69, 107, 184, 0.08) 42%, transparent 74%),
-    radial-gradient(ellipse 46% 36% at 50% 40%, rgba(101, 84, 184, 0.12), transparent 72%),
-    linear-gradient(180deg, rgba(11, 19, 35, 0.88) 0%, rgba(11, 19, 35, 0.44) 44%, rgba(11, 19, 35, 0.96) 100%);
+    radial-gradient(ellipse 55% 60% at 78% 45%, rgba(37, 166, 172, 0.08), transparent 70%),
+    var(--sw-bg);
 }
-/* Subtle architectural grid fading toward edges */
-.ed-hero-gridlines {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 72% 68% at 50% 46%, #000 18%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 46%, #000 18%, transparent 80%);
-}
-.ed-hero-center {
+.ed-hero-grid {
   position: relative;
-  z-index: 3;
+  z-index: 2;
   flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 32px clamp(32px, 5vw, 72px);
+  align-items: center;
+  padding: clamp(32px, 5vh, 56px) 0;
+}
+.ed-hero-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: clamp(28px, 4.5vh, 52px) 0 clamp(24px, 4vh, 44px);
+  align-items: flex-start;
 }
-.ed-hero-beacon {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 14px;
-  border: 1px solid rgba(66, 213, 207, 0.3);
-  background: rgba(11, 19, 35, 0.76);
-  backdrop-filter: blur(10px);
+.ed-hero-kicker {
+  margin: 0 0 20px;
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--sw-ink-2);
+  color: var(--sw-teal-ui);
 }
-.ed-hero-beacon-dot {
-  position: relative;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--sw-teal-ui);
-  box-shadow: 0 0 10px var(--sw-teal-ui);
-}
-.ed-hero-beacon-dot::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1.5px solid var(--sw-teal-ui);
-  animation: ed-beacon-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-@keyframes ed-beacon-ping {
-  0% { transform: scale(0.75); opacity: 0.9; }
-  85%, 100% { transform: scale(2); opacity: 0; }
-}
-
-/* Pure Floating Emblem Stage (no boxy card!) */
-.ed-hero-emblem-stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin: 22px 0 14px;
-  width: 210px;
-  height: 158px;
-}
-.ed-hero-orbit {
-  position: absolute;
-  border-radius: 50%;
-  border: 1px solid rgba(66, 213, 207, 0.2);
-  pointer-events: none;
-}
-.ed-hero-orbit--a {
-  width: 170px;
-  height: 170px;
-  border-style: dashed;
-  border-color: rgba(66, 213, 207, 0.26);
-  animation: ed-orbit-rot 26s linear infinite;
-}
-.ed-hero-orbit--b {
-  width: 230px;
-  height: 230px;
-  border-color: rgba(126, 164, 232, 0.14);
-}
-.ed-hero-orbit--a::before {
-  content: '';
-  position: absolute;
-  top: -3.5px;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--sw-teal-ui);
-  box-shadow: 0 0 12px var(--sw-teal-ui);
-}
-@keyframes ed-orbit-rot {
-  to { transform: rotate(360deg); }
-}
-.ed-hero-emblem-glow {
-  position: absolute;
-  width: 180px;
-  height: 140px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(37, 166, 172, 0.34) 0%, rgba(101, 84, 184, 0.16) 52%, transparent 72%);
-  filter: blur(22px);
-  pointer-events: none;
-}
-.ed-hero-emblem-img {
-  position: relative;
-  z-index: 2;
-  height: 138px;
-  width: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 0 24px rgba(66, 213, 207, 0.38)) contrast(1.06) brightness(1.04);
-  animation: ed-logo-float 6s ease-in-out infinite;
-}
-@keyframes ed-logo-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
 .ed-hero-title {
   margin: 0;
   font-family: 'Inter', sans-serif;
-  font-size: clamp(2.8rem, 6.8vw, 5.8rem);
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
   font-weight: 900;
-  line-height: 0.9;
-  letter-spacing: -0.055em;
+  line-height: 0.92;
+  letter-spacing: -0.05em;
   text-transform: uppercase;
   color: #fff;
 }
@@ -686,36 +565,64 @@ html.lenis, html.lenis body { height: auto; }
   color: var(--sw-teal-ui);
 }
 .ed-hero-lead {
-  margin: 18px auto 0;
-  font-size: clamp(0.98rem, 1.35vw, 1.15rem);
-  line-height: 1.62;
+  margin: 22px 0 0;
+  font-size: clamp(1rem, 1.35vw, 1.15rem);
+  line-height: 1.65;
   color: var(--sw-ink-2);
-  max-width: 54ch;
+  max-width: 48ch;
 }
 .ed-hero-actions {
   display: flex;
   flex-wrap: nowrap;
   gap: 12px;
-  justify-content: center;
-  margin-top: 26px;
+  margin-top: 30px;
 }
 .ed-hero-actions a {
   white-space: nowrap;
 }
-@media (max-width: 600px) {
+
+/* Right Column: High-Resolution Official Logo Showcase */
+.ed-hero-brand-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 0;
+  border-left: 1px solid var(--sw-line);
+}
+.ed-hero-logo-img {
+  display: block;
+  width: min(320px, 100%);
+  height: auto;
+  max-height: 430px;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.45));
+}
+
+@media (max-width: 920px) {
+  .ed-hero {
+    min-height: auto;
+  }
+  .ed-hero-grid {
+    grid-template-columns: 1fr;
+    padding: 32px 0 36px;
+  }
+  .ed-hero-brand-col {
+    border-left: 0;
+    border-top: 1px solid var(--sw-line);
+    padding: 28px 0 8px;
+  }
+  .ed-hero-logo-img {
+    width: min(240px, 70vw);
+    max-height: 320px;
+  }
+}
+@media (max-width: 560px) {
   .ed-hero-actions {
     flex-wrap: wrap;
     width: 100%;
   }
   .ed-hero-actions a {
-    flex: 1 1 200px;
-  }
-  .ed-hero-emblem-stage {
-    height: 128px;
-    margin: 16px 0 10px;
-  }
-  .ed-hero-emblem-img {
-    height: 112px;
+    flex: 1 1 180px;
   }
 }
 

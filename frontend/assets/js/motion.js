@@ -66,29 +66,14 @@
     const gsap = window.gsap;
     const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
 
-    tl.from('.ed-hero-beacon', { opacity: 0, y: -12, duration: 0.6 }, 0.05)
-      .from('.ed-hero-emblem-stage', { opacity: 0, scale: 0.88, duration: 0.85 }, 0.1)
-      .from('.ed-mask-in', { yPercent: 112, duration: 0.9, stagger: 0.08 }, 0.2)
-      .from('.ed-hero-lead', { opacity: 0, y: 16, duration: 0.65 }, 0.38)
-      .from('.ed-hero-actions > *', { opacity: 0, y: 14, duration: 0.6, stagger: 0.08 }, 0.45)
-      .from('.ed-ledger-cell', { opacity: 0, y: 18, duration: 0.6, stagger: 0.06 }, 0.54);
+    tl.from('.ed-hero-kicker', { opacity: 0, y: 12, duration: 0.55 }, 0.05)
+      .from('.ed-mask-in', { yPercent: 112, duration: 0.85, stagger: 0.08 }, 0.12)
+      .from('.ed-hero-lead', { opacity: 0, y: 14, duration: 0.6 }, 0.3)
+      .from('.ed-hero-actions > *', { opacity: 0, y: 12, duration: 0.55, stagger: 0.07 }, 0.38)
+      .from('.ed-hero-logo-img', { opacity: 0, scale: 0.96, duration: 0.85 }, 0.18)
+      .from('.ed-ledger-cell', { opacity: 0, y: 14, duration: 0.55, stagger: 0.05 }, 0.45);
 
     if (window.ScrollTrigger) {
-      const heroBg = document.querySelector('.ed-hero-bg img');
-      if (heroBg) {
-        gsap.to(heroBg, {
-          yPercent: 14,
-          scale: 1.07,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.ed-hero',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-          },
-        });
-      }
-
       const ctaBg = document.querySelector('.ed-cta-bg');
       if (ctaBg) {
         gsap.fromTo(
