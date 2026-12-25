@@ -66,12 +66,12 @@
     const gsap = window.gsap;
     const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
 
-    tl.from('.ed-mask-in', { yPercent: 112, duration: 0.85, stagger: 0.08 }, 0.06)
-      .from('.ed-hero-lead', { opacity: 0, y: 14, duration: 0.6 }, 0.24)
-      .from('.ed-hero-meta-strip', { opacity: 0, y: 12, duration: 0.55 }, 0.32)
-      .from('.ed-hero-actions > *', { opacity: 0, y: 12, duration: 0.55, stagger: 0.07 }, 0.4)
-      .from('.ed-hero-logo-img', { opacity: 0, scale: 0.96, duration: 0.85 }, 0.14)
-      .from('.ed-ledger-cell', { opacity: 0, y: 14, duration: 0.55, stagger: 0.05 }, 0.46);
+    tl.from('.ed-mask-in', { yPercent: 112, duration: 0.85, stagger: 0.08, clearProps: 'transform' }, 0.06)
+      .from('.ed-hero-lead', { opacity: 0, y: 14, duration: 0.6, clearProps: 'transform,opacity' }, 0.24)
+      .from('.ed-hero-meta-strip', { opacity: 0, y: 12, duration: 0.55, clearProps: 'transform,opacity' }, 0.32)
+      .from('.ed-hero-actions > *', { opacity: 0, y: 12, duration: 0.55, stagger: 0.07, clearProps: 'transform,opacity' }, 0.4)
+      .from('.ed-hero-logo-img', { opacity: 0, scale: 0.96, duration: 0.85, clearProps: 'transform,opacity' }, 0.14)
+      .from('.ed-ledger-cell', { opacity: 0, y: 14, duration: 0.55, stagger: 0.05, clearProps: 'transform,opacity' }, 0.46);
 
     if (window.ScrollTrigger) {
       const ctaBg = document.querySelector('.ed-cta-bg');

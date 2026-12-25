@@ -32,7 +32,7 @@
   --sw-ink-3: #b0bfd4;
   --sw-ink-muted: #a8b7cc;
   --sw-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --sw-gutter: clamp(16px, 2.2vw, 32px);
+  --sw-gutter: clamp(20px, 4vw, 36px);
 }
 
 /* Browser surfaces */
@@ -442,7 +442,7 @@ html.lenis, html.lenis body { height: auto; }
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-decoration: none;
-  transition: background 0.2s ease, transform 0.25s var(--sw-ease-expo);
+  transition: background 0.2s ease;
 }
 .ed-nav-btn:hover {
   background: var(--sw-teal-cta-hover);
@@ -531,7 +531,7 @@ html.lenis, html.lenis body { height: auto; }
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 32px clamp(32px, 5vw, 72px);
   align-items: center;
-  padding: clamp(32px, 5vh, 56px) 0;
+  padding-block: clamp(32px, 5vh, 56px);
 }
 .ed-hero-copy {
   display: flex;
@@ -631,11 +631,15 @@ html.lenis, html.lenis body { height: auto; }
   .ed-hero-grid {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
     gap: 24px;
-    padding: 28px 0;
+    padding-block: 28px;
   }
   .ed-hero-logo-img {
     width: min(230px, 100%);
     max-height: 310px;
+  }
+  .ed-hero-actions a {
+    padding: 14px 18px;
+    font-size: 11px;
   }
 }
 @media (max-width: 767px) {
@@ -645,7 +649,7 @@ html.lenis, html.lenis body { height: auto; }
   .ed-hero-grid {
     grid-template-columns: 1fr;
     gap: 14px;
-    padding: 16px 0 18px;
+    padding-block: 16px 18px;
   }
   .ed-hero-title {
     font-size: clamp(2.25rem, 10vw, 3rem);
@@ -707,6 +711,18 @@ html.lenis, html.lenis body { height: auto; }
     max-height: 155px;
   }
 }
+@media (max-width: 520px) {
+  .ed-hero-actions {
+    grid-template-columns: 1fr;
+  }
+  .ed-hero-actions a,
+  .ed-hero-actions .ed-btn-primary,
+  .ed-hero-actions .ed-btn-outline {
+    padding: 0 16px;
+    font-size: 11px;
+    white-space: normal;
+  }
+}
 
 /* Sharp Editorial Buttons */
 .ed-btn-primary {
@@ -724,7 +740,7 @@ html.lenis, html.lenis body { height: auto; }
   text-transform: uppercase;
   text-decoration: none;
   border: 1px solid rgba(66, 213, 207, 0.4);
-  transition: background 0.2s ease, transform 0.25s var(--sw-ease-expo);
+  transition: background 0.2s ease;
   will-change: transform;
 }
 .ed-btn-primary:hover { background: var(--sw-teal-cta-hover); }
@@ -1726,11 +1742,16 @@ html.lenis, html.lenis body { height: auto; }
   font-size: clamp(1.05rem, 1.5vw, 1.25rem);
   font-weight: 700;
   color: var(--sw-ink);
-  transition: padding-left 0.3s var(--sw-ease-expo), color 0.25s ease;
+  transition: color 0.25s ease;
+}
+.ed-ruled-list li > * {
+  transition: transform 0.3s var(--sw-ease-expo);
 }
 .ed-ruled-list li:hover {
-  padding-left: 14px;
   color: var(--sw-teal-ui);
+}
+.ed-ruled-list li:hover > * {
+  transform: translateX(14px);
 }
 .ed-ruled-list li .idx {
   font-family: ui-monospace, Menlo, monospace;
@@ -2090,7 +2111,8 @@ html.lenis, html.lenis body { height: auto; }
   border-bottom: 1px solid var(--sw-line);
 }
 .ed-partner {
-  padding: 48px 32px;
+  min-height: 196px;
+  padding: 30px 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2100,10 +2122,12 @@ html.lenis, html.lenis body { height: auto; }
 .ed-partner:first-child { border-left: 0; }
 .ed-partner:hover { background: rgba(22, 32, 54, 0.55); }
 .ed-partner img { height: 84px; width: auto; max-width: 100%; object-fit: contain; }
+.ed-partner img[src*="artvot-logo"] { height: 136px; }
 @media (max-width: 720px) {
   .ed-partners { grid-template-columns: 1fr; }
-  .ed-partner { border-left: 0; border-top: 1px solid var(--sw-line); }
+  .ed-partner { min-height: 156px; padding: 28px 24px; border-left: 0; border-top: 1px solid var(--sw-line); }
   .ed-partner:first-child { border-top: 0; }
+  .ed-partner img[src*="artvot-logo"] { height: 120px; }
 }
 
 .ed-cta {
@@ -2202,9 +2226,15 @@ html.lenis, html.lenis body { height: auto; }
   color: var(--sw-teal-ui);
 }
 .ed-faq-plus {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   font-family: ui-monospace, Menlo, monospace;
   font-size: 20px;
   font-weight: 400;
+  line-height: 1;
   color: var(--sw-teal-ui);
   transition: transform 0.35s var(--sw-ease-expo);
 }

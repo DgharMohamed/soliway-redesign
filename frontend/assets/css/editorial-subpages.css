@@ -25,6 +25,7 @@
   --ed-ink-3: #b0bfd4;
   --ed-ink-muted: #a8b7cc;
   --ed-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ed-gutter: clamp(20px, 4vw, 36px);
 }
 
 /* Theme browser surfaces */
@@ -59,9 +60,10 @@ body.ed-subpage {
 
 /* Wide architectural container (with room for fixed 68px header) */
 body.ed-subpage .wrap {
-  width: min(1400px, calc(100% - clamp(24px, 3vw, 48px))) !important;
+  width: 100% !important;
+  max-width: 1400px !important;
   margin: 0 auto !important;
-  padding: 60px 0 56px !important;
+  padding: 60px var(--ed-gutter) 56px !important;
 }
 
 /* ==========================================================================
@@ -110,7 +112,7 @@ body.ed-subpage .wrap {
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 0 clamp(16px, 2.2vw, 32px);
+  padding: 0 var(--ed-gutter);
 }
 .ed-brand {
   display: inline-flex;
@@ -223,7 +225,7 @@ body.ed-subpage .wrap {
   bottom: 0;
   z-index: 95;
   background: var(--ed-bg);
-  padding: 28px clamp(20px, 4vw, 56px) 40px;
+  padding: 28px var(--ed-gutter) 40px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -350,7 +352,7 @@ body.ed-subpage .crumbs a:hover {
 body.ed-subpage h1 {
   font-family: 'Inter', sans-serif !important;
   font-size: clamp(1.9rem, 3.8vw, 3.1rem) !important;
-  line-height: 1.02 !important;
+  line-height: 1.14 !important;
   letter-spacing: -0.04em !important;
   font-weight: 900 !important;
   text-transform: uppercase;
@@ -397,6 +399,15 @@ body.ed-subpage .facts li strong {
   letter-spacing: 0.14em !important;
   color: var(--ed-teal-ui) !important;
 }
+@media (max-width: 900px) and (min-width: 761px) {
+  body.ed-subpage .facts {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.ed-subpage .facts li:nth-child(n+3) {
+    border-top: 1px solid var(--ed-line) !important;
+  }
+}
 
 /* Sharp editorial content cards (.day, .panel, .steps li, .note, .card, .stat-box, fieldset) */
 body.ed-subpage .day,
@@ -422,8 +433,7 @@ body.ed-subpage .day .date {
   color: var(--ed-teal-ui) !important;
 }
 body.ed-subpage .note {
-  border: 1px solid rgba(66, 213, 207, 0.38) !important;
-  border-left: 3px solid var(--ed-teal-ui) !important;
+  border: 1px solid rgba(66, 213, 207, 0.42) !important;
   border-radius: 0 !important;
   background: rgba(21, 50, 67, 0.42) !important;
 }
@@ -513,8 +523,14 @@ body.ed-subpage::after {
   margin-top: 64px;
 }
 .ed-footer-wrap {
-  width: min(1400px, calc(100% - clamp(24px, 3vw, 48px)));
+  width: 100%;
+  max-width: 1400px;
   margin: 0 auto;
+  padding-inline: var(--ed-gutter);
+}
+body.ed-subpage .wrap .ed-footer-wrap {
+  max-width: none;
+  padding-inline: 0;
 }
 .ed-footer-grid {
   display: grid;
@@ -599,8 +615,8 @@ body.ed-404 button {
 
 @media (max-width: 760px) {
   body.ed-subpage .wrap {
-    width: calc(100% - 28px) !important;
-    padding: 60px 0 44px !important;
+    width: 100% !important;
+    padding: 60px var(--ed-gutter) 44px !important;
   }
   body.ed-subpage .facts {
     border-left: 0 !important;
@@ -991,7 +1007,7 @@ body.ed-404 button {
 .ed-hack-hero-body h1 {
   margin: 0 !important;
   font-size: clamp(1.7rem, 3vw, 2.5rem) !important;
-  line-height: 1.06 !important;
+  line-height: 1.14 !important;
   max-width: none !important;
 }
 .ed-hack-hero-body p.lead {
@@ -1709,6 +1725,14 @@ body.ed-subpage .field textarea {
   background: #091120;
   color: #f8fafc;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+body.ed-subpage .visually-hidden,
+body.ed-subpage .field .visually-hidden {
+  width: 1px !important;
+  max-width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  border: 0 !important;
 }
 body.ed-subpage .field input:not([type="checkbox"]):not([type="radio"]):hover,
 body.ed-subpage .field select:hover,
